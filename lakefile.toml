@@ -1,10 +1,6 @@
 # エディタ用。ゲームは node igata.mjs dev で動かす
 name = "igata"
-defaultTargets = ["Igata", "Game"]
+defaultTargets = ["Igata"]
 
 [[lean_lib]]
 name = "Igata"
-
-[[lean_lib]]
-name = "Game"
-globs = ["Game.+"]

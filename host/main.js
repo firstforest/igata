@@ -149,7 +149,7 @@ async function start() {
     const es = new EventSource('/events');
     es.onmessage = e => { const m = JSON.parse(e.data); inOrder(async () => {
       if (m.kind === 'errors') return report(m.notes);
-      if (m.kind === 'tuning') { changed = m.tuning; if (!apply()) report([{ file: 'Game/tuning.json', line: 1, column: 0, text: '範囲の外の値があります。前の値のまま動いています。' }]); else report([]); showKnobs(); guard(paint); await painted(); return post('/painted', { id: m.id, kept: true }); }
+      if (m.kind === 'tuning') { changed = m.tuning; if (!apply()) report([{ file: 'tuning.json', line: 1, column: 0, text: '範囲の外の値があります。前の値のまま動いています。' }]); else report([]); showKnobs(); guard(paint); await painted(); return post('/painted', { id: m.id, kept: true }); }
       const kept = await update(m); if (m.quiet) return;
       const r = await (await post('/painted', { id: m.id, kept })).json(); info.reload = `${(r.total / 1000).toFixed(2)}秒${kept ? '' : '(最初から再生)'}`;
     }); };

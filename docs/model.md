@@ -56,4 +56,4 @@ def stagger [Located α] [Venomed α] (a : α) : α := Located.moveBy (Venomed.f
 - 欄を好きな値にする関数は作られません。`machine` の状態を外から変えられるのは、遷移と、持たせた性質の操作だけです。
 - 操作の結果に `Self` を書けるのは、`Self`、`Option Self`、`Self × 型` の形です。操作は同じ状態に留まるので、別の状態へ移るのは必ず `transition` です。
 
-どのゲームでも使う `Located` と `Timed` は `Igata/Traits.lean`、このゲームの毒と凍結は `Game/Traits.lean` にあります。
+どのゲームでも使う `Located` と `Timed` は `Igata/Traits.lean`、このゲームの毒と凍結は `games/mure/Game/Traits.lean` にあります。

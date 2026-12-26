@@ -1,0 +1,11 @@
+# エディタ用。このフォルダを開く
+name = "mure"
+defaultTargets = ["Game"]
+
+[[require]]
+name = "igata"
+path = "../.."
+
+[[lean_lib]]
+name = "Game"
+globs = ["Game.+"]

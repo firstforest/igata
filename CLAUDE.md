@@ -5,12 +5,16 @@ Lean 4で書く、自分用の2Dブラウザゲームエンジン。始め方と
 ## 優先順位
 
 1. **ありえない状態を型で防ぐ。** 速さ、短さ、反映時間、書きやすさと衝突したら、必ずこちらを選ぶ。
-2. **レビューしやすくする。** 人は図(`model.md`)と `Game/` のモデルから読む。
+2. **レビューしやすくする。** 人は図(`games/*/model.md`)とゲームのモデルから読む。
 3. **保存から画面までを短くする。** 目標は約0.1秒。規則の変更は数秒でも許容する。
 
 ## 守る境目
 
-- `Game/` のモデル(`Traits`、`Enemy`、`Hero`、`World`、`Tuning`)は、進行、見た目、音、画面側に依存しない。
+エンジンは `Igata/`、`host/`、`tools/`、`runtime/`、`igata.mjs`。ゲームは `games/名前/`。
+
+- 依存はゲームからエンジンへの一方向だけ。エンジンは、特定のゲームの型、ファイル、名前を知らない。`check` が見張る。
+- ゲームごとの事情でエンジンを変えない。2つ以上のゲームで要る物だけを移す。
+- ゲームのモデル(`games/mure/` なら `Traits`、`Enemy`、`Hero`、`World`、`Tuning`)は、進行、見た目、音、画面側に依存しない。
 - 進行(`Step`)は純粋な計算。時計にも画面にも触れず、乱数は `Rand` だけを使う。同じ種と入力なら、必ず同じ結果になる。
 - 見た目(`Look`)と音(`Hear`)は、一覧を返すだけで状態を変えない。
 - 状態は `machine`、種類をまたぐ性質は `trait` で書く。状態を作るのは `entry` と `transition` だけ。
@@ -44,5 +48,5 @@ node igata.mjs same --hold 1 --tick 2600   # 再生が一致するか
 
 - 規則を変えない整理では、`same` の指紋が前後で同じことを確かめる。
 - モデルを変えたら、`model.md` の差分も見て、一緒にコミットする。
-- 見た目は `shot`、速さは `bench --foes 10000` で確かめる。
+- 見た目は `shot`、速さは `bench --set maxFoes=10000,spawnCount=200,spawnEvery=1` で確かめる。
 - `tools/Serve.lean` を触る前に[docs/reload.md](docs/reload.md)、Leanの版を上げる前に[docs/lean-upgrade.md](docs/lean-upgrade.md)を読む。
