@@ -75,6 +75,7 @@ host/(ブラウザ)                 描画、音、記録と巻き戻し
 | `Game/Stage.lean` | 1ステップの中で受け渡す物 |
 | `Game/Move.lean`、`Game/Strike.lean`、`Game/Settle.lean` | 動く、当てる、受けて入れ替わる |
 | `Game/Step.lean` | 段をつなぐ |
+| `Game/Screen.lean` | 題名と強化の画面。描画と押した判定の元 |
 | `Game/Look.lean`、`Game/Hear.lean` | 見た目と音 |
 | `Test/Rules.lean` | 筋書きと、いつでも成り立つこと |
 
@@ -96,7 +97,7 @@ host/(ブラウザ)                 描画、音、記録と巻き戻し
 
 関数には、`games/mure/` と同じ `@[export …]` を付けます。
 
-詳しくは、[モデルの書き方](docs/model.md)、[1ステップの書き方](docs/step.md)、[動きの確かめ方](docs/test.md)、[反映の仕組みと時間](docs/reload.md)、[Leanの版の上げ方](docs/lean-upgrade.md)にあります。
+詳しくは、[モデルの書き方](docs/model.md)、[1ステップの書き方](docs/step.md)、[ゲーム内の画面の書き方](docs/ui.md)、[動きの確かめ方](docs/test.md)、[反映の仕組みと時間](docs/reload.md)、[Leanの版の上げ方](docs/lean-upgrade.md)にあります。
 
 ## 命令
 

@@ -34,7 +34,7 @@ function holdClock() {
     async ready() {
       while (document.readyState === 'loading') await new Promise(ok => setTimeout(ok, 10));
       const errors = document.getElementById('errors'), game = document.getElementById('canvas');
-      for (let t = 0; t < (game ? 5000 : 1000); t++) { const looping = tick(0); if (game ? looping || errors?.hidden === false : document.querySelector('svg')) return; await new Promise(ok => setTimeout(ok, 10)); }
+      for (let t = 0; t < (game ? 2000 : 1000); t++) { const looping = tick(0); if (game ? looping || errors?.hidden === false : document.querySelector('svg')) return; await new Promise(ok => setTimeout(ok, 10)); }
       throw new Error(game ? 'ゲームが始まりません' : '図が出ません');
     },
     where(what) {
@@ -111,8 +111,8 @@ export const verbs = `  wait N            Nステップ進める(60で1秒)
   film 枚数 間隔     間隔のステップごとに続けて撮る`;
 
 export async function drive({ exe, url, script, out, size: [width, height], log = console.log }) {
-  const steps = script.split(/[;\n]/).map(s => s.trim()).filter(Boolean), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'igata-'));
-  fs.mkdirSync(out, { recursive: true }); let child, tab, count = 0;
+  const steps = script.split(/[;\n]/).map(s => s.trim()).filter(Boolean);
+  let child, tab, count = 0;
   const key = (type, word) => { const { text, ...k } = keyOf(word); return tab.send('Input.dispatchKeyEvent', { type, ...k, ...(type === 'keyDown' && text ? { text } : {}) }); };
   const visit = async where => { const r = await tab.send('Page.navigate', { url: new URL(where, url).href }); if (r.errorText) throw new Error(`${where} を開けません(${r.errorText})`); await loaded(); };
   // 移った直後は、前の画面が答えることがある
@@ -148,6 +148,7 @@ export async function drive({ exe, url, script, out, size: [width, height], log 
     async film(n, every) { const many = natural(n, '枚数'), gap = natural(every, '間隔'); for (let i = 0; i < many; i++) { if (i) await advance(gap); await shot(); } },
   };
   for (const s of steps) if (!Object.hasOwn(acts, s.split(/\s+/)[0])) throw new Error(`「${s}」が分かりません。書けるのは次の物です。\n${verbs}`);
+  fs.mkdirSync(out, { recursive: true }); const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'igata-'));
   const quit = async () => { child?.kill('SIGKILL'); await child?.gone; await remove(dir); process.exit(130); };
   for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, quit);
   try {

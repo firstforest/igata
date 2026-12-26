@@ -56,18 +56,19 @@ def placeOf (env : Environment) : Name → Position
   | .anonymous => ⟨0, 0⟩
   | n@(.str p _) | n@(.num p _) => ((declRangeExt.find? env n).map (·.range.pos)).getD (placeOf env p)
 
--- ファイルをつないで検査するので、よそのファイルの `private` な物を使っても、Leanは止めない
+-- ファイルをつないで検査するので、よそのファイルの `private` な作り方と欄を使っても、Leanは止めない。
+-- ほかの `private` はLeanが止め、補助の定義はLean自身が使い回すので、見ない
 def trespasses (path : String) (module : Name) (start env : Environment) : Array Json := Id.run do
   let mut out := #[]
   for (n, c) in env.constants.map₂.toList do
     if start.constants.map₂.contains n || c.isTheorem || Meta.isMatcherCore env n then continue
     let some v := c.value? (allowOpaque := true) | continue
     for used in v.getUsedConstants do
-      if !isPrivateName used || !start.constants.map₂.contains used || mkPrivateNameCore module (privateToUserName used) == used then continue
+      if !(env.isConstructor used || env.isProjectionFn used) || !isPrivateName used || !start.constants.map₂.contains used || mkPrivateNameCore module (privateToUserName used) == used then continue
       let place := placeOf env n
       let what := match env.find? used with
         | some (.ctorInfo i) => s!"{i.induct} をじかに作るか、分解しています。{i.induct} のあるファイルの関数か遷移を使います。"
-        | _ => s!"よそのファイルの private な {privateToUserName used} を使っています。"
+        | _ => s!"よそのファイルの private な欄 {privateToUserName used} を使っています。"
       out := out.push (Json.mkObj [("file", path), ("line", place.line), ("column", place.column), ("severity", "error"), ("text", s!"{privateToUserName n} が、{what}")])
   return out
 
