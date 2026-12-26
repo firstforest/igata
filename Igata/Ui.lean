@@ -69,6 +69,21 @@ def button (act : Act) (keys : List Button) (face : Ui Empty Unit) : Ui Act Unit
   add { size := face.size, place center :=
     { look := (face.place center).look, spots := #[{ act, keys, center, size := face.size }] } }
 
+inductive Press | onceVisible | onceSettled
+
+private def Spot.posed (pose : Pose) (pivot : Vec2) (s : Spot Act) : Spot Act :=
+  { s with center := pose.apply pivot s.center, size := s.size * pose.scale }
+
+def moving [Nonempty Act] (motion : Motion) (age : Nat) (press : Press) (inner : Ui Act Unit) : Ui Act Unit :=
+  let pose := motion.pose age
+  let pressable := match press with
+    | .onceVisible => !pose.hidden
+    | .onceSettled => !pose.hidden && motion.settled age
+  let inner := line .down 0 inner
+  add { size := inner.size, place center :=
+    let { look, spots } := inner.place center
+    { look := Draw.posed pose center look, spots := if pressable then spots.map (·.posed pose center) else #[] } }
+
 private def placed (ui : Ui Act Unit) : Placed Act := (line .down 0 ui).place Draw.center
 
 def draw (ui : Ui Act Unit) : Draw Unit := do Draw.screen; ui.placed.look

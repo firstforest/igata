@@ -63,6 +63,7 @@ stateDiagram-v2
   Game_Phase_Playing --> Game_Phase_Playing : 1ステップ戦う
   Game_Phase_Playing --> Game_Phase_Choosing : 1ステップ戦う
   Game_Phase_Playing --> Game_Phase_Over : 1ステップ戦う
+  Game_Phase_Choosing --> Game_Phase_Choosing : 迷う
   Game_Phase_Choosing --> Game_Phase_Playing : 強化を選んだ
   Game_Phase_Over --> Game_Phase_Title : もう一度
 ```
@@ -72,7 +73,7 @@ stateDiagram-v2
 | 性質 | 持つ欄 | できること | 持っている物 |
 |---|---|---|---|
 | 位置を持つ(Located) | 位置: `Vec2` | そこへ移る<br>いまの場所からずらす | 主人公<br>敵の生存<br>弾<br>毒の玉<br>毒の沼<br>貫く槍<br>点いた爆弾<br>敵の死亡演出<br>経験値の石<br>浮かぶ数字 |
-| 残り時間を持つ(Timed) | 残り時間: `Pos` | 1ステップ進める | 弾<br>毒の玉<br>毒の沼<br>貫く槍<br>点いた爆弾<br>残光<br>敵の死亡演出<br>浮かぶ数字<br>突進型の行動の構え<br>突進型の行動の突進<br>突進型の行動の息切れ<br>毒吐きの行動のふくらみ |
+| 残り時間を持つ(Timed) | 残り時間: `Pos` | 1ステップ進める | 弾<br>毒の玉<br>毒の沼<br>貫く槍<br>点いた爆弾<br>残光<br>浮かぶ数字<br>突進型の行動の構え<br>突進型の行動の突進<br>突進型の行動の息切れ<br>毒吐きの行動のふくらみ |
 | 体力を持つ(Living) | 体力: `Health` | 傷と手当てを受ける | 主人公<br>敵の生存 |
 | 毒を受ける(Poisonable) | 毒の残り: `Option Pos` | 毒に冒されているか<br>いまの毒から受ける傷<br>毒を1ステップ進める | 主人公<br>敵の生存 |
 | 凍る(Freezable) | 凍結の残り: `Option Pos` | 凍っているか<br>凍っている間の速さ<br>凍結を1ステップ進める | 主人公<br>敵の生存 |
@@ -184,6 +185,7 @@ classDiagram
 
 - 止まっている戦い: `Battle`
 - 選択肢: `Offers`
+- 選び始めてから: `Nat`
 
 ### 負け(Over)
 
@@ -307,8 +309,9 @@ classDiagram
 
 ### 死亡演出(Dying)
 
-- 性質: 位置を持つ、残り時間を持つ
+- 性質: 位置を持つ
 - 倒れた種類: `Body`
+- 倒れてから: `Fin 16`
 
 ### 経験値の石(Gem)
 

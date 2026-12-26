@@ -132,6 +132,8 @@ machine Phase where
     battle : Battle
     /-- 選択肢 -/
     offers : Offers
+    /-- 選び始めてから -/
+    age : Nat
   /-- 負け -/
   state Over where
     /-- 最後の様子 -/
@@ -144,8 +146,10 @@ machine Phase where
   transition advance (_p : Playing) (o : Outcome) : Playing | Choosing | Over :=
     match o with
     | .ongoing battle => .playing { battle }
-    | .levelUp battle offers => .choosing { battle, offers }
+    | .levelUp battle offers => .choosing { battle, offers, age := 0 }
     | .dead battle => .over { battle }
+  /-- 迷う -/
+  transition ponder (c : Choosing) : Choosing := { c with age := c.age + 1 }
   /-- 強化を選んだ -/
   transition choose (c : Choosing) (pick : Pick) : Playing :=
     { battle := { c.battle with hero := c.battle.hero.improve (c.offers.get pick) } }
