@@ -3,6 +3,8 @@ import Game.Step
 namespace Test
 open Igata Game Script
 
+variable [Tuning]
+
 abbrev Law := Igata.Law World Cue
 abbrev Scenario := Igata.Scenario World Cue
 
@@ -14,12 +16,17 @@ def Phase.battle? : Phase → Option Battle
 
 def finite (v : Vec2) : Bool := v.x.isFinite && v.y.isFinite
 
+def spots : Glow → Array Vec2
+  | .bolt path => path
+  | .wave center _ | .burst center | .mend center => #[center]
+
 def positions (b : Battle) : Array Vec2 :=
   let p := b.props
   #[b.hero.pos] ++ b.foes.items.map (·.pos) ++ p.shots.map (·.pos) ++ p.globs.map (·.pos) ++ p.spears.map (·.pos) ++ p.gems.map (·.pos)
+    ++ p.pools.map (·.pos) ++ p.fuses.map (·.pos) ++ p.dying.map (·.pos) ++ p.pops.map (·.pos) ++ p.glows.flatMap (spots ·.glow)
 
 /-- いつでも成り立つこと -/
-def laws (t : Tuning) : Array Law := #[
+def laws : Array Law := #[
   { name := "位置は、いつも数のまま"
     holds _ after _ := do
       if let some b := Phase.battle? after.phase then
@@ -111,8 +118,8 @@ def scenarios : Array Scenario := #[
       hold [.confirm] 1
       expect (Phase.battle? (← world).phase).isNone }]
 
-def suite (t : Tuning) : Suite World Cue := { step := step t, laws := laws t, scenarios }
+def suite : Suite World Cue := { step, laws, scenarios }
 
-@[export test_scenario] def scenario (t : Tuning) (k : UInt32) : String := (suite t).run k
-@[export test_broken] def broken (t : Tuning) (before after : World) (cues : Array Cue) : String := ((suite t).broken before after cues).getD ""
+@[export test_scenario] def scenario [Tuning] (k : UInt32) : String := suite.run k
+@[export test_broken] def broken [Tuning] (before after : World) (cues : Array Cue) : String := (suite.broken before after cues).getD ""
 end Test

@@ -10,12 +10,9 @@ def ice : Color := 0x9bdcff
 def toxic : Color := 0x9be564
 def paper : Color := 0xf4f1e8
 
-/-- 題名でできること -/
-inductive Menu
-  /-- はじめる -/
-  | start
+inductive TitleAct | start
 
-def Phase.Title.screen (_t : Phase.Title) : Ui Menu Unit :=
+def Phase.Title.screen (_t : Phase.Title) : Ui TitleAct Unit :=
   button .start [.confirm, .fire] do
     column (gap := 148) do
       text "むれ" 64 paper
