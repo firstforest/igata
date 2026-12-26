@@ -1,0 +1,22 @@
+name: try-windows
+on: { push: { branches: [claude/try-windows] } }
+permissions: { contents: read }
+jobs:
+  winget:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    env: { GITHUB_TOKEN: "${{ github.token }}" }
+    defaults: { run: { shell: cmd } }
+    steps:
+      - uses: actions/checkout@v4
+      - run: winget install jdx.mise --accept-source-agreements --accept-package-agreements --disable-interactivity
+      - shell: pwsh
+        run: |
+          $p = [Environment]::GetEnvironmentVariable('Path','User') + ';' + [Environment]::GetEnvironmentVariable('Path','Machine')
+          $p -split ';' | Where-Object { $_ } | Add-Content $env:GITHUB_PATH
+      - run: mise trust && mise igata check
+      - run: mise igata page "tap enter; hold right 60; film 3 10"
+      - run: mise igata page "open /model.html; shot 図" --out "pages & b"
+      - run: mise igata test
+      - run: mise exec -- deno run -A .github/reload.mjs
+      - run: git diff --exit-code
