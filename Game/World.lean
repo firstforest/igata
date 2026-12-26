@@ -1,0 +1,114 @@
+import Igata
+import Game.Tuning
+import Game.Enemy
+import Game.Hero
+/-! ゲーム全体の状態。何が何を持つかは、このファイルから下にたどれる。 -/
+namespace Game
+open Igata
+
+/-- 弾の飛び方 -/
+inductive Aim (names : Array Nat)
+  /-- 敵を追う -/
+  | homing (target : Ref names)
+  /-- まっすぐ飛ぶ -/
+  | stray
+
+/-- 弾 -/
+structure Shot (names : Array Nat) has Located, Timed where
+  /-- 向き -/
+  dir : Vec2
+  /-- 飛び方 -/
+  aim : Aim names
+  /-- 当たった時の一撃 -/
+  hit : Hit
+
+/-- 経験値の石 -/
+structure Gem has Located where
+  /-- 経験値 -/
+  worth : Pos
+
+/-- 浮かぶ数字 -/
+structure Pop has Located, Timed where
+  /-- 傷の大きさ -/
+  amount : Nat
+
+/-- 戦い -/
+structure Battle where
+  /-- 経過ステップ -/
+  clock : Nat
+  /-- 主人公 -/
+  hero : Hero
+  /-- 名簿 -/
+  names : Array Nat
+  /-- 生きている敵 -/
+  foes : Crowd names Enemy.Alive
+  /-- 弾 -/
+  shots : Array (Shot names)
+  /-- 倒れていく敵 -/
+  dying : Array Enemy.Dying
+  /-- 経験値の石 -/
+  gems : Array Gem
+  /-- 浮かぶ数字 -/
+  pops : Array Pop
+  /-- 次の通し番号 -/
+  nextName : Nat
+  /-- 次に撃つまで -/
+  cooldown : Nat
+  /-- 倒した数 -/
+  kills : Nat
+
+def Battle.fresh : Battle :=
+  { clock := 0, hero := .fresh, names := #[], foes := .empty, shots := #[], dying := #[], gems := #[], pops := #[], nextName := 1, cooldown := 30, kills := 0 }
+
+/-- 1ステップ戦った結果 -/
+inductive Outcome
+  | ongoing (battle : Battle)
+  | levelUp (battle : Battle) (offers : Offers)
+  | dead (battle : Battle)
+
+/-- 場面 -/
+machine Phase where
+  /-- 題名 -/
+  state Title
+  /-- 戦闘中 -/
+  state Playing where
+    /-- 戦い -/
+    battle : Battle
+  /-- 強化を選ぶ -/
+  state Choosing where
+    /-- 止まっている戦い -/
+    battle : Battle
+    /-- 選択肢 -/
+    offers : Offers
+  /-- 負け -/
+  state Over where
+    /-- 最後の様子 -/
+    battle : Battle
+  /-- 起動 -/
+  entry boot : Title := {}
+  /-- はじめる -/
+  transition begin (_t : Title) : Playing := { battle := .fresh }
+  /-- 1ステップ戦う -/
+  transition advance (_p : Playing) (o : Outcome) : Playing | Choosing | Over :=
+    match o with
+    | .ongoing battle => .playing { battle }
+    | .levelUp battle offers => .choosing { battle, offers }
+    | .dead battle => .over { battle }
+  /-- 強化を選んだ -/
+  transition choose (c : Choosing) (pick : Offers → Upgrade) : Playing :=
+    { battle := { c.battle with hero := c.battle.hero.improve (pick c.offers) } }
+  /-- もう一度 -/
+  transition retry (_o : Over) : Title := {}
+
+/-- 世界 -/
+structure World where
+  /-- 乱数 -/
+  rng : Rng
+  /-- 場面 -/
+  phase : Phase
+
+/-- 音や画面への合図 -/
+inductive Cue
+  | start | shoot | hit | kill | hurt | pickup | levelUp | choose | dead
+deriving BEq
+end Game

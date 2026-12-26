@@ -1,0 +1,10 @@
+# エディタの補完と型の表示のため。ゲームを動かすのは `node igata.mjs dev`。
+name = "igata"
+defaultTargets = ["Igata", "Game"]
+
+[[lean_lib]]
+name = "Igata"
+
+[[lean_lib]]
+name = "Game"
+globs = ["Game.+"]

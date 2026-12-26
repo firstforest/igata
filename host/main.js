@@ -1,0 +1,168 @@
+import { Runtime, Session, tuningValues } from './core.js';
+import { Screen, W, H } from './gl.js';
+import { Speaker } from './audio.js';
+
+const $ = id => document.getElementById(id), canvas = $('canvas'), query = new URLSearchParams(location.search);
+const STEP = 1000 / 60, screen = new Screen(canvas), speaker = new Speaker();
+let session, knobs = [], changed = {}, paused = false, loop = null, crashed = false, info = {};
+
+// ---- 大きさ
+function fit() {
+  const r = $('stage').getBoundingClientRect(), k = Math.min(r.width / W, r.height / H), dpr = devicePixelRatio || 1;
+  canvas.style.width = W * k + 'px'; canvas.style.height = H * k + 'px'; screen.resize(Math.round(W * k * dpr), Math.round(H * k * dpr)); if (session?.state) paint();
+}
+if (query.has('shot')) screen.resize(W, H); else new ResizeObserver(fit).observe($('stage'));
+
+// ---- 入力。1ステップごとにここから読み、そのまま記録される
+const bits = { ArrowLeft: 1, KeyA: 1, ArrowRight: 2, KeyD: 2, ArrowUp: 4, KeyW: 4, ArrowDown: 8, KeyS: 8, Space: 16, Enter: 32, Digit1: 64, Digit2: 128, Digit3: 256, Numpad1: 64, Numpad2: 128, Numpad3: 256 };
+const down = new Set(), tapped = new Set(); let pointer = { x: W / 2, y: H / 2 };
+const typing = e => e.target instanceof HTMLInputElement && e.target.type !== 'range';
+addEventListener('keydown', e => {
+  speaker.wake(); if (typing(e) || e.ctrlKey || e.metaKey) return;
+  if (e.code in bits) { down.add(e.code); tapped.add(e.code); if (e.target === document.body || e.target === canvas || e.code.startsWith('Arrow')) e.preventDefault(); return; }
+  const act = { KeyP: 'toggle', Comma: 'prev', Period: 'next', KeyB: 'back', KeyL: 'loop' }[e.code]; if (act && !e.repeat || act === 'prev' || act === 'next') $(act).click();
+});
+addEventListener('keyup', e => down.delete(e.code)); addEventListener('blur', () => down.clear());
+const aim = e => { const r = canvas.getBoundingClientRect(); pointer = { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; };
+// 指で触った時は、触った所からずらした向きへ動く
+let touch = null; const stick = new Set();
+function drag(e) {
+  if (touch?.id !== e.pointerId) return; const x = e.clientX - touch.x, y = e.clientY - touch.y; stick.clear(); if (Math.hypot(x, y) < 14) return;
+  const a = Math.abs(x), b = Math.abs(y); if (a > b * 0.41) stick.add(x > 0 ? 'KeyD' : 'KeyA'); if (b > a * 0.41) stick.add(y > 0 ? 'KeyS' : 'KeyW');
+}
+const lift = () => { touch = null; stick.clear(); down.delete('Space'); };
+canvas.addEventListener('pointermove', e => { aim(e); drag(e); });
+canvas.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'touch') { touch = { id: e.pointerId, x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); }
+  speaker.wake(); aim(e); canvas.focus(); down.add('Space'); tapped.add('Space'); });
+addEventListener('pointerup', lift); addEventListener('pointercancel', lift);
+function read() { let held = 0; for (const k of [...down, ...stick, ...tapped]) held |= bits[k]; tapped.clear(); return { held, ...pointer }; }
+
+// ---- 進める
+const whenThere = []; // 長い再生が終わるのを待っている処理
+const arrived = () => whenThere.splice(0).forEach(f => f());
+const paint = () => { const t = performance.now(); screen.draw(session.draw()); info.draw = performance.now() - t; };
+function guard(f) {
+  try { return f(); } catch (e) {
+    crashed = true; pause(true); session.recover(); report([{ text: `計算が止まりました。最後の控えに戻して止めています。\n${e.message}` }], '実行中のエラー'); $('busy').hidden = true; arrived(); return false;
+  }
+}
+function pause(on) { paused = on; $('toggle').textContent = on ? '▶' : '⏸'; $('toggle').title = on ? '動かす(P)' : '止める(P)'; }
+let before = performance.now(), debt = 0, average = 0;
+function frame(now) {
+  requestAnimationFrame(frame); if (!session?.state) return;
+  if (session.goal !== undefined) return void chase();
+  debt = Math.min(debt + now - before, STEP * 4); before = now;
+  if (paused) { debt = 0; return; }
+  let stepped = false;
+  while (debt >= STEP - 0.5) {
+    debt -= STEP;
+    if (loop && session.tick >= loop.to) { session.seek(loop.from); }
+    const input = session.live ? read() : null, t = performance.now();
+    if (guard(() => { session.step(input); return true; }) === false) break;
+    average = average * 0.95 + (performance.now() - t) * 0.05; stepped = true;
+    if (session.game.cueCount()) speaker.play(session.sounds());
+  }
+  if (stepped) { guard(paint); status(); }
+}
+/** 長い再生は、画面を固めないように分けて進める。 */
+function chase() {
+  const done = guard(() => session.seek(session.goal, 24)); if (crashed) return;
+  $('busy').hidden = done; $('busy').textContent = `記録を再生しています ${(session.tick / 60).toFixed(0)} / ${((session.goal ?? session.tick) / 60).toFixed(0)}秒`;
+  if (done) { before = performance.now(); guard(paint); status(); arrived(); }
+}
+const go = tick => new Promise(ok => { const done = guard(() => session.seek(tick, 24)); if (done) { guard(paint); status(); ok(); } else if (session.goal === undefined) ok(); else whenThere.push(ok); });
+
+let slow = 0;
+function status() {
+  $('seek').max = session.log.length; $('seek').value = session.tick; $('clock').textContent = `${(session.tick / 60).toFixed(1)} / ${(session.log.length / 60).toFixed(1)}秒`;
+  $('cut').hidden = session.live; if (slow++ % 15) return;
+  $('stats').textContent = `計算 ${average.toFixed(2)}ミリ秒　描画 ${info.draw?.toFixed(2)}ミリ秒\n図形 ${screen.shapes}` + (info.reload ? `\n反映 ${info.reload}` : '');
+}
+
+$('toggle').onclick = () => { crashed = false; pause(!paused); };
+$('prev').onclick = () => { pause(true); go(session.tick - 1); };
+$('next').onclick = () => { pause(true); guard(() => { session.step(session.live ? read() : null); paint(); }); status(); };
+$('seek').oninput = e => { pause(true); go(+e.target.value); };
+$('back').onclick = () => { go(session.tick - 180); pause(false); };
+$('cut').onclick = () => { setLoop(null); session.cut(); pause(false); status(); canvas.focus(); };
+function setLoop(l) { loop = l; $('loop').setAttribute('aria-pressed', !!l); }
+$('loop').onclick = () => { if (loop) return setLoop(null); const to = session.tick; if (to < 30) return; setLoop({ from: Math.max(0, to - 180), to }); pause(false); };
+$('fresh').onclick = () => { setLoop(null); session.fresh(Date.now()); pause(false); paint(); status(); canvas.focus(); };
+$('volume').oninput = e => speaker.setVolume(+e.target.value);
+
+// ---- 調整値。動かした値はすぐ効く
+function apply() { const ok = session.tune(tuningValues(knobs, changed)); if (paused && ok) guard(paint); return ok; }
+function showKnobs() {
+  $('knobs').replaceChildren(...knobs.map(k => {
+    const l = document.createElement('label');
+    if (k.color) {
+      const i = document.createElement('input'), hex = v => '#' + v.toString(16).padStart(6, '0'); l.className = 'knob paint'; i.type = 'color'; i.value = hex(changed[k.name] ?? k.default);
+      i.oninput = () => { changed[k.name] = parseInt(i.value.slice(1), 16); apply(); }; l.append(k.label, i); return l;
+    }
+    const o = document.createElement('output'), i = document.createElement('input'), whole = [k.lo, k.hi, k.default].every(Number.isInteger) && k.hi > 5;
+    l.className = 'knob'; i.type = 'range'; i.min = k.lo; i.max = k.hi; i.step = whole ? 1 : (k.hi - k.lo) / 200; i.value = o.textContent = changed[k.name] ?? k.default;
+    i.oninput = () => { changed[k.name] = +i.value; o.textContent = whole ? i.value : (+i.value).toFixed(2); apply(); };
+    l.append(k.label, o, i); return l;
+  }));
+}
+const post = (url, body) => fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+$('store').onclick = () => post('/tuning', changed);
+$('defaults').onclick = () => { changed = {}; apply(); showKnobs(); };
+
+// ---- 記録
+$('keep').onclick = async () => { const r = await (await post('/replay', session.save())).json(); $('keep').textContent = '保存しました'; $('keep').title = r.file; setTimeout(() => $('keep').textContent = '記録を保存', 1500); };
+$('open').onclick = () => $('file').click();
+$('file').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) open(JSON.parse(await f.text())); };
+function open(data) { setLoop(null); session.open(data); pause(false); paint(); status(); }
+const stash = () => { try { sessionStorage.igata = JSON.stringify(session.save()); } catch { } };
+
+// ---- エラーの表示。型エラーの間も、直前のコードのまま動き続ける
+function report(notes, title = '直前のコードのまま動いています') {
+  $('errors').hidden = !notes.length; if (!notes.length) return;
+  const h = document.createElement('h3'); h.textContent = title;
+  $('errors').replaceChildren(h, ...notes.map(n => { const p = document.createElement('pre'); if (n.file) { const b = document.createElement('b'); b.textContent = `${n.file}:${n.line}:${n.column}\n`; p.append(b); } p.append(n.text); return p; }));
+}
+
+// ---- 差し替え
+const painted = () => new Promise(ok => requestAnimationFrame(() => { const c = new MessageChannel(); c.port1.onmessage = ok; c.port2.postMessage(0); }));
+const bytes = async url => { const r = await fetch(url); if (!r.ok) throw new Error(`${url} を読めません`); return r.arrayBuffer(); };
+async function update(m) {
+  knobs = m.knobs; changed = m.tuning ?? changed;
+  const at = session.log.length ? session.tick : 0, code = await bytes(m.url);
+  const kept = await session.load(code, m.fingerprint, tuningValues(knobs, changed));
+  crashed = false; report([]); showKnobs();
+  if (!kept && at) await go(at);                                            // 状態の型が変わった: 最初から再生して、同じ時点へ
+  else if (loop && !m.quiet) session.seek(loop.from);
+  guard(paint); await painted();
+  if (m.sound && session.game.cueCount()) speaker.play(session.sounds());   // 音を直した時は、最後の音を鳴らし直す
+  return kept;
+}
+let queue = Promise.resolve();
+const inOrder = f => queue = queue.then(f).catch(e => report([{ text: String(e.message ?? e) }], '読み込めませんでした'));
+
+async function start() {
+  const alone = window.IGATA, first = alone ?? await (await fetch('/state')).json();
+  document.body.classList.toggle('alone', !!alone); if (alone) $('model').removeAttribute('target');
+  session = new Session(await Runtime.load(await bytes(first.runtime ?? '/runtime.wasm')), +(query.get('seed') ?? 1));
+  $('busy').hidden = true;
+  window.igata = { session, go, pause, screen, get info() { return { ...info, step: average }; } };
+  if (first.url) await update(first); if (first.notes?.length) report(first.notes);
+  if (query.has('shot')) {
+    const data = await (await fetch('/shot-input')).json(); pause(true); session.open(data.replay); session.seek(data.tick); paint();
+    canvas.toBlob(b => fetch('/shot', { method: 'POST', headers: { 'content-type': 'image/png' }, body: b })); return;
+  }
+  if (!alone) {
+    if (sessionStorage.igata) { const d = JSON.parse(sessionStorage.igata); if (d.ticks) { session.open(d); await go(d.ticks); } }
+    setInterval(stash, 2000); addEventListener('pagehide', stash);
+    const es = new EventSource('/events');
+    es.onmessage = e => { const m = JSON.parse(e.data); inOrder(async () => {
+      if (m.kind === 'errors') return report(m.notes);
+      if (m.kind === 'tuning') { changed = m.tuning; if (!apply()) report([{ file: 'Game/tuning.json', line: 1, column: 0, text: '範囲の外の値があります。前の値のまま動いています。' }]); else report([]); showKnobs(); guard(paint); await painted(); return post('/painted', { id: m.id, kept: true }); }
+      const kept = await update(m); if (m.quiet) return;
+      const r = await (await post('/painted', { id: m.id, kept })).json(); info.reload = `${(r.total / 1000).toFixed(2)}秒${kept ? '' : '(最初から再生)'}`;
+    }); };
+  }
+  fit(); requestAnimationFrame(frame);
+}
+start().catch(e => { if (query.has('shot')) post('/shot-failed', { text: String(e.message ?? e) }); report([{ text: String(e.stack ?? e) }], '始められませんでした'); });

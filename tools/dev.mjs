@@ -1,0 +1,109 @@
+// 手元で動かすサーバー。保存を見張り、作り直した部分だけを画面へ送る。
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { root, buildEngine, Compiler } from './build.mjs';
+import { modelMarkdown } from './model.mjs';
+
+const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.wasm': 'application/wasm' };
+const tuningFile = path.join(root, 'Game/tuning.json');
+export const readTuning = () => { try { return JSON.parse(fs.readFileSync(tuningFile, 'utf8')); } catch { return {}; } };
+
+/** コードを検査してwasmを作り、最新の結果を持っておく。 */
+export class Project {
+  state = { url: null, notes: [] }; serial = 0; wasm = new Map();
+  async start(log) { await buildEngine(log); this.compiler = new Compiler(); try { await this.compiler.start(); return await this.refresh(); } catch (e) { this.compiler.stop(); throw e; } }
+  #publish(r, more) {
+    const url = `/game/${++this.serial}.wasm`; this.wasm.set(url, fs.readFileSync(r.wasm)); this.wasm.delete(`/game/${this.serial - 4}.wasm`);
+    return this.state = { kind: 'code', id: this.serial, url, fingerprint: r.fingerprint, knobs: r.model.knobs, notes: [], tuning: readTuning(), ...more };
+  }
+  async refresh() {
+    const r = await this.compiler.build(); this.last = r;
+    if (!r.ok) { this.state = { ...this.state, kind: 'errors', notes: r.notes.filter(n => n.severity === 'error') }; return r; }
+    this.#publish(r, { sound: r.changed.length === 1 && r.changed[0] === 'Game.Hear' }); this.#show(r.model);
+    return r;
+  }
+  /** 図を新しくする。変わったかを返す。 */
+  #show(model) {
+    const md = modelMarkdown(model), file = path.join(root, 'model.md'), moved = JSON.stringify(model) !== JSON.stringify(this.model); this.model = model;
+    if (!fs.existsSync(file) || fs.readFileSync(file, 'utf8') !== md) fs.writeFileSync(file, md);
+    return moved;
+  }
+  /** 急いで作った部分を、速く動く形に作り直す。先に次の変更が来たら何もしない。 */
+  async refine() { const r = await this.compiler.refine(); return r && this.#publish({ ...this.last, wasm: r.wasm }, { quiet: true }); }
+  /** 使い回した分も検査し直して、画面に出した物と突き合わせる。画面へ送る物があれば返す。 */
+  async settle() {
+    const r = await this.compiler.settle(); if (!r) return null;
+    if (!r.ok) return this.state = { ...this.state, kind: 'errors', notes: r.notes.filter(n => n.severity === 'error') };
+    const moved = this.#show(r.model); this.last = { ...this.last, ...r, wasm: r.wasm ?? this.last.wasm };
+    return r.wasm || moved ? this.#publish(this.last, { quiet: true, model: moved }) : null;
+  }
+}
+
+const body = async q => { const parts = []; for await (const c of q) parts.push(c); return Buffer.concat(parts); };
+
+/** 画面と、つなぐための口。自分のコンピュータからだけ開ける。 */
+export function serve(project, { port = 5180, onPainted, shot } = {}) {
+  const pages = new Set(), waits = new Map();
+  const send = m => { for (const p of pages) p.write(`data: ${JSON.stringify(m)}\n\n`); };
+  const server = http.createServer(async (q, r) => {
+    const url = new URL(q.url, 'http://localhost').pathname;
+    const reply = (data, type = 'application/json') => { r.writeHead(200, { 'content-type': type, 'cache-control': 'no-store' }); r.end(typeof data === 'string' || Buffer.isBuffer(data) ? data : JSON.stringify(data)); };
+    try {
+      if (!/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(q.headers.host ?? '')) { r.writeHead(403); return r.end(); }
+      if (q.method === 'POST') {
+        if (q.headers.origin && q.headers.origin !== `http://${q.headers.host}`) { r.writeHead(403); return r.end(); }
+        const data = await body(q);
+        if (url === '/shot') { reply({}); return shot?.done(data); }
+        const j = JSON.parse(data);
+        if (url === '/shot-failed') { reply({}); return shot?.fail(new Error(j.text)); }
+        if (url === '/tuning') { fs.writeFileSync(tuningFile, JSON.stringify(j, null, 2) + '\n'); return reply({}); }
+        if (url === '/replay') { const dir = path.join(root, 'replays'); fs.mkdirSync(dir, { recursive: true }); const file = `replays/${new Date().toISOString().slice(0, 19).replaceAll(':', '')}.json`; fs.writeFileSync(path.join(root, file), JSON.stringify(j)); return reply({ file }); }
+        if (url === '/painted') { const w = waits.get(j.id); waits.delete(j.id); const total = w ? performance.now() - w.t0 : 0; reply({ total }); return w && onPainted?.({ ...w, ...j, total }); }
+      }
+      if (url === '/events') { r.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' }); r.write('\n'); pages.add(r); q.on('close', () => pages.delete(r)); return; }
+      if (url === '/state') return reply({ ...project.state, url: project.state.url, kind: 'code' });
+      if (url === '/model.json') return reply(project.model ?? {});
+      if (url === '/shot-input') return reply(shot?.input ?? {});
+      if (url === '/runtime.wasm') return reply(fs.readFileSync(path.join(root, 'runtime/rt.wasm')), types['.wasm']);
+      if (project.wasm.has(url)) return reply(project.wasm.get(url), types['.wasm']);
+      const file = path.join(root, 'host', path.normalize(url === '/' ? 'index.html' : url));
+      if (file.startsWith(path.join(root, 'host') + path.sep) && fs.existsSync(file)) return reply(fs.readFileSync(file), types[path.extname(file)] ?? 'application/octet-stream');
+      r.writeHead(404); r.end();
+    } catch (e) { r.writeHead(500); r.end(String(e)); }
+  });
+  return new Promise((ok, no) => { server.on('error', no); server.listen(port, '127.0.0.1', () => ok({ server, send, waits, port: server.address().port, close() { for (const p of pages) p.end(); server.close(); server.closeAllConnections(); } })); });
+}
+
+const list = notes => notes.map(n => `  ${n.file ? `${n.file}:${n.line}:${n.column} ` : ''}${n.text}`).join('\n');
+
+export async function dev({ port, log = console.log, onPainted } = {}) {
+  const project = new Project(); log('準備しています…'); const first = await project.start(log);
+  if (!first.ok) log('型エラーがあります\n' + list(project.state.notes));
+  const web = await serve(project, { port, onPainted: p => { log(`反映 ${(p.total / 1000).toFixed(2)}秒  ${p.what}${p.kept ? '' : '  (状態の型が変わったので、最初から再生)'}`); onPainted?.(p); } });
+  let since = 0, busy = false, again = false;
+  const seen = new Map(); const snapshot = () => { let moved = false; for (const f of fs.readdirSync(path.join(root, 'Game'))) { if (!f.endsWith('.lean')) continue; const s = fs.readFileSync(path.join(root, 'Game', f), 'utf8'); if (seen.get(f) !== s) { seen.set(f, s); moved = true; } } return moved; };
+  snapshot(); let tuned = JSON.stringify(readTuning());
+  async function work() {
+    if (busy) { again = true; return; } busy = true;
+    try {
+      do {
+        again = false; const t0 = since; if (!snapshot()) break;
+        const r = await project.refresh(), m = project.state;
+        if (!r.ok) { log('型エラー(画面は直前のコードのまま動いています)\n' + list(m.notes)); web.send(m); continue; }
+        web.waits.set(m.id, { t0, what: r.changed.join(' '), times: r.times }); web.send(m);
+        project.refine().then(q => { if (q) web.send(q); return project.settle(); }).then(q => q && web.send(q)).catch(e => log(String(e.message ?? e)));
+      } while (again);
+    } catch (e) { log(String(e.stack ?? e)); web.send({ kind: 'errors', notes: [{ text: String(e.message ?? e) }] }); } finally { busy = false; }
+  }
+  let timer;
+  const watcher = fs.watch(path.join(root, 'Game'), (_, f) => {
+    if (f === 'tuning.json') {
+      const t0 = performance.now(), v = readTuning(), s = JSON.stringify(v); if (s === tuned) return; tuned = s;
+      const id = `t${++project.serial}`; project.state.tuning = v; web.waits.set(id, { t0, what: '調整値', times: {} }); web.send({ kind: 'tuning', id, tuning: v }); return;
+    }
+    if (f && !String(f).endsWith('.lean')) return; clearTimeout(timer); if (!since || !timer) since = performance.now(); timer = setTimeout(() => { timer = null; work(); }, 4);
+  });
+  log(`\n  http://localhost:${web.port}\n\nGame/ のファイルを保存すると、すぐ画面に反映されます。止めるには Ctrl+C。`);
+  return { ...web, project, stop() { watcher.close(); web.close(); project.compiler.stop(); } };
+}

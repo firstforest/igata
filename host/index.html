@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8"><title>Igata</title><meta name="viewport" content="width=device-width">
+<link rel="stylesheet" href="style.css">
+<body class="play">
+<main>
+  <div id="stage"><canvas id="canvas" tabindex="0"></canvas>
+    <div id="busy">読み込んでいます…</div>
+    <section id="errors" hidden></section>
+  </div>
+  <div id="time">
+    <button id="toggle" title="止める / 動かす(P)">⏸</button>
+    <button id="prev" title="1ステップ戻る(,)">◀</button>
+    <button id="next" title="1ステップ進む(.)">▶</button>
+    <input id="seek" type="range" min="0" max="0" value="0" aria-label="時間">
+    <output id="clock">0.0秒</output>
+    <button id="back" title="3秒前からやり直す(B)">3秒前から</button>
+    <button id="loop" title="直近の数秒を、新しいコードで繰り返す(L)" aria-pressed="false">くり返す</button>
+    <button id="cut" title="ここから先の記録を捨てて、自分で操作する">ここから操作</button>
+  </div>
+</main>
+<aside>
+  <p id="stats"></p>
+  <nav><a href="model.html" id="model" target="_blank">モデルの図を開く</a></nav>
+  <h2>調整</h2><div id="knobs"></div>
+  <div class="row"><button id="store" class="dev">この値を保存</button><button id="defaults">元に戻す</button></div>
+  <h2>記録</h2>
+  <div class="row"><button id="fresh">最初から</button><button id="keep" class="dev">記録を保存</button><button id="open">記録を開く</button><input id="file" type="file" accept=".json" hidden></div>
+  <label class="row">音量<input id="volume" type="range" min="0" max="1" step="0.05" value="0.7"></label>
+  <p class="hint">移動: 矢印 / WASD　決定: Enter<br>強化: 1・2・3　止める: P<br>指では、触ってずらした向きへ動く</p>
+</aside>
+<script type="module" src="main.js"></script>
+</body></html>

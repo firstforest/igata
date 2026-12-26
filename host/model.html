@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8"><title>モデルの図</title><meta name="viewport" content="width=device-width">
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="model.css">
+<body><header><a href="index.html">ゲームへ戻る</a><h1>モデルの図</h1><p>コードから自動で作っています。</p><p id="alert" hidden></p></header>
+<h2>状態と遷移</h2><div id="machines"></div>
+<h2>種類をまたぐ性質</h2><p class="key">同じ性質を持つ物には、同じ規則が効きます。図の箱では ◇ で示します。</p>
+<div id="table"><table><thead><tr><th>性質</th><th>持つ欄</th><th>できること</th><th>持っている物</th></tr></thead><tbody id="traits"></tbody></table></div>
+<h2>何が何を持つか</h2><p class="key">◆から出る線は「持つ」、点線は「指す」。数字は、1がちょうど1つ、0..1がないこともある、*がいくつでも。型にマウスを乗せると、関係する所だけが残ります。</p><div id="types"></div>
+<script src="dagre.min.js"></script><script type="module" src="model.js"></script></body></html>

@@ -1,0 +1,45 @@
+// 画面側(JavaScript)とゲーム(Lean)の境目。
+// 状態は、変更されない値への番地として渡る。だから控え(巻き戻し用)は、番地を取っておくだけで済む。
+#include <lean/lean.h>
+#define X(n) __attribute__((export_name(#n)))
+typedef lean_object *O;
+extern O game_init(uint32_t), game_step(O, O, O), game_draw(O, O), game_hear(O), game_dump(O), game_tuning(O), igata_input(uint32_t, uint32_t, double, double);
+extern void game_modules(void); // tools/build.mjs が作る
+
+// Leanのコンパイル時だけに使う部品。実行時には要らないので空にする。
+#define STUB(n) lean_object *n(uint8_t b) { return lean_io_result_mk_ok(lean_box(0)); }
+STUB(initialize_Igata_Trait) STUB(initialize_Igata_Model) STUB(initialize_Igata_Tuning)
+extern void lean_initialize_runtime_module(void);
+void lean_initialize(void) { lean_initialize_runtime_module(); }
+
+static O tuning, numbers, cues, flat;
+static O keep(O *slot, O v) { if (*slot) lean_dec(*slot); *slot = v; return v; }
+
+X(boot) void boot(void) { game_modules(); numbers = lean_mk_empty_float_array(lean_box(0)); }
+// 数の受け渡し
+X(push) void push(double v) { numbers = lean_float_array_push(numbers, v); }
+X(count) uint32_t count(void) { return flat ? lean_sarray_size(flat) : 0; }
+
+X(tune) uint32_t tune(void) {
+  O r = game_tuning(numbers); numbers = lean_mk_empty_float_array(lean_box(0));
+  if (lean_is_scalar(r)) return 0;
+  O v = lean_ctor_get(r, 0); lean_inc(v); lean_dec(r); keep(&tuning, v); return 1;
+}
+X(retain) void retain(O s) { lean_inc(s); }
+X(release) void release(O s) { lean_dec(s); }
+X(init) O init(uint32_t seed) { return game_init(seed); }
+
+// 状態 s を使い切って、次の状態を返す。
+X(step) O step(O s, uint32_t held, uint32_t fresh, double px, double py) {
+  O in = igata_input(held, fresh, px, py);
+  lean_inc(tuning);
+  O r = game_step(tuning, s, in);
+  O next = lean_ctor_get(r, 0), c = lean_ctor_get(r, 1);
+  lean_inc(next); lean_inc(c); lean_dec(r); keep(&cues, c);
+  return next;
+}
+X(cueCount) uint32_t cueCount(void) { return cues ? lean_unbox(lean_array_get_size(cues)) : 0; }
+X(draw) double *draw(O s) { lean_inc(s); lean_inc(tuning); return lean_float_array_cptr(keep(&flat, game_draw(tuning, s))); }
+X(hear) double *hear(void) { lean_inc(cues); return lean_float_array_cptr(keep(&flat, game_hear(cues))); }
+static O words;
+X(dump) const char *dump(O s) { lean_inc(s); return lean_string_cstr(keep(&words, game_dump(s))); }
