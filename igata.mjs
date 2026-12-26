@@ -7,12 +7,14 @@ import { root } from './tools/build.mjs';
 import { Project, dev, serve, readTuning } from './tools/dev.mjs';
 import { chooseGame, inGame, inRoot, crossings } from './tools/games.mjs';
 import { drive, verbs } from './tools/page.mjs';
+import { test } from './tools/test.mjs';
 import { Runtime, Session, tuningValues } from './host/core.js';
 
 const help = `使い方: node igata.mjs <命令>
 
   dev                       手元で動かす。出てくるアドレスをブラウザで開く。ゲームのコードを保存するとすぐ反映される
   check                     型と境目を検査し、図(model.md)を作り直す
+  test [記録] [--plays 回数] [--tick N]  筋書きと、いつでも成り立つことを確かめる(記録を渡すと、その記録だけ)
   run  [記録] [--tick N]     画面なしで進め、状態を文字で出す
   shot [記録] [--tick N] [--out 絵.png]  その時点の画面を画像にする
   page [操作] [--out 場所] [--size 1280x960]  実際の画面を操作し、撮る(操作の書き方は下)
@@ -34,8 +36,8 @@ while (args.length) { const a = args.shift(); if (a.startsWith('--')) opt[a.slic
 const fail = e => { console.error(e.message ?? e); process.exitCode = 1; };
 
 const typeErrors = p => '型エラー\n' + p.state.notes.map(n => `${n.file}:${n.line}:${n.column} ${n.text}`).join('\n');
-async function project() {
-  const p = new Project(chooseGame(opt.game)), r = await p.start(() => { });
+async function project(extra) {
+  const p = new Project(chooseGame(opt.game), extra), r = await p.start(() => { });
   if (!r.ok) { p.compiler.stop(); throw new Error(typeErrors(p)); }
   return p;
 }
@@ -64,6 +66,13 @@ const commands = {
   async dev() { const d = await dev({ game: chooseGame(opt.game), port: +(opt.port ?? 5180) }); process.on('SIGINT', () => { d.stop(); process.exit(); }); },
   async check() { const bad = crossings(); if (bad.length) throw new Error(bad.join('\n')); const p = await project(); p.compiler.stop(); for (const [f, s] of p.model.loopholes) console.log(`注意: ${f} が状態 ${s} をじかに作っています。図に載らない遷移です。`); console.log(`型の検査を通りました。図は ${inRoot(inGame(p.game, 'model.md'))} にあります。`); },
   run: () => headless(s => { const r = record(); s.open(r); s.seek(+(opt.tick ?? r.ticks)); console.log(s.dump().slice(0, +(opt.chars ?? 1e9))); console.error(`ステップ ${s.tick}  指紋 ${s.hash()}`); }),
+  async test() {
+    const count = (name, usual) => { const v = opt[name] ?? usual; if (!/^\d+$/.test(v) || +v < 1) throw new Error(`--${name} は、1以上の整数で書きます`); return +v; };
+    const seed = +(opt.seed ?? 1), plays = count('plays', 40), ticks = count('tick', 3000); if (!Number.isInteger(seed)) throw new Error('--seed は、整数で書きます');
+    if (!fs.existsSync(inGame(chooseGame(opt.game), 'Test'))) throw new Error('ゲームのフォルダに Test/ がありません');
+    const p = await project(['Test']);
+    try { await p.refine(); if (!await test(p, { replay: rest[0] && record(), seed, plays, ticks })) process.exitCode = 1; } finally { p.compiler.stop(); }
+  },
   same: () => headless(s => {
     const r = record(), n = +(opt.tick ?? r.ticks); s.open(r); s.seek(n); const a = s.hash(); s.seek(Math.max(0, n - 200)); s.seek(n); const b = s.hash(); s.restart(); s.seek(n); const c = s.hash();
     console.log(a === b && b === c ? `一致しました(${n}ステップ、指紋 ${a})` : `一致しません: 通し ${a} / 巻き戻し ${b} / 最初から ${c}`); if (a !== b || b !== c) process.exitCode = 1;

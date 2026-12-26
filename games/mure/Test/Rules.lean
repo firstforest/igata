@@ -1,0 +1,118 @@
+import Igata
+import Game.Step
+namespace Test
+open Igata Game Script
+
+abbrev Law := Igata.Law World Cue
+abbrev Scenario := Igata.Scenario World Cue
+
+def Phase.battle? : Phase → Option Battle
+  | .title _ => none
+  | .playing p => some p.battle
+  | .choosing c => some c.battle
+  | .over o => some o.battle
+
+def finite (v : Vec2) : Bool := v.x.isFinite && v.y.isFinite
+
+def positions (b : Battle) : Array Vec2 :=
+  let p := b.props
+  #[b.hero.pos] ++ b.foes.items.map (·.pos) ++ p.shots.map (·.pos) ++ p.globs.map (·.pos) ++ p.spears.map (·.pos) ++ p.gems.map (·.pos)
+
+/-- いつでも成り立つこと -/
+def laws (t : Tuning) : Array Law := #[
+  { name := "位置は、いつも数のまま"
+    holds _ after _ := do
+      if let some b := Phase.battle? after.phase then
+        let lost := (positions b).filter (!finite ·)
+        expect lost.size = 0 },
+  { name := "敵の通し番号は、重ならない"
+    holds _ after _ := do
+      if let some b := Phase.battle? after.phase then
+        for (a, next) in b.names.zip (b.names.extract 1 b.names.size) do expect a < next
+        if let some last := b.names.back? then expect last < b.nextName },
+  { name := "時計は、戦いの間だけ1ずつ進む"
+    holds before after _ := do
+      match before.phase, Phase.battle? before.phase, Phase.battle? after.phase with
+      | .playing _, some a, some b => expect b.clock = a.clock + 1
+      | .choosing _, some a, some b => expect b.clock = a.clock
+      | _, _, _ => return },
+  { name := "敵は、倒した時だけ減る"
+    holds before after _ := do
+      if let (.playing p, some b) := (before.phase, Phase.battle? after.phase) then
+        let a := p.battle
+        expect b.foes.size + b.kills = a.foes.size + a.kills + (b.nextName - a.nextName) }]
+
+/-- 敵と場の物を置いて、戦いの途中から始める -/
+def arena (foes : Array Enemy.Alive := #[]) (hero : Hero := .fresh) (pools : Array Pool := #[]) (gems : Array Gem := #[]) : World :=
+  let names := Array.range foes.size
+  let battle : Battle := {
+    clock := 0, hero, names, foes := ⟨foes, by simp [names]⟩, props := { pools, gems }
+    nextName := foes.size, cooldown := 30, kills := 0 }
+  { rng := ⟨1⟩, phase := (Phase.Title.boot.begin.advance (.ongoing battle)).any }
+
+def battle : Script World Cue Battle := do
+  let some b := Phase.battle? (← world).phase | throw "戦いが始まっていない"
+  return b
+
+def grunt (pos : Vec2) (hp : Pos := 4) : Enemy.Alive := .spawn pos .grunt hp
+
+/-- 筋書き -/
+def scenarios : Array Scenario := #[
+  { name := "毒の沼に入ると、主人公の体力が減る"
+    start := arena (pools := #[{ pos := .zero, left := 300 }])
+    script := do
+      wait 60
+      let b ← battle
+      expect b.hero.poisoned
+      expect b.hero.health.now.val < 12 },
+  { name := "毒の沼の外では、体力が減らない"
+    start := arena (pools := #[{ pos := ⟨200, 0⟩, left := 300 }])
+    script := do
+      wait 60
+      expect (← battle).hero.health.now.val = 12 },
+  { name := "体当たりの後は、しばらく続けて傷つかない"
+    start := arena #[grunt ⟨10, 0⟩ 100]
+    script := do
+      waitFor "傷つく" 5 fun _ cues => cues.contains .hurt
+      let hurt := (← battle).hero.health.now.val
+      wait 30
+      expect (← battle).hero.health.now.val = hurt },
+  { name := "近くの敵を撃って倒すと、石が残る"
+    start := arena #[grunt ⟨120, 0⟩]
+    script := do
+      waitFor "倒す" 120 fun _ cues => cues.contains .kill
+      let b ← battle
+      expect b.kills = 1
+      expect b.props.gems.size = 1 },
+  { name := "毒吐きを倒すと、毒の沼が残る"
+    start := arena #[.spawn ⟨100, 0⟩ (.spitter (.prowl .hatch)) 1]
+    script := do
+      waitFor "倒す" 120 fun _ cues => cues.contains .kill
+      expect (← battle).props.pools.size = 1 },
+  { name := "爆弾は、倒すと爆ぜて周りを燃やす"
+    start := arena #[.spawn ⟨100, 0⟩ .bomb 1, grunt ⟨130, 0⟩ 100]
+    script := do
+      waitFor "爆ぜる" 120 fun _ cues => cues.contains .burst
+      expect (← battle).foes.items.any (·.burning) },
+  { name := "石を拾ってレベルが上がり、選ぶと戦いへ戻る"
+    start := arena (gems := #[{ pos := .zero, worth := 8 }])
+    script := do
+      waitFor "レベルが上がる" 2 fun _ cues => cues.contains .levelUp
+      expect (← battle).hero.level.val = 2
+      wait 30
+      hold [.one] 1
+      let clock := (← battle).clock
+      wait 1
+      expect (← battle).clock = clock + 1 },
+  { name := "体力が尽きると負け、決定で題名へ戻る"
+    start := arena #[grunt ⟨10, 0⟩ 1000]
+    script := do
+      waitFor "負ける" 1200 fun _ cues => cues.contains .dead
+      hold [.confirm] 1
+      expect (Phase.battle? (← world).phase).isNone }]
+
+def suite (t : Tuning) : Suite World Cue := { step := step t, laws := laws t, scenarios }
+
+@[export test_scenario] def scenario (t : Tuning) (k : UInt32) : String := (suite t).run k
+@[export test_broken] def broken (t : Tuning) (before after : World) (cues : Array Cue) : String := ((suite t).broken before after cues).getD ""
+end Test

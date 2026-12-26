@@ -9,3 +9,7 @@ path = "../.."
 [[lean_lib]]
 name = "Game"
 globs = ["Game.+"]
+
+[[lean_lib]]
+name = "Test"
+globs = ["Test.+"]
