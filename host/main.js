@@ -106,8 +106,9 @@ $('defaults').onclick = () => { changed = {}; apply(); showKnobs(); };
 
 $('keep').onclick = async () => { const r = await (await post('/replay', session.save())).json(); $('keep').textContent = '保存しました'; $('keep').title = r.file; setTimeout(() => $('keep').textContent = '記録を保存', 1500); };
 $('open').onclick = () => $('file').click();
-$('file').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) open(JSON.parse(await f.text())); };
-function open(data) { setLoop(null); session.open(data); pause(false); paint(); status(); }
+$('file').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) try { open(JSON.parse(await f.text())); if ($('errors').firstChild?.textContent === unopened) report([]); } catch (e) { report([{ text: String(e.message ?? e) }], unopened); } };
+const unopened = '記録を開けませんでした';
+function open(data) { session.open(data); setLoop(null); changed = Object.fromEntries(knobs.map((k, i) => [k.name, session.values[i]])); showKnobs(); pause(false); paint(); status(); }
 const stash = () => { try { sessionStorage.igata = JSON.stringify(session.save()); } catch { } };
 
 function report(notes, title = '直前のコードのまま動いています') {
@@ -119,7 +120,7 @@ function report(notes, title = '直前のコードのまま動いています') 
 const painted = () => new Promise(ok => requestAnimationFrame(() => { const c = new MessageChannel(); c.port1.onmessage = ok; c.port2.postMessage(0); }));
 const bytes = async url => { const r = await fetch(url); if (!r.ok) throw new Error(`${url} を読めません`); return r.arrayBuffer(); };
 async function update(m) {
-  knobs = m.knobs; changed = m.tuning ?? changed;
+  knobs = m.knobs; if (!session.values) changed = m.tuning ?? changed;
   const at = session.log.length ? session.tick : 0, code = await bytes(m.url);
   const kept = await session.load(code, m.fingerprint, tuningValues(knobs, changed));
   crashed = false; report([]); showKnobs();
@@ -144,7 +145,7 @@ async function start() {
     canvas.toBlob(b => fetch('/shot', { method: 'POST', headers: { 'content-type': 'image/png' }, body: b })); return;
   }
   if (!alone) {
-    if (sessionStorage.igata) { const d = JSON.parse(sessionStorage.igata); if (d.ticks) { session.open(d); await go(d.ticks); } }
+    if (sessionStorage.igata) { const d = JSON.parse(sessionStorage.igata); if (d.ticks) { session.open({ ...d, tuning: null }); await go(d.ticks); } }
     setInterval(stash, 2000); addEventListener('pagehide', stash);
     const es = new EventSource('/events');
     es.onmessage = e => { const m = JSON.parse(e.data); inOrder(async () => {
