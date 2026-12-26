@@ -126,7 +126,7 @@ function showTrouble() {
 const painted = () => new Promise(ok => requestAnimationFrame(() => { const c = new MessageChannel(); c.port1.onmessage = ok; c.port2.postMessage(0); }));
 const bytes = async url => { const r = await fetch(url); if (!r.ok) throw new Error(`${url} を読めません`); return r.arrayBuffer(); };
 const dropOutOfRange = () => { for (const k of knobs) if (!withinRange(k, changed[k.name])) delete changed[k.name]; };
-let shown, heard;
+let shown, edition, heard;
 const tuningText = m => JSON.stringify([m.tuning, m.tuningProblem]);
 function adoptTuning(m) {
   heard = tuningText(m); reportTuning(m.tuningProblem);
@@ -137,10 +137,10 @@ async function update(m) {
   knobs = m.knobs; if (!session.values || tuningSolved) changed = { ...m.tuning }; dropOutOfRange();
   const at = session.log.length ? session.tick : 0;
   const kept = await session.load(m.code, bytes, m.fingerprint, tuningValues(knobs, changed));
-  const sameCode = m.quiet && !m.joined; crashed = false; if (!sameCode || trouble.game.title !== stopped) report([]); reportTuning(m.tuningProblem); showKnobs();
+  crashed = false; if (m.edition !== edition || trouble.game.title !== stopped) report([]); reportTuning(m.tuningProblem); showKnobs();
   if (!kept && at) await go(at);
   else if (loop && !m.quiet) session.seek(loop.from);
-  shown = m.id; guard(paint); await painted();
+  shown = m.id; edition = m.edition; guard(paint); await painted();
   if (m.sound && session.game.cueCount()) speaker.play(session.sounds());
   return kept;
 }
