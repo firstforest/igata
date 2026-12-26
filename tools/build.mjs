@@ -2,11 +2,12 @@ import { spawn, execFile, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
+import { Program, patchSources, precomputeFloatLiterals } from './patch.mjs';
 
 export const root = path.resolve(import.meta.dirname, '..');
 const at = (...p) => path.join(root, ...p);
 const work = at('.igata'), lib = path.join(work, 'lib'), gen = path.join(work, 'gen'), obj = path.join(work, 'obj');
-const runs = path.join(work, 'run'), mine = path.join(runs, String(process.pid));
+const runs = path.join(work, 'run'), ours = path.join(runs, String(process.pid)); let compilers = 0;
 const alive = pid => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
 const exe = process.platform === 'win32' ? '.exe' : '';
 
@@ -31,18 +32,6 @@ const portableFlags = ['--target=wasm32-unknown-emscripten', '-fPIC', '-DNDEBUG'
 const levels = { quick: '-O0', good: '-O1' };
 const objects = level => path.join(obj, level), header = level => path.join(objects(level), 'lean.pch');
 const compile = (name, level, { dir = obj, c = path.join(gen, name + '.c'), signal } = {}) => run(tool('clang'), [...portableFlags, levels[level], '-include-pch', header(level), '-c', c, '-o', path.join(dir, level, name + '.o')], { signal });
-const running = new Set();
-function track(job) { const done = () => running.delete(job); running.add(job); job.then(done, done); return job; }
-const compileGame = (name, level, signal) => track(compile(name, level, { dir: mine, c: path.join(mine, name + '.c'), signal }));
-
-function precomputeFloatLiterals(dir, name) {
-  const f = path.join(dir, name + '.c'), src = fs.readFileSync(f, 'utf8'), known = new Map();
-  for (const [, v, n, b] of src.matchAll(/^(v_\w+) = (?:lean_unsigned_to_nat\((\d+)u\)|([01]));$/gm)) known.set(v, known.has(v) && known.get(v) !== (n ?? b) ? null : n ?? b);
-  const out = src.replace(/^(v_\w+ = )l_Float_ofScientific\((v_\w+), (v_\w+), (v_\w+)\);$/gm, (all, to, m, s, e) => {
-    const [a, b, c] = [m, s, e].map(v => known.get(v)); return a == null || c == null ? all : `${to}${b === '1' ? `${a}e-${c}` : b === '0' ? `${a}e${c}` : `${s} ? ${a}e-${c} : ${a}e${c}`};`;
-  });
-  if (out !== src) fs.writeFileSync(f, out);
-}
 
 const runtimeParts = ['Igata.Basic', 'Igata.Traits', 'Igata.Crowd', 'Igata.Grid', 'Igata.Draw', 'Igata.Ui', 'Igata.Sound', 'Igata.Test', 'Igata.Knob', 'Igata'];
 const engineParts = ['Igata.Basic', 'Igata.Trait', 'Igata.Traits', 'Igata.Crowd', 'Igata.Grid', 'Igata.Draw', 'Igata.Ui', 'Igata.Sound', 'Igata.Test', 'Igata.Model', 'Igata.Knob', 'Igata.Tuning', 'Igata'];
@@ -70,7 +59,7 @@ async function buildParts(log) {
       dirty = true; log(`エンジンを準備しています: ${m}`);
       const t = await run(tool('lean'), ['-o', olean, '-i', path.join(lib, file(m) + '.ilean'), '-c', path.join(gen, m + '.c'), src], { env: leanEnv });
       if (t.trim()) log(t.trim());
-      precomputeFloatLiterals(gen, m);
+      const c = path.join(gen, m + '.c'); fs.writeFileSync(c, precomputeFloatLiterals(fs.readFileSync(c, 'utf8')));
     }
   }
   const inside = path.join(lib, 'Inside.olean');
@@ -81,18 +70,17 @@ async function buildParts(log) {
   fs.writeFileSync(stampFile, stamp);
 }
 
-function letPartsShareConstants(dir, name) {
-  const f = path.join(dir, name + '.c');
-  fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace(/^(LEAN_EXPORT|extern) const /gm, '$1 '));
-}
-
 export class Compiler {
   constructor(game, extra = []) { this.game = game; this.extra = extra; }
-  #lean; #replies = []; #stale = new Set(); #builds = 0; #dead = null; #serial = 0; #layout = { names: [], object: null }; #layouts = 0; #linked = false; #rough = new Set(); #refining = Promise.resolve(); #stop = null; #building = false;
+  #mine = path.join(ours, String(++compilers)); #running = new Set();
+  #track(job) { const done = () => this.#running.delete(job); this.#running.add(job); job.then(done, done); return job; }
+  #compile(name, level, signal) { return this.#track(compile(name, level, { dir: this.#mine, c: path.join(this.#mine, name + '.c'), signal })); }
+  #lean; #replies = []; #dead = null; #program = new Program(); #stale = new Set(); #delivered = null; #owed = true;
+  #layout = { names: [], object: null }; #layouts = 0; #names = []; #serial = 0; #builds = 0; #building = false; #refining = Promise.resolve(); #stop = null;
   async start() {
-    for (const l of Object.keys(levels)) fs.mkdirSync(path.join(mine, l), { recursive: true });
+    for (const l of Object.keys(levels)) fs.mkdirSync(path.join(this.#mine, l), { recursive: true });
     for (const d of fs.readdirSync(runs)) if (!alive(+d)) fs.rmSync(path.join(runs, d), { recursive: true, force: true });
-    process.on('exit', () => { try { fs.rmSync(mine, { recursive: true, force: true }); } catch { } });
+    process.on('exit', () => { try { fs.rmSync(ours, { recursive: true, force: true }); } catch { } });
     this.#lean = spawn(tool('lean'), ['--run', at('tools/Serve.lean'), ...this.extra], { cwd: this.game, env: leanEnv, stdio: ['pipe', 'pipe', 'pipe'] });
     let err = ''; this.#lean.stderr.on('data', d => { err = (err + d).slice(-4000); process.stderr.write(d); });
     readline.createInterface({ input: this.#lean.stdout }).on('line', l => this.#replies.shift()?.ok(l));
@@ -106,9 +94,9 @@ export class Compiler {
   stop() { this.#lean?.kill(); }
 
   async #check(how) {
-    const r = JSON.parse(await this.#ask(`${how} ${path.relative(this.game, mine).replaceAll('\\', '/')}`));
+    const r = JSON.parse(await this.#ask(`${how} ${path.relative(this.game, this.#mine).replaceAll('\\', '/')}`));
     for (const n of r.notes ?? []) if (n.file) n.file = path.relative(root, path.join(this.game, n.file)).replaceAll('\\', '/');
-    for (const m of r.changed ?? []) { precomputeFloatLiterals(mine, m); letPartsShareConstants(mine, m); this.#stale.add(m); }
+    for (const m of r.changed ?? []) { const c = path.join(this.#mine, m + '.c'); fs.writeFileSync(c, this.#program.write(m, fs.readFileSync(c, 'utf8'))); this.#stale.add(m); }
     return r;
   }
 
@@ -119,22 +107,42 @@ export class Compiler {
   async build() { this.#building = true; try { return await this.#rebuild(); } finally { this.#building = false; } }
   async #rebuild() {
     this.#stop?.abort(); this.#builds++;
-    const t0 = performance.now(); await Promise.allSettled(running);
+    const t0 = performance.now(); await Promise.allSettled(this.#running);
     const r = await this.#check('build');
     const t1 = performance.now();
     if (!r.ok) return { ...r, times: { check: t1 - t0 } };
-    const todo = r.order.filter(m => this.#stale.has(m)), jobs = todo.map(m => compileGame(m, 'quick')); for (const m of todo) this.#rough.add(m);
-    const [layout] = await Promise.all([this.#arrange(r.order), ...jobs]); todo.forEach(m => this.#stale.delete(m)); this.#layout = layout;
-    const t2 = performance.now(), wasm = await this.#link(this.#rough), t3 = performance.now();
-    return { ...r, wasm, times: { check: t1 - t0, clang: t2 - t1, link: t3 - t2 } };
+    this.#names = r.order; const made = this.#delivered ? await this.#patch(r.order) : await this.#whole(r.order, 'quick');
+    return { ...r, ...made, times: { check: t1 - t0, ...made.times } };
   }
 
+  async #patch(names) {
+    const t0 = performance.now(), parts = this.#program.since(this.#delivered, names), now = this.#program.inOrder(names);
+    if (!parts.length) { this.#delivered = now; return { patch: null, times: {} }; }
+    const sources = patchSources(parts).map((c, i) => { const name = `patch${i}`; fs.writeFileSync(path.join(this.#mine, `${name}.c`), c); return name; });
+    this.#owed = true; await Promise.all(sources.map(m => this.#compile(m, 'quick')));
+    const t1 = performance.now(), patch = await this.#link(sources.map(m => path.join(this.#mine, 'quick', m + '.o'))), t2 = performance.now();
+    this.#delivered = now; return { patch, swapped: parts.length, times: { clang: t1 - t0, link: t2 - t1 } };
+  }
+
+  async #whole(names, level, signal) {
+    const t0 = performance.now(), todo = names.filter(m => level === 'quick' || this.#stale.has(m)), now = this.#program.inOrder(names);
+    const [layout, ...done] = await Promise.allSettled([this.#arrange(names), ...todo.map(m => this.#compile(m, level, signal))]);
+    if (signal?.aborted) return null;
+    const bad = [layout, ...done].find(d => d.status === 'rejected'); if (bad) throw bad.reason;
+    if (level === 'good') for (const m of todo) this.#stale.delete(m);
+    this.#layout = layout.value;
+    const t1 = performance.now(), wasm = await this.#link([...['glue', ...runtimeParts].map(m => path.join(objects('good'), m + '.o')), path.join(this.#mine, 'good', this.#layout.object + '.o'), ...names.map(m => path.join(this.#mine, level, m + '.o'))]), t2 = performance.now();
+    if (signal?.aborted) return null;
+    this.#delivered = now; this.#owed = level === 'quick'; return { wasm, times: { clang: t1 - t0, link: t2 - t1 } };
+  }
+
+  #sameLayout(names) { return names.join(' ') === this.#layout.names.join(' '); }
   async #arrange(names) {
-    if (names.join(' ') === this.#layout.names.join(' ')) return this.#layout;
+    if (this.#sameLayout(names)) return this.#layout;
     const inits = ['Igata', ...names].map(m => 'initialize_' + m.replaceAll('_', '__').replaceAll('.', '_')), object = `modules${++this.#layouts}`;
-    fs.writeFileSync(path.join(mine, `${object}.c`), inits.map(f => `extern lean_object *${f}(uint8_t);`).join('\n')
+    fs.writeFileSync(path.join(this.#mine, `${object}.c`), inits.map(f => `extern lean_object *${f}(uint8_t);`).join('\n')
       + `\nvoid game_modules(void) {\n${inits.map(f => `  lean_dec(${f}(1));`).join('\n')}\n}\n`);
-    await compileGame(object, 'good');
+    await this.#compile(object, 'good');
     return { names, object };
   }
 
@@ -142,34 +150,19 @@ export class Compiler {
     if (this.#building) return null;
     const at = this.#builds, r = await this.#check('settle');
     if (r.stopped || at !== this.#builds || !r.ok) return r.ok === false && at === this.#builds ? r : null;
-    const { signal } = this.#stop = new AbortController(), todo = r.order.filter(m => this.#stale.has(m));
-    const [arranged, ...done] = await Promise.allSettled([this.#arrange(r.order), ...todo.map(m => compileGame(m, 'good', signal))]);
-    if (signal.aborted || at !== this.#builds) return null;
-    const bad = [arranged, ...done].find(d => d.status === 'rejected'); if (bad) throw bad.reason;
-    for (const m of todo) { this.#stale.delete(m); this.#rough.delete(m); }
-    if (!todo.length && arranged.value === this.#layout && this.#linked) return r;
-    this.#layout = arranged.value;
-    const wasm = await this.#link(this.#rough, signal); return wasm && { ...r, wasm };
-  }
-
-  async #link(rough, signal) {
-    this.#linked = false; const out = path.join(mine, `game${this.#serial = 1 - this.#serial}.wasm`);
-    await track(run(tool('ld.lld'), ['-flavor', 'wasm', '-shared', '--experimental-pic', '--unresolved-symbols=import-dynamic', '--no-entry', '--export-dynamic', '--strip-debug', '-o', out,
-      ...['glue', ...runtimeParts].map(m => path.join(objects('good'), m + '.o')),
-      ...[this.#layout.object, ...this.#layout.names].map(m => path.join(mine, rough.has(m) ? 'quick' : 'good', m + '.o'))]));
-    if (signal?.aborted) return null;
-    this.#linked = true; return out;
+    if (!this.#owed && !r.order.some(m => this.#stale.has(m)) && this.#sameLayout(r.order)) return r;
+    this.#stop?.abort(); const { signal } = this.#stop = new AbortController(), made = await this.#whole(r.order, 'good', signal);
+    return made && { ...r, wasm: made.wasm };
   }
 
   refine() {
     this.#stop?.abort(); const { signal } = this.#stop = new AbortController();
-    return this.#refining = this.#refining.catch(() => { }).then(async () => {
-      const todo = this.#layout.names.filter(m => this.#rough.has(m)); if (!todo.length || signal.aborted) return null;
-      const done = await Promise.allSettled(todo.map(m => compileGame(m, 'good', signal)));
-      if (signal.aborted) return null;
-      const bad = done.find(d => d.status === 'rejected'); if (bad) throw bad.reason;
-      for (const m of todo) this.#rough.delete(m);
-      const wasm = await this.#link(this.#rough, signal); return wasm && { wasm };
-    });
+    return this.#refining = this.#refining.catch(() => { }).then(() => this.#owed && !signal.aborted ? this.#whole(this.#names, 'good', signal) : null);
+  }
+
+  async #link(objects) {
+    const out = path.join(this.#mine, `game${this.#serial++}.wasm`);
+    await this.#track(run(tool('ld.lld'), ['-flavor', 'wasm', '-shared', '--experimental-pic', '--unresolved-symbols=import-dynamic', '--no-entry', '--export-dynamic', '--strip-debug', '-o', out, ...objects]));
+    const bytes = fs.readFileSync(out); fs.rmSync(out); return bytes;
   }
 }

@@ -19,7 +19,7 @@ function* fumble(seed) {
 export async function test(p, { replay, seed, plays, ticks, log = console.log }) {
   const said = [], rt = await Runtime.load(fs.readFileSync(path.join(root, 'runtime/rt.wasm')), l => said.push(l)), s = new Session(rt);
   const values = tuningValues(p.model.knobs, p.tuning);
-  await s.load(p.wasm.get(p.state.url), p.state.fingerprint, replay ? values : tuningValues(p.model.knobs));
+  await s.load(p.state.code, p.read, p.state.fingerprint, replay ? values : tuningValues(p.model.knobs));
   let at = 0, bad = 0, crashed = false;
   const attempt = f => {
     said.length = 0;

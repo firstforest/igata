@@ -16,7 +16,7 @@ function readTuning(game) {
 }
 
 export class Project {
-  state = { url: null, notes: [] }; serial = 0; wasm = new Map(); tuning = {}; #unreadable;
+  state = { code: null, notes: [] }; serial = 0; #recent = []; #born = Date.now().toString(36); wasm = new Map(); tuning = {}; #unreadable;
   constructor(game, extra) { this.game = game; this.extra = extra; }
   async start(log) { this.adoptTuning(readTuning(this.game)); await buildEngine(log); this.compiler = new Compiler(inGame(this.game), this.extra); try { await this.compiler.start(); return await this.refresh(); } catch (e) { this.compiler.stop(); throw e; } }
   adoptTuning({ tuning = this.tuning, unreadable }) { this.tuning = tuning; this.#unreadable = unreadable; Object.assign(this.state, this.#tuned()); }
@@ -26,8 +26,10 @@ export class Project {
   }
   #tuned() { return { tuning: this.tuning, tuningProblem: this.tuningProblem }; }
   #publish(r, more) {
-    const url = `/game/${++this.serial}.wasm`; this.wasm.set(url, fs.readFileSync(r.wasm)); this.wasm.delete(`/game/${this.serial - 4}.wasm`);
-    return this.state = { kind: 'code', id: this.serial, url, fingerprint: r.fingerprint, knobs: r.model.knobs, notes: [], ...this.#tuned(), ...more };
+    const id = `${this.#born}-${++this.serial}`, bytes = r.wasm ?? r.patch, url = `/game/${id}.wasm`, { code } = this.state; if (bytes) this.wasm.set(url, bytes);
+    const now = r.wasm ? { whole: url, patches: [] } : bytes ? { ...code, patches: [...code.patches, url] } : code;
+    this.#recent = [...this.#recent, now].slice(-4); const wanted = new Set(this.#recent.flatMap(c => [c.whole, ...c.patches])); for (const u of this.wasm.keys()) if (!wanted.has(u)) this.wasm.delete(u);
+    return this.state = { kind: 'code', id, code: now, fingerprint: r.fingerprint, knobs: r.model.knobs, notes: [], ...this.#tuned(), ...more };
   }
   async refresh() {
     const r = await this.compiler.build();
@@ -35,17 +37,18 @@ export class Project {
     this.last = r; this.#show(r.model); this.#publish(r, { sound: r.changed.length === 1 && r.changed[0] === r.hears });
     return r;
   }
+  read = url => this.wasm.get(url);
   #show(model) {
     const md = modelMarkdown(model), file = inGame(this.game, 'model.md'), moved = JSON.stringify(model) !== JSON.stringify(this.model); this.model = model;
     if (!this.extra && (!fs.existsSync(file) || fs.readFileSync(file, 'utf8') !== md)) fs.writeFileSync(file, md);
     return moved;
   }
-  async refine() { const r = await this.compiler.refine(); return r && this.#publish({ ...this.last, wasm: r.wasm }, { quiet: true }); }
+  async refine() { const r = await this.compiler.refine(); return r && this.#publish({ ...this.last, ...r }, { quiet: true }); }
   async settle() {
     const r = await this.compiler.settle(); if (!r) return null;
     if (!r.ok) return this.state = { ...this.state, kind: 'errors', notes: r.notes.filter(n => n.severity === 'error') };
-    const wasWrong = this.state.kind === 'errors', moved = this.#show(r.model); this.last = { ...this.last, ...r, wasm: r.wasm ?? this.last.wasm };
-    return r.wasm || moved || wasWrong ? this.#publish(this.last, { quiet: true, model: moved }) : null;
+    const wasWrong = this.state.kind === 'errors', moved = this.#show(r.model); this.last = { ...this.last, ...r };
+    return r.wasm || moved || wasWrong ? this.#publish({ ...this.last, wasm: r.wasm, patch: null }, { quiet: true, model: moved }) : null;
   }
 }
 
@@ -69,8 +72,8 @@ export function serve(project, { port = 5180, onPainted, shot } = {}) {
         if (url === '/replay') { const dir = inGame(project.game, 'replays'); fs.mkdirSync(dir, { recursive: true }); const file = path.join(dir, `${new Date().toISOString().slice(0, 19).replaceAll(':', '')}.json`); fs.writeFileSync(file, JSON.stringify(j)); return reply({ file: inRoot(file) }); }
         if (url === '/painted') { const w = waits.get(j.id); waits.delete(j.id); const total = w ? performance.now() - w.t0 : 0; reply({ total }); return w && onPainted?.({ ...w, ...j, total }); }
       }
-      if (url === '/events') { r.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' }); r.write('\n'); pages.add(r); q.on('close', () => pages.delete(r)); return; }
-      if (url === '/state') return reply({ ...project.state, url: project.state.url, kind: 'code' });
+      if (url === '/events') { r.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' }); r.write(`data: ${JSON.stringify({ ...project.state, kind: 'code', quiet: true })}\n\n`); pages.add(r); q.on('close', () => pages.delete(r)); return; }
+      if (url === '/state') return reply({ ...project.state, kind: 'code' });
       if (url === '/model.json') return reply(project.model ?? {});
       if (url === '/shot-input') return reply(shot?.input ?? {});
       if (url === '/runtime.wasm') return reply(fs.readFileSync(path.join(root, 'runtime/rt.wasm')), types['.wasm']);
