@@ -40,7 +40,7 @@ const arrived = () => arrivalWaiters.splice(0).forEach(f => f());
 const paint = () => { const t = performance.now(); screen.draw(session.draw()); info.draw = performance.now() - t; };
 function guard(f) {
   try { return f(); } catch (e) {
-    crashed = true; pause(true); session.recover(); report([{ text: `計算が止まりました。最後の控えに戻して止めています。\n${e.message}` }], '実行中のエラー'); $('busy').hidden = true; arrived(); return false;
+    crashed = true; pause(true); session.recover(); report([{ text: `計算が止まりました。最後の控えに戻して止めています。\n${e.message}` }], stopped); $('busy').hidden = true; arrived(); return false;
   }
 }
 function pause(on) { paused = on; $('toggle').textContent = on ? '▶' : '⏸'; $('toggle').title = on ? '動かす(P)' : '止める(P)'; }
@@ -107,6 +107,7 @@ $('defaults').onclick = () => { changed = {}; apply(); showKnobs(); };
 $('keep').onclick = async () => { const r = await (await post('/replay', session.save())).json(); $('keep').textContent = '保存しました'; $('keep').title = r.file; setTimeout(() => $('keep').textContent = '記録を保存', 1500); };
 $('open').onclick = () => $('file').click();
 $('file').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) try { open(JSON.parse(await f.text())); if (trouble.game.title === unopened) report([]); } catch (e) { report([{ text: String(e.message ?? e) }], unopened); } };
+const stopped = '実行中のエラー';
 const unopened = '記録を開けませんでした';
 function open(data) { session.open(data); setLoop(null); changed = Object.fromEntries(knobs.map((k, i) => [k.name, session.values[i]])); showKnobs(); pause(false); paint(); status(); }
 const stash = () => { try { sessionStorage.igata = JSON.stringify(session.save()); } catch { } };
@@ -125,7 +126,7 @@ function showTrouble() {
 const painted = () => new Promise(ok => requestAnimationFrame(() => { const c = new MessageChannel(); c.port1.onmessage = ok; c.port2.postMessage(0); }));
 const bytes = async url => { const r = await fetch(url); if (!r.ok) throw new Error(`${url} を読めません`); return r.arrayBuffer(); };
 const dropOutOfRange = () => { for (const k of knobs) if (!withinRange(k, changed[k.name])) delete changed[k.name]; };
-let shown, heard;
+let shown, edition, heard;
 const tuningText = m => JSON.stringify([m.tuning, m.tuningProblem]);
 function adoptTuning(m) {
   heard = tuningText(m); reportTuning(m.tuningProblem);
@@ -136,10 +137,10 @@ async function update(m) {
   knobs = m.knobs; if (!session.values || tuningSolved) changed = { ...m.tuning }; dropOutOfRange();
   const at = session.log.length ? session.tick : 0;
   const kept = await session.load(m.code, bytes, m.fingerprint, tuningValues(knobs, changed));
-  crashed = false; report([]); reportTuning(m.tuningProblem); showKnobs();
+  crashed = false; if (m.edition !== edition || trouble.game.title !== stopped) report([]); reportTuning(m.tuningProblem); showKnobs();
   if (!kept && at) await go(at);
   else if (loop && !m.quiet) session.seek(loop.from);
-  shown = m.id; guard(paint); await painted();
+  shown = m.id; edition = m.edition; guard(paint); await painted();
   if (m.sound && session.game.cueCount()) speaker.play(session.sounds());
   return kept;
 }

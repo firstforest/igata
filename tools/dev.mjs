@@ -25,11 +25,11 @@ export class Project {
     return this.#unreadable ?? (out?.length ? `${inRoot(tuningFile(this.game))} の値が範囲の外です。${out.join('、')}` : undefined);
   }
   #tuned() { return { tuning: this.tuning, tuningProblem: this.tuningProblem }; }
-  #publish(r, more) {
+  #publish(r, { sameCode, ...more }) {
     const id = `${this.#born}-${++this.serial}`, bytes = r.wasm ?? r.patch, url = `/game/${id}.wasm`, { code } = this.state; if (bytes) this.wasm.set(url, bytes);
     const now = r.wasm ? { whole: url, patches: [] } : bytes ? { ...code, patches: [...code.patches, url] } : code;
     this.#recent = [...this.#recent, now].slice(-4); const wanted = new Set(this.#recent.flatMap(c => [c.whole, ...c.patches])); for (const u of this.wasm.keys()) if (!wanted.has(u)) this.wasm.delete(u);
-    return this.state = { kind: 'code', id, code: now, fingerprint: r.fingerprint, knobs: r.model.knobs, notes: [], ...this.#tuned(), ...more };
+    return this.state = { kind: 'code', id, edition: sameCode ? this.state.edition : id, code: now, fingerprint: r.fingerprint, knobs: r.model.knobs, notes: [], ...this.#tuned(), ...more };
   }
   async refresh() {
     const r = await this.compiler.build();
@@ -43,12 +43,12 @@ export class Project {
     if (!this.extra && (!fs.existsSync(file) || fs.readFileSync(file, 'utf8') !== md)) fs.writeFileSync(file, md);
     return moved;
   }
-  async refine() { const r = await this.compiler.refine(); return r && this.#publish({ ...this.last, ...r }, { quiet: true }); }
+  async refine() { const r = await this.compiler.refine(); return r && this.#publish({ ...this.last, ...r }, { quiet: true, sameCode: true }); }
   async settle() {
     const r = await this.compiler.settle(); if (!r) return null;
     if (!r.ok) return this.state = { ...this.state, kind: 'errors', notes: r.notes.filter(n => n.severity === 'error') };
     const wasWrong = this.state.kind === 'errors', moved = this.#show(r.model); this.last = { ...this.last, ...r };
-    return r.wasm || moved || wasWrong ? this.#publish({ ...this.last, wasm: r.wasm, patch: null }, { quiet: true, model: moved }) : null;
+    return r.wasm || moved || wasWrong ? this.#publish({ ...this.last, wasm: r.wasm, patch: null }, { quiet: true, sameCode: !wasWrong, model: moved }) : null;
   }
 }
 
