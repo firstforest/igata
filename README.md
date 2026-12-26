@@ -90,12 +90,12 @@ host/(ブラウザ)                 描画、音、記録と巻き戻し
 | `Game.Tuning` | `tuning` で書く |
 | `Game.World`、`Game.Cue` | 自由 |
 | `Game.init` | `UInt32 → World` |
-| `Game.step` | `Tuning → World → Input → World × Array Cue` |
-| `Game.look` | `Tuning → World → FloatArray` |
+| `Game.step` | `[Tuning] → World → Input → World × Array Cue` |
+| `Game.look` | `[Tuning] → World → FloatArray` |
 | `Game.heard` | `Array Cue → FloatArray` |
 | `Game.dump` | `World → String` |
 
-関数には、`games/mure/` と同じ `@[export …]` を付けます。
+関数には、`games/mure/` と同じ `@[export …]` を付けます。`[Tuning]` は、つまみを使わなくても書きます。
 
 詳しくは、[モデルの書き方](docs/model.md)、[1ステップの書き方](docs/step.md)、[ゲーム内の画面の書き方](docs/ui.md)、[動きの確かめ方](docs/test.md)、[反映の仕組みと時間](docs/reload.md)、[Leanの版の上げ方](docs/lean-upgrade.md)にあります。
 
