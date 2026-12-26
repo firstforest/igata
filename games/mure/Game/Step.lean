@@ -4,6 +4,8 @@ import Game.Screen
 namespace Game
 open Igata
 
+variable [Tuning]
+
 /-- 決まる -/
 def judge (toll : @& Toll names) (b : Battle) : Rand Outcome := do
   if toll.hero.isNone then return .dead b
@@ -18,22 +20,22 @@ def cuesOf (s : @& Scene names) (toll : @& Toll names) (gained : Bool) (o : @& O
     ++ match o with | .ongoing _ => #[] | .levelUp .. => #[.levelUp] | .dead _ => #[.dead]
 
 /-- 1ステップ -/
-def stepBattle (t : Tuning) (b : Battle) (i : Input) : Rand (Outcome × Array Cue) := do
-  let scene := move t i b
+def stepBattle (b : Battle) (i : Input) : Rand (Outcome × Array Cue) := do
+  let scene := move i b
   let blows := strike scene
   let toll := suffer scene blows
-  let next ← turnOver t scene toll
+  let next ← turnOver scene toll
   let gained := next.hero.xp > scene.hero.xp
   let outcome ← judge toll next
   return (outcome, cuesOf scene toll gained outcome)
 
-def stepPhase (t : Tuning) (p : Phase) (i : Input) : Rand (Phase × Array Cue) := do
+def stepPhase (p : Phase) (i : Input) : Rand (Phase × Array Cue) := do
   match p with
   | .title s => return match s.screen.pressed i with
     | some .start => (.playing s.begin, #[.start])
     | none => (.title s, #[])
   | .playing s =>
-    let (o, cues) ← stepBattle t s.battle i
+    let (o, cues) ← stepBattle s.battle i
     return ((s.advance o).any, cues)
   | .choosing s => return match s.screen.pressed i with
     | some pick => (.playing (s.choose pick), #[.choose])
@@ -42,8 +44,8 @@ def stepPhase (t : Tuning) (p : Phase) (i : Input) : Rand (Phase × Array Cue) :
 
 @[export game_init] def init (seed : UInt32) : World := { rng := ⟨seed⟩, phase := .title .boot }
 
-@[export game_step] def step (t : Tuning) (w : World) (i : Input) : World × Array Cue :=
+@[export game_step] def step (w : World) (i : Input) : World × Array Cue :=
   let { rng, phase } := w
-  let ((phase, cues), rng) := stepPhase t phase i rng
+  let ((phase, cues), rng) := stepPhase phase i rng
   ({ rng, phase }, cues)
 end Game

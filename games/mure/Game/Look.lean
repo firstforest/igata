@@ -2,14 +2,16 @@ import Game.Screen
 namespace Game
 open Igata Draw
 
-def onScreen [Located α] (t : Tuning) (eye : Vec2) (a : α) : Bool :=
-  let p := Located.pos a
-  (p.x - eye.x).abs < 500 / t.zoom.val && (p.y - eye.y).abs < 290 / t.zoom.val
+variable [Tuning]
 
-def drawGround (t : Tuning) (eye : Vec2) : Draw Unit := do
+def onScreen [Located α] (eye : Vec2) (a : α) : Bool :=
+  let p := Located.pos a
+  (p.x - eye.x).abs < 500 / zoom.val && (p.y - eye.y).abs < 290 / zoom.val
+
+def drawGround (eye : Vec2) : Draw Unit := do
   let gap := 80
   let x0 := (eye.x / gap).floor * gap; let y0 := (eye.y / gap).floor * gap
-  let n := (7 / t.zoom.val).toUInt32.toNat + 1
+  let n := (7 / zoom.val).toUInt32.toNat + 1
   for i in [0:2 * n + 1] do
     for j in [0:n + 2] do
       let p : Vec2 := ⟨x0 + (i.float - n.float) * gap, y0 + (j.float - (n.float + 1) / 2) * gap⟩
@@ -23,11 +25,11 @@ def ailmentTint [Victim α] (a : α) (base : Color) : Color :=
 
 def foeTint (e : Enemy.Alive) (base : Color) : Color := if e.flash > 0 then paper else ailmentTint e base
 
-def drawFoe (t : Tuning) (hero : Vec2) (e : Enemy.Alive) : Draw Unit := do
+def drawFoe (hero : Vec2) (e : Enemy.Alive) : Draw Unit := do
   let face := (hero - e.pos).angle
   match e.body with
   | .grunt =>
-    circle e.pos 11 (foeTint e t.foeColor)
+    circle e.pos 11 (foeTint e foeColor)
     circle (e.pos + Vec2.polar 4 face) 3.5 ink
   | .swift =>
     polygon 3 e.pos 13 (foeTint e 0xff9f1c) face
@@ -92,12 +94,12 @@ def drawGlow (a : Afterglow) : Draw Unit := do
     circle p (burstRadius * 0.5) (rose.fade k)
   | .mend p => circle p (mendRadius * (1 - 0.3 * k)) (mint.fade (0.6 * k)) 3
 
-def drawHero (t : Tuning) (b : Battle) : Draw Unit := do
+def drawHero (b : Battle) : Draw Unit := do
   let h := b.hero
   let blink := match h.guard with | some g => g.val / 4 % 2 == 1 | none => false
   circle (h.pos + ⟨0, 13⟩) 10 (ink.fade 0.5)
   unless blink do
-    circle h.pos 13 (ailmentTint h t.heroColor)
+    circle h.pos 13 (ailmentTint h heroColor)
     circle (h.pos + h.facing * (5 : Float) + ⟨0, -2⟩) 4 ink
   let n := h.arsenal.blades.val
   for i in [0:n] do
@@ -105,18 +107,18 @@ def drawHero (t : Tuning) (b : Battle) : Draw Unit := do
     polygon 4 p 15 paper (b.clock.float * 0.3)
     circle p 5 mint
 
-def drawBattle (t : Tuning) (b : Battle) : Draw Unit := do
+def drawBattle (b : Battle) : Draw Unit := do
   let eye := b.hero.pos
-  camera eye t.zoom
-  drawGround t eye
+  camera eye zoom
+  drawGround eye
   for p in b.props.pools do drawPool p
   for g in b.props.gems do
-    if onScreen t eye g then polygon 4 g.pos (if g.worth.val > 1 then 9 else 5) (if g.worth.val > 1 then gold else mint) (b.clock.float * 0.04)
+    if onScreen eye g then polygon 4 g.pos (if g.worth.val > 1 then 9 else 5) (if g.worth.val > 1 then gold else mint) (b.clock.float * 0.04)
   for d in b.props.dying do
-    if onScreen t eye d then drawDying d
+    if onScreen eye d then drawDying d
   for e in b.foes.items do
-    if onScreen t eye e then drawFoe t eye e
-  drawHero t b
+    if onScreen eye e then drawFoe eye e
+  drawHero b
   for s in b.props.shots do drawShot s
   for g in b.props.globs do drawGlob g
   for s in b.props.spears do drawSpear s
@@ -142,26 +144,26 @@ def drawHud (b : Battle) : Draw Unit := do
   text s!"たおした数 {b.kills}" ⟨940, 24⟩ 16 paper .right
   text s!"敵 {b.names.size}  弾 {b.props.shots.size}" ⟨940, 46⟩ 13 (paper.fade 0.6) .right
 
-def drawWorld (t : Tuning) (w : World) : Draw Unit := do
-  clear t.ground
+def drawWorld (w : World) : Draw Unit := do
+  clear ground
   match w.phase with
   | .title s =>
     screen
     for i in [0:12] do
-      circle (center + Vec2.polar 190 (i.float * 0.5236)) 10 (t.foeColor.fade 0.8)
-    circle center 26 t.heroColor
+      circle (center + Vec2.polar 190 (i.float * 0.5236)) 10 (foeColor.fade 0.8)
+    circle center 26 heroColor
     s.screen.draw
-  | .playing s => drawBattle t s.battle; drawHud s.battle
+  | .playing s => drawBattle s.battle; drawHud s.battle
   | .choosing s =>
-    drawBattle t s.battle; drawHud s.battle
+    drawBattle s.battle; drawHud s.battle
     rect .zero ⟨960, 540⟩ (ink.fade 0.7)
     s.screen.draw
   | .over s =>
-    drawBattle t s.battle; drawHud s.battle
+    drawBattle s.battle; drawHud s.battle
     rect .zero ⟨960, 540⟩ (ink.fade 0.7)
     text "ちからつきた" ⟨480, 220⟩ 48 rose
     text s!"たおした数 {s.battle.kills}" ⟨480, 290⟩ 24 paper
     text "Enterか、クリックでもどる" ⟨480, 340⟩ 18 gold
 
-@[export game_draw] def look (t : Tuning) (w : World) : FloatArray := render (drawWorld t w)
+@[export game_draw] def look (w : World) : FloatArray := render (drawWorld w)
 end Game

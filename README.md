@@ -89,8 +89,8 @@ host/(ブラウザ)                 描画、音、記録と巻き戻し
 | `Game.Tuning` | `tuning` で書く |
 | `Game.World`、`Game.Cue` | 自由 |
 | `Game.init` | `UInt32 → World` |
-| `Game.step` | `Tuning → World → Input → World × Array Cue` |
-| `Game.look` | `Tuning → World → FloatArray` |
+| `Game.step` | `[Tuning] → World → Input → World × Array Cue` |
+| `Game.look` | `[Tuning] → World → FloatArray` |
 | `Game.heard` | `Array Cue → FloatArray` |
 | `Game.dump` | `World → String` |
 

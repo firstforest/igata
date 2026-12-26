@@ -57,3 +57,17 @@ def stagger [Located α] [Venomed α] (a : α) : α := Located.moveBy (Venomed.f
 - 操作の結果に `Self` を書けるのは、`Self`、`Option Self`、`Self × 型` の形です。操作は同じ状態に留まるので、別の状態へ移るのは必ず `transition` です。
 
 どのゲームでも使う `Located` と `Timed` は `Igata/Traits.lean`、このゲームの毒と凍結は `games/mure/Game/Traits.lean` にあります。
+
+## つまみの使い方
+
+`tuning` に書いた値は、ファイルの頭に `variable [Tuning]` と書けば、名前だけで使えます。
+
+```lean
+variable [Tuning]
+
+def Hero.steer (h : Hero) (dir : Vec2) : Hero :=
+  h.moveBy (dir * h.slowed heroSpeed.val)
+```
+
+- 引数にも、呼び出す側にも書きません。Leanが裏で渡すだけなので、同じつまみなら同じ結果になります。
+- 使っていない関数には付きません。つまみに頼っているかは、`#check @Hero.steer` の `[Tuning]` で分かります。

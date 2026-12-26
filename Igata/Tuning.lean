@@ -1,4 +1,4 @@
-import Lean.Elab.Command
+import Lean.Elab.Declaration
 import Igata.Knob
 namespace Igata
 
@@ -17,6 +17,9 @@ deriving Inhabited, Repr
 initialize knobExt : SimplePersistentEnvExtension KnobInfo (Array KnobInfo) ←
   registerSimplePersistentEnvExtension { addEntryFn := Array.push, addImportedFn := fun as => as.foldl (· ++ ·) #[] }
 def knobs (env : Environment) : Array KnobInfo := knobExt.getState env
+
+initialize tuningExt : SimplePersistentEnvExtension Name (Array Name) ←
+  registerSimplePersistentEnvExtension { addEntryFn := Array.push, addImportedFn := fun as => as.foldl (· ++ ·) #[] }
 
 syntax knobNumber := scientificLit <|> numLit
 syntax knobColor := &"color"
@@ -51,7 +54,9 @@ elab_rules : command
       names := names.push n
       let label ← match d with | some d => pure (← getDocStringText d) | none => pure n.getId.toString
       modifyEnv (knobExt.addEntry · { name := n.getId.toString, label := label.trimAscii.toString, lo, hi, default := dv, color })
-    elabCommand (← `(command| $[$doc:docComment]? structure $m where $(mkIdent `mk):ident :: $fields*))
+    elabCommand (← `(command| $[$doc:docComment]? class $m where $(mkIdent `mk):ident :: $fields*))
+    modifyEnv (tuningExt.addEntry · ((← getCurrNamespace) ++ m.getId))
+    elabCommand (← `(command| export $m ($names*)))
     let dec := mkIdent (m.getId ++ `decode)
     let made : Array Term := names.map (⟨·.raw⟩)
     let mut body : Term ← `(some ⟨$made,*⟩)
@@ -60,5 +65,20 @@ elab_rules : command
     let ty ← `(Option $(⟨m.raw⟩))
     elabCommand (← `(command| @[export $(mkIdent `game_tuning):ident]
       def $dec (a : FloatArray) : $ty := $body))
+
+private def isTuning (binder : Syntax) : CommandElabM Bool := do
+  let `(bracketedBinder| [$[$_ :]? $ty:ident]) := binder | return false
+  return (← liftCoreM <| realizeGlobalConst ty <|> pure []).any (tuningExt.getState (← getEnv)).contains
+
+/-- `[Tuning]` を受け取る関数は、そのままでは型ごとの雛形として扱われ、中の繰り返しが速くならない -/
+@[command_elab declaration] def elabTuned : CommandElab := fun stx => do
+  unless stx[1].isOfKind ``Command.definition do throwUnsupportedSyntax
+  let classes := ((← getScope).varDecls.map (·.raw) ++ stx[1][2][0].getArgs).filter (·.isOfKind ``Term.instBinder)
+  if classes.isEmpty || !(← classes.allM isTuning) then throwUnsupportedSyntax
+  let tag ← `(Term.attrInstance| nospecialize)
+  let tags : Syntax ← match stx[0][1].getOptional? with
+    | some old => pure (old.modifyArg 1 fun list => list.setArgs (list.getArgs ++ #[mkAtom ",", tag]))
+    | none => `(Term.attributes| @[$tag])
+  elabDeclaration (stx.modifyArg 0 (·.setArg 1 (mkNullNode #[tags])))
 end Model
 end Igata

@@ -2,6 +2,8 @@ import Game.Strike
 namespace Game
 open Igata
 
+variable [Tuning]
+
 def Hero.suffer (h : Hero) (hit : Hit) (clock : Nat) : Option Hero :=
   let felt := if h.guard.isSome then Hit.none else hit
   (withstand h felt clock).map fun h =>
@@ -54,8 +56,8 @@ def Spear.retarget (remap : @& Crowd.Remap old new) (s : Spear old) : Spear new 
 def Props.retarget (remap : @& Crowd.Remap old new) (p : Props old) : Props new :=
   { p with shots := p.shots.map (·.retarget remap), spears := p.spears.map (·.retarget remap) }
 
-def spawnCount (t : Tuning) (clock alive : Nat) : Nat :=
-  if clock % (max 1 t.spawnEvery.nat) = 0 then min (t.maxFoes.nat - alive) (t.spawnCount.nat + clock / 1800) else 0
+def spawning (clock alive : Nat) : Nat :=
+  if clock % (max 1 spawnEvery.nat) = 0 then min (maxFoes.nat - alive) (spawnCount.nat + clock / 1800) else 0
 
 def spill (fallen : @& Array Enemy.Dying) : Array Pool :=
   fallen.filterMap fun d => match d.was with | .spitter _ => some { pos := d.pos, left := 300 } | _ => none
@@ -71,9 +73,9 @@ def glowsOf (s : @& Scene names) : Array Afterglow :=
   (bolts ++ waves ++ s.bursts.map Glow.burst ++ mends).map ({ glow := ·, left := 14 })
 
 /-- 入れ替わる -/
-def turnOver (t : Tuning) (s : @& Scene names) (toll : Toll names) : Rand Battle := do
+def turnOver (s : @& Scene names) (toll : Toll names) : Rand Battle := do
   let fallen := toll.foes.left
-  let born := spawnCount t s.clock toll.foes.names.size
+  let born := spawning s.clock toll.foes.names.size
   let mut foes := toll.foes
   for k in [0:born] do foes := foes.join (s.nextName + k) (← randomFoe s.clock s.hero.pos)
   let (gems, gained) := gatherGems s.hero.pos (dropGems fallen s.props.gems)
