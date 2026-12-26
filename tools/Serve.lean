@@ -2,7 +2,6 @@ import Lean
 import Igata
 open Lean Elab Compiler.LCNF
 
--- Leanの版を上げると壊れやすい
 elab "hidden% " m:ident n:ident : term => return mkConst (mkPrivateNameCore m.getId n.getId)
 
 namespace Serve
@@ -44,8 +43,7 @@ def freshStart (env : Environment) (n : Name) : Environment :=
   let env := closedTermCacheExt.setState env {}
   (hidden% Lean.Compiler.LCNF.SimpleGroundExpr Lean.Compiler.LCNF.simpleGroundDeclExt).setState env {}
 
--- 空にしないと、wasmに入れていないLean本体の特殊化済み関数が選ばれる
-def withoutLeanCode (env : Environment) : Environment :=
+def withoutSpecializationsMissingInWasm (env : Environment) : Environment :=
   SimplePersistentEnvExtension.setState (hidden% Lean.Compiler.LCNF.Specialize Lean.Compiler.LCNF.Specialize.specCacheExt) env {}
 
 def emit (n : Name) (env : Environment) : IO String := do
@@ -56,8 +54,6 @@ def placeOf (env : Environment) : Name → Position
   | .anonymous => ⟨0, 0⟩
   | n@(.str p _) | n@(.num p _) => ((declRangeExt.find? env n).map (·.range.pos)).getD (placeOf env p)
 
--- ファイルをつないで検査するので、よそのファイルの `private` な作り方と欄を使っても、Leanは止めない。
--- ほかの `private` はLeanが止め、補助の定義はLean自身が使い回すので、見ない
 def trespasses (path : String) (module : Name) (start env : Environment) : Array Json := Id.run do
   let mut out := #[]
   for (n, c) in env.constants.map₂.toList do
@@ -238,7 +234,6 @@ def contract : List (Name × String) := [
   (`Game.heard, "Array Game.Cue → FloatArray"),
   (`Game.dump, "Game.World → String")]
 
--- mise igata test の時だけ要る
 def testContract : List (Name × String) := [
   (`Test.scenario, "Game.Tuning → UInt32 → String"),
   (`Test.broken, "Game.Tuning → Game.World → Game.World → Array Game.Cue → String")]
@@ -268,7 +263,6 @@ def kind : ConstantInfo → Nat
 
 def knobText (env : Environment) : String := (toJson ((Igata.Model.knobs env).map fun k => (k.name, k.label, toJson k.lo, toJson k.hi, toJson k.default))).compress
 
--- 使い回しの条件は docs/reload.md
 structure Diff where
   old : Environment
   new : Environment
@@ -290,8 +284,7 @@ def diff? (old new : Environment) : Option Diff := do
   let mut d : Diff := { old, new }
   let gone (n : Name) := a.contains n && !b.contains n
   let fresh (n : Name) := b.contains n && !a.contains n
-  -- burn.Next のような名前は、外側の burn を書かないと使えない
-  let word (inside : Name → Bool) (n : Name) (w : Std.HashSet String) : Std.HashSet String :=
+  let wordUnlessReachedThroughParent (inside : Name → Bool) (n : Name) (w : Std.HashSet String) : Std.HashSet String :=
     if n.isInternalDetail || inside n.getPrefix then w else match n with
       | .str _ s => w.insert s
       | _ => w
@@ -299,7 +292,7 @@ def diff? (old new : Environment) : Option Diff := do
     match b.find? n with
     | none =>
       if extendsLean x || (Meta.isInstanceCore old n && !gone n.getPrefix) then failure
-      d := { d with typeChanged := d.typeChanged.insert n, shiftedWords := word gone n d.shiftedWords }
+      d := { d with typeChanged := d.typeChanged.insert n, shiftedWords := wordUnlessReachedThroughParent gone n d.shiftedWords }
     | some y =>
       if !sameType a b x y then
         if extendsLean y || Meta.isInstanceCore new n then failure
@@ -310,9 +303,9 @@ def diff? (old new : Environment) : Option Diff := do
           else { d with bodyChanged := d.bodyChanged.insert n, patch := d.patch.push y }
   for (n, y) in b do
     unless a.contains n do
-      -- 新しい型に付いてくるインスタンスは、その型を書かないと使われない
-      if extendsLean y || (Meta.isInstanceCore new n && !fresh n.getPrefix) then failure
-      d := { d with patch := d.patch.push y, shiftedWords := word fresh n d.shiftedWords }
+      let instanceOfOldType := Meta.isInstanceCore new n && !fresh n.getPrefix
+      if extendsLean y || instanceOfOldType then failure
+      d := { d with patch := d.patch.push y, shiftedWords := wordUnlessReachedThroughParent fresh n d.shiftedWords }
   return d
 where
   extendsLean (c : ConstantInfo) : Bool := c.type.getUsedConstants.any (`Lean).isPrefixOf
@@ -414,8 +407,7 @@ def staleReason (d : Diff) (p : Piece) : IO (Option String) := do
 
 structure State where
   base : Environment
-  /-- `Game` のほかに検査するフォルダ -/
-  extra : List String := []
+  foldersBesidesGame : List String := []
   trunk : Array Piece := #[]
   leaves : Array Piece := #[]
   stamp : Nat := 0
@@ -434,10 +426,9 @@ partial def order (all : Array Source) (todo : List Name) (done : Array Source) 
   | _ =>
     let ready := todo.filter fun n => (all.find? (·.name == n)).any fun s => s.imports.all fun i => !(todo.contains i)
     if ready.isEmpty then throw s!"importが輪になっている: {todo}"
-    -- よく使われる規則を直した時に、関係のないファイルを間に挟まない
-    let users (n : Name) := (dependents all #[n]).size
-    let ready := (ready.map fun n => (users n, n)).toArray.qsort (fun a b => a.1 < b.1 || (a.1 == b.1 && Name.lt a.2 b.2)) |>.map (·.2)
-    order all (todo.filter (!ready.contains ·)) (done ++ ready.filterMap fun n => all.find? (·.name == n))
+    let affected (n : Name) := (dependents all #[n]).size
+    let leastAffectingFirst := (ready.map fun n => (affected n, n)).toArray.qsort (fun a b => a.1 < b.1 || (a.1 == b.1 && Name.lt a.2 b.2)) |>.map (·.2)
+    order all (todo.filter (!ready.contains ·)) (done ++ leastAffectingFirst.filterMap fun n => all.find? (·.name == n))
 
 def failure (notes : Array Json) : Json := Json.mkObj [("ok", false), ("notes", toJson notes)]
 def stopped : Json := Json.mkObj [("stopped", true)]
@@ -450,8 +441,8 @@ partial def await (stop : IO Bool) (t : Task (Except IO.Error α)) : IO (Option 
   await stop t
 
 def build (st : State) (out : System.FilePath) (whole : Bool) (stop : IO Bool) : IO (State × Json) := do
-  let before := st -- 途中までの結果を残すと、次の使い回しができなくなる
-  let names ← ("Game" :: st.extra).toArray.flatMapM fun (dir : String) => do
+  let reusable := st
+  let names ← ("Game" :: st.foldersBesidesGame).toArray.flatMapM fun (dir : String) => do
     return (← System.FilePath.readDir ⟨dir⟩).filterMap fun f => if f.fileName.endsWith ".lean" then some (.str (.mkSimple dir) (f.fileName.dropEnd 5).toString) else none
   let all ← (names.qsort Name.lt).mapM readSource
   let isTrunk (s : Source) := all.any (·.imports.contains s.name)
@@ -476,10 +467,9 @@ def build (st : State) (out : System.FilePath) (whole : Bool) (stop : IO Bool) :
         let (env, stamp) := endOf st i
         if checkedUpTo == i && p.startStamp == stamp then need := false; checkedUpTo := i + 1
         else if !whole then
-          -- 使い回しが続く間は、最初に使い回したファイルの出発点との差だけで足りる
-          let (first, now, nowStamp) := if checkedUpTo == i then (p, env, stamp) else ((st.trunk[checkedUpTo]?).getD p, (endOf st checkedUpTo).1, (endOf st checkedUpTo).2)
+          let (firstReused, now, nowStamp) := if checkedUpTo == i then (p, env, stamp) else ((st.trunk[checkedUpTo]?).getD p, (endOf st checkedUpTo).1, (endOf st checkedUpTo).2)
           if checkedUpTo == i || p.startStamp == (endOf st i).2 then
-            unless diff.any fun (a, b, _) => a == first.startStamp && b == nowStamp do diff := some (first.startStamp, nowStamp, diff? first.start now)
+            unless diff.any fun (a, b, _) => a == firstReused.startStamp && b == nowStamp do diff := some (firstReused.startStamp, nowStamp, diff? firstReused.start now)
             if let some (_, _, some d) := diff then
               match ← staleReason d p with
               | none => need := false
@@ -489,7 +479,7 @@ def build (st : State) (out : System.FilePath) (whole : Bool) (stop : IO Bool) :
       for j in [checkedUpTo:i + 1] do
         let (env, startStamp) := endOf st j
         st := { st with stamp := st.stamp + 1 }
-        let some u ← await stop (← IO.asTask (check trunkSrc[j]! env startStamp st.trunk[j]? st.stamp)) | return (before, stopped)
+        let some u ← await stop (← IO.asTask (check trunkSrc[j]! env startStamp st.trunk[j]? st.stamp)) | return (reusable, stopped)
         times := times.push (u.name.toString, u.ms)
         if !u.ok then return (st, failure u.notes)
         st := { st with trunk := if j < st.trunk.size then st.trunk.set! j u else st.trunk.push u }
@@ -502,9 +492,9 @@ def build (st : State) (out : System.FilePath) (whole : Bool) (stop : IO Bool) :
         let (_, last) := endOf st trunkSrc.size
         if checkedUpTo == trunkSrc.size && p.startStamp == last then need := false
         else if !whole && (checkedUpTo == trunkSrc.size || p.startStamp == last) then
-          let first := if checkedUpTo == trunkSrc.size then p else (st.trunk[checkedUpTo]?).getD p
+          let firstReused := if checkedUpTo == trunkSrc.size then p else (st.trunk[checkedUpTo]?).getD p
           let (now, nowStamp) := endOf st checkedUpTo
-          unless diff.any fun (a, b, _) => a == first.startStamp && b == nowStamp do diff := some (first.startStamp, nowStamp, diff? first.start now)
+          unless diff.any fun (a, b, _) => a == firstReused.startStamp && b == nowStamp do diff := some (firstReused.startStamp, nowStamp, diff? firstReused.start now)
           if let some (_, _, some d) := diff then
             match ← staleReason d p with
             | none => need := false
@@ -515,7 +505,7 @@ def build (st : State) (out : System.FilePath) (whole : Bool) (stop : IO Bool) :
     for j in [checkedUpTo:trunkSrc.size] do
       let (env, startStamp) := endOf st j
       st := { st with stamp := st.stamp + 1 }
-      let some u ← await stop (← IO.asTask (check trunkSrc[j]! env startStamp st.trunk[j]? st.stamp)) | return (before, stopped)
+      let some u ← await stop (← IO.asTask (check trunkSrc[j]! env startStamp st.trunk[j]? st.stamp)) | return (reusable, stopped)
       times := times.push (u.name.toString, u.ms)
       if !u.ok then return (st, failure u.notes)
       st := { st with trunk := st.trunk.set! j u }
@@ -528,20 +518,20 @@ def build (st : State) (out : System.FilePath) (whole : Bool) (stop : IO Bool) :
       tasks := tasks.push (← IO.asTask (check s env startStamp old k))
     let mut bad := #[]
     for t in tasks do
-      let some u ← await stop t | return (before, stopped)
+      let some u ← await stop t | return (reusable, stopped)
       times := times.push (u.name.toString, u.ms)
       if u.ok then st := { st with leaves := (st.leaves.filter (·.name != u.name)).push u } else bad := bad ++ u.notes
     if !bad.isEmpty then return (st, failure bad)
   st := { st with leaves := leafSrc.filterMap fun s => st.leaves.find? (·.name == s.name) }
   let us := st.trunk ++ st.leaves
-  let extra ← checkContract (contract ++ if st.extra.contains "Test" then testContract else []) us
+  let extra ← checkContract (contract ++ if st.foldersBesidesGame.contains "Test" then testContract else []) us
   if !extra.isEmpty then return (st, failure extra)
   let t0 ← IO.monoMsNow
   let (env, last) := endOf st trunkSrc.size
   let hidden := [`Game.World, `Game.Tuning].filter fun n => (env.find? n).isNone
   if !hidden.isEmpty then return (st, failure #[note "Game" s!"{hidden} は、ほかのファイルから読み込まれるファイルに置く"])
-  -- 使い回し中は型の構成が前と同じ。説明文は settle で読み直す
-  if checkedUpTo == trunkSrc.size && (st.model.isNull || st.modelStamp != last) then
+  let trunkFullyChecked := checkedUpTo == trunkSrc.size
+  if trunkFullyChecked && (st.model.isNull || st.modelStamp != last) then
     st := { st with model := ← modelJson env, modelStamp := last, fingerprint := fingerprint env `Game.World }
   let mut changed := #[]
   for u in us do
@@ -550,30 +540,30 @@ def build (st : State) (out : System.FilePath) (whole : Bool) (stop : IO Bool) :
       changed := changed.push u.name.toString
       st := { st with written := st.written.insert u.name u.code }
   times := times.push ("rest", (← IO.monoMsNow) - t0)
-  let settled := checkedUpTo == trunkSrc.size && st.leaves.all (·.startStamp == last)
+  let settled := trunkFullyChecked && st.leaves.all (·.startStamp == last)
   return (st, Json.mkObj [("ok", true), ("notes", toJson (us.flatMap (·.notes))), ("changed", toJson changed),
     ("hears", toJson ((us.find? fun u => u.env.contains `Game.heard && !u.start.contains `Game.heard).map (·.name.toString))),
     ("order", toJson (us.map (·.name.toString))), ("fingerprint", if st.fingerprint.2 then toJson (toString st.fingerprint.1) else Json.null),
     ("model", st.model), ("settled", settled), ("why", toJson why), ("ms", Json.mkObj (times.map fun (n, t) => (n, toJson t)).toList)])
 end Serve
 
-unsafe def main (extra : List String) : IO Unit := do
+unsafe def main (foldersBesidesGame : List String) : IO Unit := do
   let some home := (← IO.appPath).parent >>= (·.parent) | throw (.userError "Leanの場所が分からない")
   initSearchPath home
   enableInitializersExecution
   let stdin ← IO.getStdin
   let stdout ← IO.getStdout
   let base ← importModules (loadExts := true) #[{ module := `Init }, { module := `Igata }] {} (trustLevel := 0)
-  let mut st : Serve.State := { base := Serve.withoutLeanCode base, extra }
+  let mut st : Serve.State := { base := Serve.withoutSpecializationsMissingInWasm base, foldersBesidesGame }
   stdout.putStrLn "{\"ready\":true}"; stdout.flush
-  -- settle の途中でも次の命令に気づけるよう、別の糸で読む
   let waiting ← IO.mkRef (#[] : Array String)
   let closed ← IO.mkRef false
-  let _ ← IO.asTask (prio := .dedicated) do
+  let readWhileWorking : IO Unit := do
     repeat
       let line := (← stdin.getLine).trimAscii.toString
       if line.isEmpty then closed.set true; break
       waiting.modify (·.push line)
+  let _ ← IO.asTask (prio := .dedicated) readWhileWorking
   repeat
     let lines ← waiting.modifyGet fun w => (w.extract 0 1, w.extract 1 w.size)
     let some line := lines[0]? | do

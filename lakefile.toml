@@ -1,4 +1,3 @@
-# エディタ用。ゲームは mise igata dev で動かす
 name = "igata"
 defaultTargets = ["Igata"]
 

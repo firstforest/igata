@@ -22,7 +22,7 @@ machine Door where
     | none => .closed {}
 ```
 
-- 説明(`/-- … -/`)が、そのまま図の名前になります。
+- `/-- … -/` は、図に出る名前です。
 - 状態ごとに別の型になります。開いている間だけ残り時間があり、閉じた扉を時間で閉じることはできません。
 - 状態の値は、書いた `entry` と `transition` からしか作れません。書いた行き先へ行かない遷移もエラーです。
 - 行き先を `| gone` にすると、消えることを表します。
@@ -46,7 +46,6 @@ structure Barrel has Located, Venomed where
   /-- 中身 -/
   amount : Nat
 
-/-- 位置と毒を持つ物なら、何にでも使える -/
 def stagger [Located α] [Venomed α] (a : α) : α := Located.moveBy (Venomed.fester a) ⟨1, 0⟩
 ```
 

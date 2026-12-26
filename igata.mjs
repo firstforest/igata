@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { root } from './tools/build.mjs';
-import { Project, dev, serve, readTuning } from './tools/dev.mjs';
+import { Project, dev, serve } from './tools/dev.mjs';
 import { chooseGame, inGame, inRoot, crossings } from './tools/games.mjs';
 import { drive, verbs } from './tools/page.mjs';
 import { test } from './tools/test.mjs';
@@ -38,20 +38,19 @@ const fail = e => { console.error(e.message ?? e); process.exitCode = 1; };
 const typeErrors = p => '型エラー\n' + p.state.notes.map(n => `${n.file}:${n.line}:${n.column} ${n.text}`).join('\n');
 async function project(extra) {
   const p = new Project(chooseGame(opt.game), extra), r = await p.start(() => { });
-  if (!r.ok) { p.compiler.stop(); throw new Error(typeErrors(p)); }
+  const problem = r.ok ? p.tuningProblem : typeErrors(p); if (problem) { p.compiler.stop(); throw new Error(problem); }
   return p;
 }
 function record() {
   if (rest[0]) return JSON.parse(fs.readFileSync(rest[0], 'utf8'));
   const n = +(opt.tick ?? 600), held = +(opt.hold ?? 0);
-  // 題名や選択の場面で止まらないように、決定と「1」を押す
-  const runs = [[10, 0, 480, 270], [2, 32, 480, 270]]; for (let t = 12; t < n; t += 30) runs.push([28, held, 480, 270], [2, held | 64, 480, 270]);
+  const confirm = 32, chooseFirst = 64, runs = [[10, 0, 480, 270], [2, confirm, 480, 270]]; for (let t = 12; t < n; t += 30) runs.push([28, held, 480, 270], [2, held | chooseFirst, 480, 270]);
   return { seed: +(opt.seed ?? 1), ticks: n, runs };
 }
 async function session(p, tuning = {}) {
   await p.refine();
   const rt = await Runtime.load(fs.readFileSync(path.join(root, 'runtime/rt.wasm'))), s = new Session(rt);
-  await s.load(p.wasm.get(p.state.url), p.state.fingerprint, tuningValues(p.model.knobs, { ...readTuning(p.game), ...tuning })); return s;
+  await s.load(p.wasm.get(p.state.url), p.state.fingerprint, tuningValues(p.model.knobs, { ...p.tuning, ...tuning })); return s;
 }
 async function headless(use, tuning) { const p = await project(); try { await use(await session(p, tuning), p); } finally { p.compiler.stop(); } }
 
@@ -101,18 +100,18 @@ const commands = {
   },
   async page() {
     const size = (opt.size ?? '1280x960').match(/^(\d+)x(\d+)$/)?.slice(1).map(Number); if (!size) throw new Error('--size は 1280x960 のように書きます');
-    const exe = browser(), p = new Project(chooseGame(opt.game)), usual = path.join(root, '.igata/page'); let web, r;
-    if (!opt.out) fs.rmSync(usual, { recursive: true, force: true }); // 前の絵と取り違えない
+    const exe = browser(), p = new Project(chooseGame(opt.game)), shotsOfLastRun = path.join(root, '.igata/page'); let web, checked;
+    if (!opt.out) fs.rmSync(shotsOfLastRun, { recursive: true, force: true });
     try {
-      r = await p.start(() => { }); web = await serve(p, { port: 0 }); // 型エラーでも、画面でどう見えるかを撮る
-      if (!await drive({ exe, url: `http://localhost:${web.port}/`, script: rest.join(' ') || 'shot', out: path.resolve(opt.out ?? usual), size })) process.exitCode = 1;
-    } catch (e) { if (r && !r.ok) e.message += '\n' + typeErrors(p); throw e; } finally { web?.close(); p.compiler?.stop(); }
+      checked = await p.start(() => { }); web = await serve(p, { port: 0 });
+      if (!await drive({ exe, url: `http://localhost:${web.port}/`, script: rest.join(' ') || 'shot', out: path.resolve(opt.out ?? shotsOfLastRun), size })) process.exitCode = 1;
+    } catch (e) { if (checked && !checked.ok) e.message += '\n' + typeErrors(p); throw e; } finally { web?.close(); p.compiler?.stop(); }
   },
   async dist() {
     const p = await project(); await p.refine(); p.compiler.stop(); const dir = path.join(root, 'dist'); fs.mkdirSync(dir, { recursive: true });
     for (const f of ['core.js', 'gl.js', 'audio.js', 'main.js', 'style.css', 'model.css', 'model.js', 'shape.js', 'dagre.min.js', 'dagre.LICENSE.txt']) fs.copyFileSync(path.join(root, 'host', f), path.join(dir, f));
     fs.copyFileSync(path.join(root, 'runtime/rt.wasm'), path.join(dir, 'runtime.wasm')); fs.writeFileSync(path.join(dir, 'game.wasm'), p.wasm.get(p.state.url));
-    const first = { url: 'game.wasm', runtime: 'runtime.wasm', knobs: p.model.knobs, tuning: readTuning(p.game), fingerprint: p.state.fingerprint };
+    const first = { url: 'game.wasm', runtime: 'runtime.wasm', knobs: p.model.knobs, tuning: p.tuning, fingerprint: p.state.fingerprint };
     const page = (name, key, value, more = '') => fs.writeFileSync(path.join(dir, name), fs.readFileSync(path.join(root, 'host', name), 'utf8')
       .replace('</title>', () => '</title>' + more).replace('<script', () => `<script>window.${key} = ${JSON.stringify(value).replaceAll('<', '\\u003c')}</script>\n<script`));
     page('index.html', 'IGATA', first, opt.about ? `\n<meta name="claude:search" content="${opt.about.replaceAll('"', '&quot;')}">` : ''); page('model.html', 'IGATA_MODEL', p.model);

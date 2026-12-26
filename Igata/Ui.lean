@@ -36,7 +36,7 @@ private def Axis.vec : Axis → (along cross : Float) → Vec2 | .across => fun 
 
 private def line (axis : Axis) (gap : Float) (inner : Ui Act Unit) : Part Act :=
   let parts := (inner #[]).2
-  let length := parts.foldl (· + axis.along ·.size) (gap * (parts.size - 1).float)
+  let length := parts.foldl (· + axis.along ·.size) (gap * (parts.size - 1).fastFloat)
   let width := parts.foldl (fun w p => max w (axis.cross p.size)) 0
   { size := axis.vec length width
     place center := .join <| Id.run do

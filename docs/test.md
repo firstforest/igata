@@ -37,7 +37,7 @@ mise igata test games/mure/replays/broken-3.json
 
 | 名前 | 型 |
 |---|---|
-| `Test.scenario` | `Tuning → UInt32 → String` |
-| `Test.broken` | `Tuning → World → World → Array Cue → String` |
+| `Test.scenario` | `[Tuning] → UInt32 → String` |
+| `Test.broken` | `[Tuning] → World → World → Array Cue → String` |
 
 どちらも `Suite` に渡すだけでよい。

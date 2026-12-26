@@ -25,7 +25,6 @@ def positions (b : Battle) : Array Vec2 :=
   #[b.hero.pos] ++ b.foes.items.map (·.pos) ++ p.shots.map (·.pos) ++ p.globs.map (·.pos) ++ p.spears.map (·.pos) ++ p.gems.map (·.pos)
     ++ p.pools.map (·.pos) ++ p.fuses.map (·.pos) ++ p.dying.map (·.pos) ++ p.pops.map (·.pos) ++ p.glows.flatMap (spots ·.glow)
 
-/-- いつでも成り立つこと -/
 def laws : Array Law := #[
   { name := "位置は、いつも数のまま"
     holds _ after _ := do
@@ -49,7 +48,6 @@ def laws : Array Law := #[
         let a := p.battle
         expect b.foes.size + b.kills = a.foes.size + a.kills + (b.nextName - a.nextName) }]
 
-/-- 敵と場の物を置いて、戦いの途中から始める -/
 def arena (foes : Array Enemy.Alive := #[]) (hero : Hero := .fresh) (pools : Array Pool := #[]) (gems : Array Gem := #[]) : World :=
   let names := Array.range foes.size
   let battle : Battle := {
@@ -63,7 +61,6 @@ def battle : Script World Cue Battle := do
 
 def grunt (pos : Vec2) (hp : Pos := 4) : Enemy.Alive := .spawn pos .grunt hp
 
-/-- 筋書き -/
 def scenarios : Array Scenario := #[
   { name := "毒の沼に入ると、主人公の体力が減る"
     start := arena (pools := #[{ pos := .zero, left := 300 }])

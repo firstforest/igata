@@ -1,4 +1,4 @@
-import { Runtime, Session, tuningValues } from './core.js';
+import { Runtime, Session, tuningValues, withinRange } from './core.js';
 import { Screen, W, H } from './gl.js';
 import { Speaker } from './audio.js';
 
@@ -16,7 +16,7 @@ const bits = { ArrowLeft: 1, KeyA: 1, ArrowRight: 2, KeyD: 2, ArrowUp: 4, KeyW: 
 const down = new Set(), tapped = new Set(); let pointer = { x: W / 2, y: H / 2 };
 const typing = e => e.target instanceof HTMLInputElement && e.target.type !== 'range';
 addEventListener('keydown', e => {
-  speaker.wake(); if (typing(e) || e.ctrlKey || e.metaKey) return;
+  speaker.wakeOnUserGesture(); if (typing(e) || e.ctrlKey || e.metaKey) return;
   if (e.code in bits) { down.add(e.code); tapped.add(e.code); if (e.target === document.body || e.target === canvas || e.code.startsWith('Arrow')) e.preventDefault(); return; }
   const act = { KeyP: 'toggle', Comma: 'prev', Period: 'next', KeyB: 'back', KeyL: 'loop' }[e.code]; if (act && !e.repeat || act === 'prev' || act === 'next') $(act).click();
 });
@@ -31,7 +31,7 @@ const lift = () => { touch = null; stick.clear(); down.delete('Space'); };
 canvas.addEventListener('pointermove', e => { aim(e); drag(e); });
 canvas.addEventListener('pointerdown', e => {
   if (e.pointerType === 'touch') { touch = { id: e.pointerId, x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); }
-  speaker.wake(); aim(e); canvas.focus(); down.add('Space'); tapped.add('Space'); });
+  speaker.wakeOnUserGesture(); aim(e); canvas.focus(); down.add('Space'); tapped.add('Space'); });
 addEventListener('pointerup', lift); addEventListener('pointercancel', lift);
 function read() { let held = 0; for (const k of [...down, ...stick, ...tapped]) held |= bits[k]; tapped.clear(); return { held, ...pointer }; }
 
@@ -106,24 +106,31 @@ $('defaults').onclick = () => { changed = {}; apply(); showKnobs(); };
 
 $('keep').onclick = async () => { const r = await (await post('/replay', session.save())).json(); $('keep').textContent = '保存しました'; $('keep').title = r.file; setTimeout(() => $('keep').textContent = '記録を保存', 1500); };
 $('open').onclick = () => $('file').click();
-$('file').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) try { open(JSON.parse(await f.text())); if ($('errors').firstChild?.textContent === unopened) report([]); } catch (e) { report([{ text: String(e.message ?? e) }], unopened); } };
+$('file').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) try { open(JSON.parse(await f.text())); if (trouble.game.title === unopened) report([]); } catch (e) { report([{ text: String(e.message ?? e) }], unopened); } };
 const unopened = '記録を開けませんでした';
 function open(data) { session.open(data); setLoop(null); changed = Object.fromEntries(knobs.map((k, i) => [k.name, session.values[i]])); showKnobs(); pause(false); paint(); status(); }
 const stash = () => { try { sessionStorage.igata = JSON.stringify(session.save()); } catch { } };
 
+const trouble = { game: { notes: [] }, tuning: { notes: [] } };
 function report(notes, title = '直前のコードのまま動いています') {
-  $('errors').hidden = !notes.length; if (!notes.length) return;
-  const h = document.createElement('h3'); h.textContent = title;
-  $('errors').replaceChildren(h, ...notes.map(n => { const p = document.createElement('pre'); if (n.file) { const b = document.createElement('b'); b.textContent = `${n.file}:${n.line}:${n.column}\n`; p.append(b); } p.append(n.text); return p; }));
+  trouble.game = { title, notes }; showTrouble();
+}
+function reportTuning(problem) { trouble.tuning = { title: 'tuning.json を直すまで、前の値か初期値で動きます', notes: problem ? [{ text: problem }] : [] }; showTrouble(); }
+function showTrouble() {
+  const all = Object.values(trouble).filter(t => t.notes.length); $('errors').hidden = !all.length;
+  const heading = title => { const h = document.createElement('h3'); h.textContent = title; return h; };
+  $('errors').replaceChildren(...all.flatMap(({ title, notes }) => [heading(title), ...notes.map(n => { const p = document.createElement('pre'); if (n.file) { const b = document.createElement('b'); b.textContent = `${n.file}:${n.line}:${n.column}\n`; p.append(b); } p.append(n.text); return p; })]));
 }
 
 const painted = () => new Promise(ok => requestAnimationFrame(() => { const c = new MessageChannel(); c.port1.onmessage = ok; c.port2.postMessage(0); }));
 const bytes = async url => { const r = await fetch(url); if (!r.ok) throw new Error(`${url} を読めません`); return r.arrayBuffer(); };
+const dropOutOfRange = () => { for (const k of knobs) if (!withinRange(k, changed[k.name])) delete changed[k.name]; };
 async function update(m) {
-  knobs = m.knobs; if (!session.values) changed = m.tuning ?? changed;
+  const tuningSolved = trouble.tuning.notes.length > 0 && !m.tuningProblem;
+  knobs = m.knobs; if (!session.values || tuningSolved) changed = { ...m.tuning }; dropOutOfRange();
   const at = session.log.length ? session.tick : 0, code = await bytes(m.url);
   const kept = await session.load(code, m.fingerprint, tuningValues(knobs, changed));
-  crashed = false; report([]); showKnobs();
+  crashed = false; report([]); reportTuning(m.tuningProblem); showKnobs();
   if (!kept && at) await go(at);
   else if (loop && !m.quiet) session.seek(loop.from);
   guard(paint); await painted();
@@ -139,7 +146,7 @@ async function start() {
   session = new Session(await Runtime.load(await bytes(first.runtime ?? '/runtime.wasm')), +(query.get('seed') ?? 1));
   $('busy').hidden = true;
   window.igata = { session, go, pause, screen, get info() { return { ...info, step: average }; } };
-  if (first.url) await update(first); if (first.notes?.length) report(first.notes);
+  if (first.url) await update(first); if (first.notes?.length) report(first.notes); reportTuning(first.tuningProblem);
   if (query.has('shot')) {
     const data = await (await fetch('/shot-input')).json(); pause(true); session.open(data.replay); session.seek(data.tick); paint();
     canvas.toBlob(b => fetch('/shot', { method: 'POST', headers: { 'content-type': 'image/png' }, body: b })); return;
@@ -150,7 +157,11 @@ async function start() {
     const es = new EventSource('/events');
     es.onmessage = e => { const m = JSON.parse(e.data); inOrder(async () => {
       if (m.kind === 'errors') return report(m.notes);
-      if (m.kind === 'tuning') { changed = m.tuning; if (!apply()) report([{ file: 'tuning.json', line: 1, column: 0, text: '範囲の外の値があります。前の値のまま動いています。' }]); else report([]); showKnobs(); guard(paint); await painted(); return post('/painted', { id: m.id, kept: true }); }
+      if (m.kind === 'tuning') {
+        reportTuning(m.tuningProblem);
+        if (session.values && !m.tuningProblem) { changed = m.tuning; apply(); showKnobs(); guard(paint); }
+        await painted(); return post('/painted', { id: m.id, kept: true });
+      }
       const kept = await update(m); if (m.quiet) return;
       const r = await (await post('/painted', { id: m.id, kept })).json(); info.reload = `${(r.total / 1000).toFixed(2)}秒${kept ? '' : '(最初から再生)'}`;
     }); };

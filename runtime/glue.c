@@ -1,9 +1,8 @@
-// 状態は不変なので、控えは番地を取っておくだけで済む
 #include <lean/lean.h>
 #define X(n) __attribute__((export_name(#n)))
 typedef lean_object *O;
 extern O game_init(uint32_t), game_step(O, O, O), game_draw(O, O), game_hear(O), game_dump(O), game_tuning(O), igata_input(uint32_t, uint32_t, double, double);
-extern void game_modules(void); // tools/build.mjs が作る
+extern void game_modules(void);
 
 #define COMPILE_TIME_ONLY(n) lean_object *n(uint8_t b) { return lean_io_result_mk_ok(lean_box(0)); }
 COMPILE_TIME_ONLY(initialize_Igata_Trait) COMPILE_TIME_ONLY(initialize_Igata_Model) COMPILE_TIME_ONLY(initialize_Igata_Tuning)
@@ -37,8 +36,8 @@ X(step) O step(O s, uint32_t held, uint32_t fresh, double px, double py) {
 X(cueCount) uint32_t cueCount(void) { return cues ? lean_unbox(lean_array_get_size(cues)) : 0; }
 X(draw) double *draw(O s) { lean_inc(s); lean_inc(tuning); return lean_float_array_cptr(keep(&flat, game_draw(tuning, s))); }
 X(hear) double *hear(void) { lean_inc(cues); return lean_float_array_cptr(keep(&flat, game_hear(cues))); }
-// test の時だけ、ゲームの Test/ が作る。呼ばなければ無くてもよい
-extern O test_scenario(O, uint32_t), test_broken(O, O, O, O);
+#define ABSENT_OUTSIDE_TEST extern
+ABSENT_OUTSIDE_TEST O test_scenario(O, uint32_t), test_broken(O, O, O, O);
 static O words;
 X(dump) const char *dump(O s) { lean_inc(s); return lean_string_cstr(keep(&words, game_dump(s))); }
 X(scenario) const char *scenario(uint32_t k) { lean_inc(tuning); return lean_string_cstr(keep(&words, test_scenario(tuning, k))); }

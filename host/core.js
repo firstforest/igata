@@ -27,8 +27,7 @@ export class Runtime {
     rt.x._initialize?.(); rt.stack = rt.x.__stack_pointer.value; return rt;
   }
 
-  // 古い状態が番地で指すので、古いコードも残す
-  async add(bytes) {
+  async addBesideOldCode(bytes) {
     const { x } = this, module = await WebAssembly.compile(bytes), need = needs(module), table = x.__indirect_function_table;
     const base = (x.malloc(need.memory + 64) + 15) & ~15; new Uint8Array(x.memory.buffer, base, need.memory).fill(0);
     const slots = table.grow(need.table || 1);
@@ -72,7 +71,7 @@ export class Session {
   mustTune(values) { if (!this.tune(values)) throw new Error('調整値が範囲の外にあります'); }
 
   async load(bytes, fingerprint, values) {
-    const old = this.game, had = this.values; this.game = await this.rt.add(bytes);
+    const old = this.game, had = this.values; this.game = await this.rt.addBesideOldCode(bytes);
     if (!this.tune(values ?? had)) { this.game = old; throw new Error('調整値が範囲の外にあります'); }
     const same = !!this.state && fingerprint !== null && fingerprint === this.fingerprint;
     this.fingerprint = fingerprint;
@@ -113,8 +112,8 @@ export class Session {
     this.goal = undefined; return true;
   }
   back(m) { this.game.retain(m.state); const s = this.state; this.state = m.state; this.tick = m.tick; if (s) this.game.release(s); }
-  // 壊れた状態は解放もしない
-  recover() { this.rt.x.__stack_pointer.value = this.rt.stack; this.state = 0; this.goal = undefined; this.back(this.marks.at(-1)); }
+  leakBrokenState() { this.state = 0; }
+  recover() { this.rt.x.__stack_pointer.value = this.rt.stack; this.leakBrokenState(); this.goal = undefined; this.back(this.marks.at(-1)); }
   cut() { this.log.length = this.tick; this.dropMarks(this.tick); }
 
   draw() { const p = this.game.draw(this.state); return this.rt.floats(p, this.game.count()); }
@@ -134,4 +133,5 @@ export class Session {
   }
 }
 
+export const withinRange = ({ lo, hi }, v) => typeof v === 'number' && lo <= v && v <= hi;
 export const tuningValues = (knobs, changed = {}) => knobs.map(k => changed[k.name] ?? k.default);

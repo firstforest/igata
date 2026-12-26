@@ -37,8 +37,8 @@ where
   termination_by names.size - i
 @[inline] def ref? (names : @& Array Nat) (i : Nat) : Option (Ref names) := if h : i < names.size then some ⟨i, h⟩ else none
 
--- 0は「もういない」、r は new の r-1 番目
-def Follows (old new : Array Nat) (i r : Nat) : Prop := r = 0 ∨ (0 < r ∧ new[r - 1]? = old[i]?)
+abbrev Gone (r : Nat) : Prop := r = 0
+def Follows (old new : Array Nat) (i r : Nat) : Prop := Gone r ∨ (0 < r ∧ new[r - 1]? = old[i]?)
 
 theorem Follows.push {old new : Array Nat} {i r : Nat} (h : Follows old new i r) (hi : i < old.size) (v : Nat) :
     Follows old (new.push v) i r := by

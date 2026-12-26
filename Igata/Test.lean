@@ -1,7 +1,6 @@
 import Igata.Basic
 namespace Igata
 
-/-- 成り立つか確かめ、破れたら両辺の値を添える -/
 syntax "expect " term : term
 macro_rules
   | `(expect $p) => do
@@ -11,15 +10,12 @@ macro_rules
     | `($a = $b) | `($a ≠ $b) | `($a < $b) | `($a ≤ $b) | `($a > $b) | `($a ≥ $b) | `($a == $b) => sides a b
     | _ => `(if $p then pure () else throw s!"{$says} が破れた")
 
-/-- 進めている途中 -/
 structure Play (World Cue : Type) where
   world : World
   tick : Nat := 0
   held : UInt32 := 0
-  /-- 直前の1ステップで出た合図 -/
-  cues : Array Cue := #[]
+  lastCues : Array Cue := #[]
 
-/-- いつでも成り立つこと。1ステップの前と後を見る -/
 structure Law (World Cue : Type) where
   name : String
   holds : World → World → Array Cue → Except String Unit
@@ -45,28 +41,25 @@ private def press (held : UInt32) : Script World Cue Unit := do
   let tick := p.tick + 1
   set tick
   if let some e := (← read).broken p.world world cues then throw (e.replace "\t" ": ")
-  set { world, tick, held, cues : Play World Cue }
+  set { world, tick, held, lastCues := cues : Play World Cue }
 
 private def mask (buttons : List Button) : UInt32 := buttons.foldl (· ||| ·.mask) 0
 
-/-- 押したまま進める -/
 def hold (buttons : List Button) (steps : Nat) : Script World Cue Unit := do
   for _ in [0:steps] do press (mask buttons)
 
 def wait (steps : Nat) : Script World Cue Unit := hold [] steps
 
-/-- 少なくとも1ステップ進め、起こるまで待つ。`steps` のうちに起こらなければ破れ -/
 def waitFor (what : String) (steps : Nat) (happens : World → Array Cue → Bool) : Script World Cue Unit := do
   for _ in [0:steps] do
     press 0
     let p ← get
-    if happens p.world p.cues then return
+    if happens p.world p.lastCues then return
   throw s!"{steps}ステップ待っても「{what}」が起こらない"
 
 def world : Script World Cue World := return (← get).world
 end Script
 
-/-- 筋書き -/
 structure Scenario (World Cue : Type) where
   name : String
   start : World
@@ -75,7 +68,6 @@ structure Scenario (World Cue : Type) where
 structure Suite (World Cue : Type) extends Rules World Cue where
   scenarios : Array (Scenario World Cue)
 
-/-- `k` 番目の筋書きの成否、名前、終わったステップ、破れ方。`k` が終わりを過ぎたら空 -/
 def Suite.run (s : Suite World Cue) (k : UInt32) : String :=
   match s.scenarios[k.toNat]? with
   | none => ""

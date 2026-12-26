@@ -16,7 +16,6 @@ def popHits (room : Nat) (foes : @& Crowd names Enemy.Alive) (hits : @& Crowd na
       if h.power > 0 && pops.size < room then pops.push { pos := (foes.get r).pos + ⟨0, -14⟩, amount := h.power, left := 28 } else pops
     | none => pops
 
-/-- 受ける -/
 def suffer (s : @& Scene names) (blows : @& Blows names) : Toll names where
   foes := s.foes.sift fun r e => match e.suffer (blows.foes.get r) s.clock with
     | .alive e => .stay e
@@ -72,7 +71,6 @@ def glowsOf (s : @& Scene names) : Array Afterglow :=
   let mends := s.foes.foldRef #[] fun out _ e => if e.mending s.clock then out.push (Glow.mend e.pos) else out
   (bolts ++ waves ++ s.bursts.map Glow.burst ++ mends).map ({ glow := ·, left := 14 })
 
-/-- 入れ替わる -/
 def turnOver (s : @& Scene names) (toll : Toll names) : Rand Battle := do
   let fallen := toll.foes.left
   let born := spawning s.clock toll.foes.names.size

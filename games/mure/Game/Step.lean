@@ -6,7 +6,6 @@ open Igata
 
 variable [Tuning]
 
-/-- 決まる -/
 def judge (toll : @& Toll names) (b : Battle) : Rand Outcome := do
   if toll.hero.isNone then return .dead b
   if b.hero.xp < b.hero.xpToNext then return .ongoing b
@@ -19,7 +18,6 @@ def cuesOf (s : @& Scene names) (toll : @& Toll names) (gained : Bool) (o : @& O
   when s.fired .shoot ++ when (s.props.globs.any (·.left.val == 150)) .spit ++ when ((thunderPath s).size > 0) .thunder ++ when (waveReach s).isSome .wave ++ when (s.bursts.size > 0) .burst ++ when (toll.pops.size > 0) .hit ++ when (toll.foes.left.size > 0) .kill ++ when gained .pickup ++ when hurt .hurt
     ++ match o with | .ongoing _ => #[] | .levelUp .. => #[.levelUp] | .dead _ => #[.dead]
 
-/-- 1ステップ -/
 def stepBattle (b : Battle) (i : Input) : Rand (Outcome × Array Cue) := do
   let scene := move i b
   let blows := strike scene

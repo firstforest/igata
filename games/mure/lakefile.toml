@@ -1,4 +1,3 @@
-# エディタ用。このフォルダを開く
 name = "mure"
 defaultTargets = ["Game"]
 
