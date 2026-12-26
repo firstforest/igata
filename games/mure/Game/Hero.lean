@@ -46,6 +46,7 @@ structure Offers where
   distinct : a ≠ b ∧ b ≠ c ∧ a ≠ c
 
 inductive Pick | a | b | c
+deriving Nonempty
 
 instance : Listed Pick where
   all := #[.a, .b, .c]
