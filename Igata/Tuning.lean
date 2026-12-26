@@ -70,8 +70,7 @@ private def isTuning (binder : Syntax) : CommandElabM Bool := do
   let `(bracketedBinder| [$[$_ :]? $ty:ident]) := binder | return false
   return (← liftCoreM <| realizeGlobalConst ty <|> pure []).any (tuningExt.getState (← getEnv)).contains
 
-/-- `[Tuning]` を受け取る関数は、そのままでは型ごとの雛形として扱われ、中の繰り返しが速くならない -/
-@[command_elab declaration] def elabTuned : CommandElab := fun stx => do
+@[command_elab declaration] def compileTunedAsPlainFunction : CommandElab := fun stx => do
   unless stx[1].isOfKind ``Command.definition do throwUnsupportedSyntax
   let classes := ((← getScope).varDecls.map (·.raw) ++ stx[1][2][0].getArgs).filter (·.isOfKind ``Term.instBinder)
   if classes.isEmpty || !(← classes.allM isTuning) then throwUnsupportedSyntax

@@ -69,5 +69,4 @@ def Hero.steer (h : Hero) (dir : Vec2) : Hero :=
   h.moveBy (dir * h.slowed heroSpeed.val)
 ```
 
-- 引数にも、呼び出す側にも書きません。Leanが裏で渡すだけなので、同じつまみなら同じ結果になります。
-- 使っていない関数には付きません。つまみに頼っているかは、`#check @Hero.steer` の `[Tuning]` で分かります。
+つまみを使う関数かは、`#check @Hero.steer` に `[Tuning]` が出るかで分かります。

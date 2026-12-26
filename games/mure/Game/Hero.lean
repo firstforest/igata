@@ -45,7 +45,6 @@ structure Offers where
   /-- 重ならない -/
   distinct : a ≠ b ∧ b ≠ c ∧ a ≠ c
 
-/-- 選んだ番号 -/
 inductive Pick | a | b | c
 
 instance : Listed Pick where
