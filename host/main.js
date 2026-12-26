@@ -128,8 +128,8 @@ const dropOutOfRange = () => { for (const k of knobs) if (!withinRange(k, change
 async function update(m) {
   const tuningSolved = trouble.tuning.notes.length > 0 && !m.tuningProblem;
   knobs = m.knobs; if (!session.values || tuningSolved) changed = { ...m.tuning }; dropOutOfRange();
-  const at = session.log.length ? session.tick : 0, code = await bytes(m.url);
-  const kept = await session.load(code, m.fingerprint, tuningValues(knobs, changed));
+  const at = session.log.length ? session.tick : 0;
+  const kept = await session.load(m.code, bytes, m.fingerprint, tuningValues(knobs, changed));
   crashed = false; report([]); reportTuning(m.tuningProblem); showKnobs();
   if (!kept && at) await go(at);
   else if (loop && !m.quiet) session.seek(loop.from);
@@ -146,7 +146,7 @@ async function start() {
   session = new Session(await Runtime.load(await bytes(first.runtime ?? '/runtime.wasm')), +(query.get('seed') ?? 1));
   $('busy').hidden = true;
   window.igata = { session, go, pause, screen, get info() { return { ...info, step: average }; } };
-  if (first.url) await update(first); if (first.notes?.length) report(first.notes); reportTuning(first.tuningProblem);
+  if (first.code) await update(first); if (first.notes?.length) report(first.notes); reportTuning(first.tuningProblem);
   if (query.has('shot')) {
     const data = await (await fetch('/shot-input')).json(); pause(true); session.open(data.replay); session.seek(data.tick); paint();
     canvas.toBlob(b => fetch('/shot', { method: 'POST', headers: { 'content-type': 'image/png' }, body: b })); return;

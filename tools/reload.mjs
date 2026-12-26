@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { root, buildEngine, Compiler } from './build.mjs';
+import { Runtime, Session } from '../host/core.js';
 
 const range = n => Array.from({ length: n }, (_, k) => k + 1);
 const file = (imports, body) => `${imports.map(i => `import ${i}`).join('\n')}\nnamespace Game\nopen Igata\n\n${body}\nend Game\n`;
@@ -54,6 +55,10 @@ variable (extra : Nat)
 
 def useExtra : Nat := extra + spare
 end
+
+def table : Array Nat := #[twice spare, seven, step1]
+
+def total : Nat := table.foldl (· + ·) 0
 `),
   World: file([...range(wards).map(k => `Game.Ward${k}`), 'Game.Use'], `inductive Cue | tick
 
@@ -69,7 +74,7 @@ deriving Repr
 
 @[export game_hear] def heard (cues : Array Cue) : FloatArray := cues.foldl (fun a _ => a.push 1) .empty
 
-@[export game_dump] def dump (w : World) : String := toString (repr w)
+@[export game_dump] def dump (w : World) : String := toString (repr w) ++ toString (w.ward1.count + total)
 `),
 });
 
@@ -80,7 +85,8 @@ const each = f => files => Object.keys(files).filter(n => /^Ward/.test(n)).reduc
 const changes = [
   { name: '関数の中身', change: swap('Ward1', 'w.count + n)', 'w.count + n + 1)'), checked: 1 },
   { name: '共有する関数の中身', change: swap('Base', 'n * 2', 'n + n'), checked: 1 },
-  { name: '共有する値', change: swap('Base', 'step1 : Nat := 1', 'step1 : Nat := 2') },
+  { name: '計算済みの値の元', change: swap('Base', 'n * 2', 'n * 3'), checked: 1, moves: true },
+  { name: '共有する値', change: swap('Base', 'step1 : Nat := 1', 'step1 : Nat := 2'), moves: true },
   { name: '引数', change: both(swap('Ward1', '(n : Nat) : Ward1', '(n m : Nat) : Ward1'), swap('Ward1', 'w.count + n)', 'w.count + n + m)'), swap('Step', 'grow step1', 'grow step1 1')), checked: 2 },
   { name: '宣言を足す', change: both(swap('Base', 'def spare', 'def added : Nat := 6\n\ndef spare'), swap('Step', 'grow step1', 'grow added')), checked: 2 },
   { name: '宣言を消す', change: swap('Base', 'def unused : Nat := 5\n\n', ''), checked: 0 },
@@ -110,7 +116,7 @@ const changes = [
   { name: '後から付ける属性', before: swap('Use', 'section', 'theorem four : twice 2 = 4 := by rfl\n\nsection'), change: swap('Base', 'class Scored', 'attribute [irreducible] twice\n\nclass Scored'), wrong: ['Use', ''] },
   { name: '宣言を移す', change: both(swap('Base', 'def step1 : Nat := 1\n\n', ''), swap('Use', 'section', 'def step1 : Nat := 1\n\nsection')) },
   { name: '宣言の移動と、広く効く変更', change: both(swap('Base', 'def step1 : Nat := 1\n\n', ''), swap('Use', 'section', 'def step1 : Nat := 1\n\nsection'), swap('Base', '`(7)', '`(8)')) },
-  { name: '欄の初期値', change: swap('Ward1', 'count : Nat := 0', 'count : Nat := 5') },
+  { name: '欄の初期値', change: swap('Ward1', 'count : Nat := 0', 'count : Nat := 5'), moves: true },
   { name: '欄の初期値を消す', change: swap('Ward1', 'count : Nat := 0', 'count : Nat'), wrong: ['World', ''] },
   { name: '例の、名前に現れない前提', before: swap('Use', 'section', '#guard Scored.score 1 == 1\n\nsection'), change: swap('Base', 'fun n => n⟩', 'fun n => n + 1⟩'), wrong: ['Use', ''] },
   { name: '途中で切れたimport', change: swap('Use', 'import Game.Base', 'import Game.Base\nimport'), wrong: ['Use', ''] },
@@ -120,6 +126,40 @@ function write(dir, files) {
   const at = path.join(dir, 'Game'); fs.mkdirSync(at, { recursive: true });
   for (const f of fs.readdirSync(at)) if (!(path.parse(f).name in files)) fs.rmSync(path.join(at, f));
   for (const [name, text] of Object.entries(files)) { const f = path.join(at, `${name}.lean`); if (!fs.existsSync(f) || fs.readFileSync(f, 'utf8') !== text) fs.writeFileSync(f, text); }
+}
+
+const opened = async () => new Session(await Runtime.load(fs.readFileSync(path.join(root, 'runtime/rt.wasm'))));
+const play = s => { s.fresh(1); for (let t = 0; t < 12; t++) s.step({ held: 0, x: 0, y: 0 }); return `${s.dump()} ${[...s.draw()]}`; };
+
+async function swapped(home) {
+  const dir = path.join(home, 'swapped'), files = fixture(2), results = new Map(); write(dir, files);
+  const compiler = new Compiler(dir); await compiler.start();
+  const read = bytes => bytes, take = (s, code, r) => s.load(code, read, r.fingerprint, r.model.knobs.map(k => k.default));
+  const live = await opened(); let code = null;
+  const refined = async r => { const w = await compiler.refine(); if (w) code = { whole: w.wasm, patches: [] }; const s = await opened(); await take(s, code, r); return play(s); };
+  const save = async now => {
+    write(dir, now); const r = await compiler.build(); if (!r.ok) throw new Error(found(r));
+    code = r.wasm ? { whole: r.wasm, patches: [] } : r.patch ? { ...code, patches: [...code.patches, r.patch] } : code;
+    if (live.state) {
+      const was = play(live); if (await live.load(code, read, r.fingerprint, r.model.knobs.map(k => k.hi + 1)).then(() => true, () => false)) throw new Error('つまみが範囲の外なのに読み込めた');
+      if (play(live) !== was) throw new Error('読み込みに失敗すると、元の動きに戻らない');
+    }
+    await take(live, code, r); return r;
+  };
+  try {
+    const plain = await refined(await save(files));
+    for (const { name, before = x => x, change, wrong, moves } of changes) {
+      if (wrong) continue;
+      try {
+        if (before(files) !== files) await save(before(files));
+        const r = await save(change(before(files))), patched = play(live), whole = await refined(r);
+        if (patched !== whole) results.set(name, `差し替えると ${patched}\n    作り直すと ${whole}`);
+        else if (moves && patched === plain) results.set(name, '変更が結果に出ていない');
+        await save(files); if (play(live) !== plain) results.set(name, '差し替えで元に戻らない');
+      } catch (e) { results.set(name, `差し替えられない: ${e.stack ?? e}`); }
+    }
+  } finally { compiler.stop(); }
+  return results;
 }
 
 const mistake = r => r.notes.find(n => n.severity === 'error');
@@ -160,11 +200,11 @@ async function removed(home) {
 export async function reload(log = console.log) {
   await buildEngine(); const home = path.join(root, '.igata/reload', String(process.pid));
   try {
-    const [small, large, lost] = await Promise.all([through(2, home), through(12, home), removed(home)]); let bad = lost ? 1 : 0;
+    const [small, large, lost, unlike] = await Promise.all([through(2, home), through(12, home), removed(home), swapped(home)]); let bad = lost ? 1 : 0;
     log(`${lost ? '✗' : '✓'} ファイルを消す、戻す、Cにできないまま消す${lost ? `\n    ${lost}` : ''}`);
     for (const { name, checked } of changes) {
       const a = small.get(name), b = large.get(name), grown = checked !== undefined && (a.checked !== checked || b.checked !== checked);
-      const problem = a.problem ?? b.problem ?? (grown ? `検査し直した宣言は ${checked} 個のはずが、小さいゲームで ${a.checked} 個、大きいゲームで ${b.checked} 個` : null);
+      const problem = a.problem ?? b.problem ?? unlike.get(name) ?? (grown ? `検査し直した宣言は ${checked} 個のはずが、小さいゲームで ${a.checked} 個、大きいゲームで ${b.checked} 個` : null);
       if (problem) bad++; log(`${problem ? '✗' : '✓'} ${name}${problem ? `\n    ${problem}` : checked === undefined ? '' : `(検査し直した宣言 ${checked} 個)`}`);
     }
     return !bad;

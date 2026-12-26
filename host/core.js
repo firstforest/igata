@@ -27,30 +27,48 @@ export class Runtime {
     rt.x._initialize?.(); rt.stack = rt.x.__stack_pointer.value; return rt;
   }
 
-  async addBesideOldCode(bytes) {
+  async link(bytes, older = []) {
     const { x } = this, module = await WebAssembly.compile(bytes), need = needs(module), table = x.__indirect_function_table;
     const base = (x.malloc(need.memory + 64) + 15) & ~15; new Uint8Array(x.memory.buffer, base, need.memory).fill(0);
     const slots = table.grow(need.table || 1);
     const box = v => new WebAssembly.Global({ value: 'i32', mutable: true }, v);
     const env = { memory: x.memory, __indirect_function_table: table, __memory_base: base, __table_base: slots, __stack_pointer: x.__stack_pointer };
-    const mem = {}, fn = {}, later = []; let game;
+    const mem = {}, fn = {}, later = []; let own;
     const missing = n => { throw new Error(`ゲームが使う「${n}」が見つかりません`); };
+    const before = n => older.findLast(o => n in o.own);
     for (const i of WebAssembly.Module.imports(module)) {
       if (i.module === 'env') {
         if (i.name in env) continue;
-        env[i.name] = i.name === 'lean_initialize_runtime_module' && this.ready ? () => 0 : x[i.name] ?? ((...a) => (game[i.name] ?? missing(i.name))(...a));
+        env[i.name] = i.name === 'lean_initialize_runtime_module' && this.ready ? () => 0 : x[i.name] ?? before(i.name)?.own[i.name] ?? ((...a) => (own[i.name] ?? missing(i.name))(...a));
       } else if (i.module === 'GOT.mem') {
         mem[i.name] = box(x[i.name]?.value ?? 0);
-        if (!x[i.name]) later.push(() => { mem[i.name].value = (game[i.name] ?? missing(i.name)).value + base; });
+        if (!x[i.name]) later.push(() => { mem[i.name].value = i.name in own ? own[i.name].value + base : (before(i.name) ?? missing(i.name)).address(i.name); });
       } else {
         fn[i.name] = box(0);
-        later.push(() => { const k = table.grow(1); table.set(k, game[i.name] ?? x[i.name] ?? missing(i.name)); fn[i.name].value = k; });
+        later.push(() => { const k = table.grow(1); table.set(k, own[i.name] ?? x[i.name] ?? before(i.name)?.own[i.name] ?? missing(i.name)); fn[i.name].value = k; });
       }
     }
-    game = (await WebAssembly.instantiate(module, { env, 'GOT.mem': mem, 'GOT.func': fn })).exports;
+    own = (await WebAssembly.instantiate(module, { env, 'GOT.mem': mem, 'GOT.func': fn })).exports;
     for (const f of later) f();
-    game.__wasm_apply_data_relocs?.(); game.__wasm_call_ctors?.(); game.boot(); this.ready = true;
-    return game;
+    own.__wasm_apply_data_relocs?.(); own.__wasm_call_ctors?.();
+    return { own, mem, address: n => own[n].value + base };
+  }
+
+  boot({ own }) { own.boot(); this.ready = true; }
+
+  takeOver(older, { own, address }) {
+    const { __indirect_function_table: table, memory } = this.x, undo = [];
+    for (const [name, value] of Object.entries(own)) {
+      if (typeof value === 'function') continue;
+      const [, running] = name.match(/^newer_[a-z]+?_(\w+)$/) ?? [];
+      if (!running) { for (const { mem } of older) if (mem[name]) { const was = mem[name].value; mem[name].value = address(name); undo.push(() => { mem[name].value = was; }); } continue; }
+      let slot; for (const o of older) if (name in o.own) {
+        if (slot === undefined) { slot = table.grow(1); table.set(slot, own[running]); }
+        const at = o.address(name), was = new DataView(memory.buffer).getUint32(at, true); new DataView(memory.buffer).setUint32(at, slot, true);
+        undo.push(() => new DataView(memory.buffer).setUint32(at, was, true));
+      }
+    }
+    return () => undo.reverse().forEach(f => f());
   }
   floats(ptr, n) { return new Float64Array(this.x.memory.buffer, ptr, n); }
   string(ptr) { const b = new Uint8Array(this.x.memory.buffer); let e = ptr; while (b[e]) e++; return text.decode(b.subarray(ptr, e)); }
@@ -59,7 +77,7 @@ export class Runtime {
 const TICKS_PER_MARK = 60;
 
 export class Session {
-  constructor(runtime, seed = 1) { this.rt = runtime; this.seed = seed >>> 0; this.log = []; this.marks = []; this.tick = 0; this.state = 0; this.values = null; this.fingerprint = null; }
+  constructor(runtime, seed = 1) { this.rt = runtime; this.seed = seed >>> 0; this.log = []; this.marks = []; this.tick = 0; this.state = 0; this.values = null; this.fingerprint = null; this.code = null; this.modules = []; }
 
   get live() { return this.tick >= this.log.length; }
 
@@ -70,9 +88,16 @@ export class Session {
 
   mustTune(values) { if (!this.tune(values)) throw new Error('調整値が範囲の外にあります'); }
 
-  async load(bytes, fingerprint, values) {
-    const old = this.game, had = this.values; this.game = await this.rt.addBesideOldCode(bytes);
-    if (!this.tune(values ?? had)) { this.game = old; throw new Error('調整値が範囲の外にあります'); }
+  async load(code, read, fingerprint, values) {
+    const { rt } = this, had = this.values, grown = this.code?.whole === code.whole && this.code.patches.every((p, i) => p === code.patches[i]);
+    const running = grown ? this.modules : [], next = [...running];
+    for (const url of grown ? code.patches.slice(this.code.patches.length) : [code.whole, ...code.patches]) next.push(await rt.link(await read(url), next));
+    const old = this.game, undo = [];
+    try {
+      for (let i = running.length; i < next.length; i++) { if (i) undo.push(rt.takeOver(next.slice(0, i), next[i])); rt.boot(next[i]); }
+      this.game = next[0].own; if (!this.tune(values ?? had)) throw new Error('調整値が範囲の外にあります');
+    } catch (e) { this.game = old; undo.reverse().forEach(f => f()); throw e; }
+    this.game.forgetCues(); this.code = code; this.modules = next;
     const same = !!this.state && fingerprint !== null && fingerprint === this.fingerprint;
     this.fingerprint = fingerprint;
     if (!same) this.restart();

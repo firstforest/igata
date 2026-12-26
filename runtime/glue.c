@@ -33,6 +33,7 @@ X(step) O step(O s, uint32_t held, uint32_t fresh, double px, double py) {
   lean_inc(next); lean_inc(c); lean_dec(r); keep(&cues, c);
   return next;
 }
+X(forgetCues) void forgetCues(void) { if (cues) lean_dec(cues); cues = 0; }
 X(cueCount) uint32_t cueCount(void) { return cues ? lean_unbox(lean_array_get_size(cues)) : 0; }
 X(draw) double *draw(O s) { lean_inc(s); lean_inc(tuning); return lean_float_array_cptr(keep(&flat, game_draw(tuning, s))); }
 X(hear) double *hear(void) { lean_inc(cues); return lean_float_array_cptr(keep(&flat, game_hear(cues))); }
