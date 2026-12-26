@@ -1,0 +1,146 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+
+const names = { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown', enter: 'Enter', space: 'Space' };
+const numbers = { ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Enter: 13, Space: 32, Comma: 188, Period: 190 };
+const texts = { Enter: '\r', Space: ' ', Comma: ',', Period: '.' };
+function keyOf(word) {
+  const code = names[word.toLowerCase()] ?? (/^[a-z]$/i.test(word) ? 'Key' + word.toUpperCase() : /^\d$/.test(word) ? 'Digit' + word : word);
+  const letter = code.match(/^(?:Key|Digit)(.)$/)?.[1], text = texts[code] ?? letter?.toLowerCase();
+  if (!letter && !numbers[code]) throw new Error(`キー ${word} を知りません。left、right、up、down、enter、space、英字、数字で書きます。`);
+  return { code, key: code === 'Enter' ? 'Enter' : text ?? code, text, windowsVirtualKeyCode: numbers[code] ?? letter.charCodeAt(0) };
+}
+
+// 時計を止め、1ステップずつ進める。遅いPCでも、同じ操作なら同じ画面になる
+function holdClock() {
+  let now = 0, id = 0; const queue = new Map(), channel = new MessageChannel(), waits = [];
+  channel.port1.onmessage = () => waits.shift()();
+  const rest = () => new Promise(ok => { waits.push(ok); channel.port2.postMessage(0); });
+  performance.now = () => now; Date.now = () => now;
+  window.requestAnimationFrame = f => { queue.set(++id, f); return id; }; window.cancelAnimationFrame = i => queue.delete(i);
+  const tick = ms => { now += ms; const fs = [...queue.values()]; queue.clear(); for (const f of fs) try { f(now); } catch (e) { reportError(e); } return queue.size > 0; };
+  const find = what => {
+    try { const e = document.querySelector(what); if (e) return e; } catch { }
+    const all = [...document.querySelectorAll('button, a, label')].filter(e => e.getClientRects().length), text = e => e.textContent.trim();
+    const e = all.find(e => text(e) === what) ?? all.find(e => text(e).startsWith(what)); if (!e) throw new Error(`画面に「${what}」がありません`); return e;
+  };
+  window.igataPage = {
+    async wait(n) { for (let i = 0; i < n; i++) { tick(1000 / 60); await rest(); } },
+    async settle(ms) { for (let t = 0; t < ms; t += 10) { tick(0); await new Promise(ok => setTimeout(ok, 10)); } },
+    async ready() {
+      const errors = document.getElementById('errors');
+      for (; ;) { const looping = tick(0); if (document.getElementById('canvas') ? looping || errors?.hidden === false : document.querySelector('svg')) return; await new Promise(ok => setTimeout(ok, 10)); }
+    },
+    where(what) { const e = find(what); e.scrollIntoView({ block: 'nearest' }); const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; },
+    set(what, value) {
+      const e = find(what), input = e.matches('input') ? e : e.querySelector('input'); if (!input) throw new Error(`「${what}」に値を入れる所がありません`);
+      if (input.type === 'range' && !(+value >= +input.min && +value <= +input.max)) throw new Error(`「${what}」に入るのは ${input.min} から ${input.max} です`);
+      input.value = value; if (input.type !== 'range' && input.value !== value) throw new Error(`「${what}」に ${value} は入りません`);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    },
+    state() { const e = document.getElementById('errors'); return { tick: window.igata?.session.tick, errors: e && !e.hidden ? e.innerText : '' }; },
+  };
+}
+
+class Tab {
+  #socket; #serial = 0; #waits = new Map(); heard = [];
+  static async open(port) {
+    const pages = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json(), tab = new Tab();
+    tab.#socket = new WebSocket(pages.find(p => p.type === 'page').webSocketDebuggerUrl);
+    await new Promise((ok, no) => { tab.#socket.onopen = ok; tab.#socket.onerror = () => no(new Error('ブラウザとつながりません')); });
+    tab.#socket.onmessage = e => tab.#receive(JSON.parse(e.data));
+    tab.#socket.onclose = () => { for (const w of tab.#waits.values()) w.no(new Error('ブラウザが閉じました')); };
+    return tab;
+  }
+  #receive({ id, result, error, method, params }) {
+    if (id) { const w = this.#waits.get(id); this.#waits.delete(id); return error ? w.no(new Error(error.message)) : w.ok(result); }
+    if (method === 'Runtime.exceptionThrown') { const d = params.exceptionDetails; this.heard.push({ bad: true, text: d.exception?.description ?? d.text }); }
+    if (method === 'Runtime.consoleAPICalled') this.heard.push({ bad: ['error', 'assert'].includes(params.type), text: `${params.type}: ${params.args.map(a => a.value ?? a.description ?? a.type).join(' ')}` });
+    // 撮るたびに、ブラウザ自身が出す
+    if (method === 'Log.entryAdded' && !params.entry.text.includes('GL Driver Message')) this.heard.push({ bad: params.entry.level === 'error', text: `${params.entry.level}: ${params.entry.text} ${params.entry.url ?? ''}` });
+  }
+  send(method, params = {}) {
+    const id = ++this.#serial;
+    return new Promise((ok, no) => {
+      const timer = setTimeout(() => { this.#waits.delete(id); no(new Error(`60秒待っても、画面が応えません(${method})`)); }, 60000), end = f => v => { clearTimeout(timer); f(v); };
+      this.#waits.set(id, { ok: end(ok), no: end(no) }); this.#socket.send(JSON.stringify({ id, method, params }));
+    });
+  }
+  async call(name, ...args) {
+    const r = await this.send('Runtime.evaluate', { expression: `igataPage.${name}(${args.map(a => JSON.stringify(a)).join()})`, awaitPromise: true, returnByValue: true });
+    if (r.exceptionDetails) throw new Error((r.exceptionDetails.exception?.description ?? r.exceptionDetails.text).split('\n')[0].replace(/^Error: /, '')); return r.result.value;
+  }
+}
+
+async function launch(exe, dir) {
+  const child = spawn(exe, ['--headless=new', '--no-first-run', '--disable-background-networking', '--disable-component-update', '--enable-unsafe-swiftshader', '--mute-audio', ...(process.getuid?.() === 0 ? ['--no-sandbox'] : []), '--remote-debugging-port=0', `--user-data-dir=${dir}`, 'about:blank'], { stdio: 'ignore' });
+  let dead; child.on('error', e => dead = e); child.gone = new Promise(ok => { child.on('error', ok); child.on('exit', ok); }); child.on('exit', c => dead ??= new Error(`ブラウザが終わりました(${c})`));
+  for (let i = 0; i < 300; i++) {
+    if (dead) throw dead;
+    try { const port = parseInt(fs.readFileSync(path.join(dir, 'DevToolsActivePort'), 'utf8')); if (port) return { child, port }; } catch { }
+    await new Promise(ok => setTimeout(ok, 50));
+  }
+  child.kill(); throw new Error('ブラウザが15秒で始まりませんでした');
+}
+
+export const verbs = `  wait N            Nステップ進める(60で1秒)
+  tap キー           1回押す。left right up down enter space、英字、数字
+  hold キー+キー N   押したままNステップ進める
+  click 相手         ボタンの文字、CSSの指定、「横,縦」のどれかを押す
+  set 相手 値        つまみなどに値を入れる
+  load 記録.json     記録を開く。続けて set #seek N で、その時点へ飛ぶ
+  open 場所          ほかの画面を開く。/model.html はモデルの図
+  shot [名前]        画面全体を撮る
+  film 枚数 間隔     間隔のステップごとに続けて撮る`;
+
+export async function drive({ exe, url, script, out, size: [width, height], log = console.log }) {
+  const steps = script.split(/[;\n]/).map(s => s.trim()).filter(Boolean), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'igata-'));
+  fs.mkdirSync(out, { recursive: true }); let child, tab, count = 0;
+  const key = (type, word) => { const { text, ...k } = keyOf(word); return tab.send('Input.dispatchKeyEvent', { type, ...k, ...(type === 'keyDown' && text ? { text } : {}) }); };
+  const visit = async where => { const r = await tab.send('Page.navigate', { url: new URL(where, url).href }); if (r.errorText) throw new Error(`${where} を開けません(${r.errorText})`); await loaded(); };
+  // 移った直後は、前の画面が答えることがある
+  const loaded = async () => { for (; ;) try { await tab.call('ready'); return await tab.call('settle', 100); } catch (e) { if (!/navigated|context|igataPage/.test(e.message)) throw e; await new Promise(ok => setTimeout(ok, 20)); } };
+  const natural = (word, what) => { if (!/^\d+$/.test(word ?? '')) throw new Error(`${what}を、0以上の整数で書きます`); return +word; };
+  const shot = async name => {
+    const file = path.join(out, `${name ?? String(++count).padStart(2, '0')}.png`), { cssContentSize: c } = await tab.send('Page.getLayoutMetrics');
+    const { data } = await tab.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: c.height > height || c.width > width, clip: { x: 0, y: 0, width: Math.max(width, c.width), height: Math.max(height, c.height), scale: 1 } });
+    fs.writeFileSync(file, Buffer.from(data, 'base64')); const { tick } = await tab.call('state'); log(file + (tick === undefined ? '' : `  ステップ ${tick}`));
+  };
+  const acts = {
+    wait: n => tab.call('wait', natural(n, 'ステップ数')),
+    async tap(k) { await key('keyDown', k); await key('keyUp', k); await tab.call('wait', 1); },
+    async hold(ks, n) { const all = (ks ?? '').split('+'), many = natural(n, 'ステップ数'); for (const k of all) await key('keyDown', k); await tab.call('wait', many); for (const k of all) await key('keyUp', k); },
+    async click(...words) {
+      const what = words.join(' '), spot = what.match(/^(\d+),(\d+)$/), at = spot ? { x: +spot[1], y: +spot[2] } : await tab.call('where', what);
+      for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await tab.send('Input.dispatchMouseEvent', { type, ...at, button: type === 'mouseMoved' ? 'none' : 'left', clickCount: 1 });
+      await tab.call('settle', 100);
+    },
+    async set(...words) { const value = words.pop(); await tab.call('set', words.join(' '), value); await tab.call('settle', 50); },
+    async load(...words) {
+      const file = path.resolve(words.join(' ')); if (!fs.existsSync(file)) throw new Error(`${file} がありません`);
+      const { root } = await tab.send('DOM.getDocument'), { nodeId } = await tab.send('DOM.querySelector', { nodeId: root.nodeId, selector: '#file' });
+      await tab.send('DOM.setFileInputFiles', { nodeId, files: [file] }); await tab.call('settle', 100);
+    },
+    open: where => visit(where),
+    shot,
+    async film(n, every) { const many = natural(n, '枚数'), gap = natural(every, '間隔'); for (let i = 0; i < many; i++) { if (i) await tab.call('wait', gap); await shot(); } },
+  };
+  for (const s of steps) if (!Object.hasOwn(acts, s.split(/\s+/)[0])) throw new Error(`「${s}」が分かりません。書けるのは次の物です。\n${verbs}`);
+  try {
+    const b = await launch(exe, dir); child = b.child; tab = await Tab.open(b.port);
+    for (const area of ['Page', 'Runtime', 'Log', 'DOM']) await tab.send(area + '.enable');
+    await tab.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+    await tab.send('Page.addScriptToEvaluateOnNewDocument', { source: `(${holdClock})()` });
+    await visit('/');
+    for (const s of steps) { const [verb, ...words] = s.split(/\s+/); try { await acts[verb](...words); } catch (e) { e.message = `「${s}」で止まりました: ${e.message}`; await shot('failed').catch(() => { }); throw e; } }
+  } finally {
+    const { errors } = await tab?.call('state').catch(() => ({})) ?? {};
+    if (errors) tab.heard.push({ bad: true, text: `画面のエラー表示: ${errors}` });
+    for (const { text } of tab?.heard ?? []) log(text);
+    await Promise.race([tab?.send('Browser.close').catch(() => { }), new Promise(ok => setTimeout(ok, 2000))]); child?.kill(); await child?.gone;
+    try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10 }); } catch { }
+  }
+  return !tab.heard.some(h => h.bad);
+}

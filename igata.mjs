@@ -6,6 +6,7 @@ import { spawn } from 'node:child_process';
 import { root } from './tools/build.mjs';
 import { Project, dev, serve, readTuning } from './tools/dev.mjs';
 import { chooseGame, inGame, inRoot, crossings } from './tools/games.mjs';
+import { drive, verbs } from './tools/page.mjs';
 import { Runtime, Session, tuningValues } from './host/core.js';
 
 const help = `使い方: node igata.mjs <命令>
@@ -14,6 +15,7 @@ const help = `使い方: node igata.mjs <命令>
   check                     型と境目を検査し、図(model.md)を作り直す
   run  [記録] [--tick N]     画面なしで進め、状態を文字で出す
   shot [記録] [--tick N] [--out 絵.png]  その時点の画面を画像にする
+  page [操作] [--out 場所] [--size 1280x800]  実際の画面を操作し、撮る(操作の書き方は下)
   same [記録] [--tick N]     2回再生して、結果が完全に一致するか確かめる
   bench [記録] [--set 名前=値,…]  つまみを変えて、1ステップの計算時間を測る
   dist                      そのまま公開できる形を dist/ に作る(--about で、公開先の検索用の説明を入れる)
@@ -22,7 +24,10 @@ const help = `使い方: node igata.mjs <命令>
 
 記録は、画面の「記録を保存」でゲームの replays/ に入る。省くと、何も操作しないプレイになる。
   --hold ビット列  記録の代わりに、押し続けるボタンを数で指定する(左1 右2 上4 下8 発射16 決定32)
-  --seed N         乱数の種`;
+  --seed N         乱数の種
+
+page の操作は「;」で並べる。例: node igata.mjs page "tap enter; hold right 60; film 3 10"
+${verbs}`;
 
 const args = process.argv.slice(2), command = args.shift(), opt = {}, rest = [];
 while (args.length) { const a = args.shift(); if (a.startsWith('--')) opt[a.slice(2)] = args.shift(); else rest.push(a); }
@@ -83,6 +88,14 @@ const commands = {
       });
       fs.writeFileSync(out, png); console.log(out);
     } finally { child?.kill(); web?.close(); p.compiler.stop(); setTimeout(() => { try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); } catch { } process.exit(); }, 500); }
+  },
+  async page() {
+    const size = (opt.size ?? '1280x800').match(/^(\d+)x(\d+)$/)?.slice(1).map(Number); if (!size) throw new Error('--size は 1280x800 のように書きます');
+    const exe = browser(), p = new Project(chooseGame(opt.game)); let web;
+    try {
+      await p.start(() => { }); web = await serve(p, { port: 0 }); // 型エラーでも、画面でどう見えるかを撮る
+      if (!await drive({ exe, url: `http://localhost:${web.port}/`, script: rest.join(' ') || 'shot', out: path.resolve(opt.out ?? path.join(root, '.igata/page')), size })) process.exitCode = 1;
+    } finally { web?.close(); p.compiler?.stop(); }
   },
   async dist() {
     const p = await project(); await p.refine(); p.compiler.stop(); const dir = path.join(root, 'dist'); fs.mkdirSync(dir, { recursive: true });
