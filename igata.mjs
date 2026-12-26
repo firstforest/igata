@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env -S deno run -A
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -8,7 +8,7 @@ import { Project, dev, serve, readTuning } from './tools/dev.mjs';
 import { chooseGame, inGame, inRoot, crossings } from './tools/games.mjs';
 import { Runtime, Session, tuningValues } from './host/core.js';
 
-const help = `使い方: node igata.mjs <命令>
+const help = `使い方: mise igata <命令>
 
   dev                       手元で動かす。出てくるアドレスをブラウザで開く。ゲームのコードを保存するとすぐ反映される
   check                     型と境目を検査し、図(model.md)を作り直す

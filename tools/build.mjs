@@ -14,7 +14,7 @@ const exe = process.platform === 'win32' ? '.exe' : '';
 export function findLean() {
   if (process.env.IGATA_LEAN) return process.env.IGATA_LEAN;
   try { return execFileSync('lean', ['--print-prefix'], { cwd: root, encoding: 'utf8' }).trim(); }
-  catch { console.error('Leanが見つかりません。README.mdの「準備」を見てください。'); process.exit(1); }
+  catch { console.error('Leanが見つかりません。README.mdの「始め方」を見てください。'); process.exit(1); }
 }
 const lean = findLean();
 const tool = n => path.join(lean, 'bin', n + exe);

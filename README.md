@@ -11,24 +11,24 @@ GUIエディタ、他人向けの汎用機能、通信対戦は作りません�
 
 ## 始め方(Windows)
 
-1. [Node.js](https://nodejs.org/) 22以上を入れます。
-2. コマンドプロンプトでLeanを入れます。
+LeanとDenoは、[mise](https://mise.jdx.dev/)が決まった版を入れます。
+
+1. miseを入れて、新しいターミナルを開きます。
 
    ```
-   curl -O --location https://elan.lean-lang.org/elan-init.ps1
-   powershell -ExecutionPolicy Bypass -f elan-init.ps1
-   del elan-init.ps1
+   winget install jdx.mise
    ```
 
-3. 新しいターミナルを開き、このフォルダで動かします。初回は、Lean本体(約1GB)が自動で入ります。
+2. このフォルダで動かします。初回は、LeanとDenoが自動で入ります(ダウンロードは約700MB)。
 
    ```
-   node igata.mjs dev
+   mise trust
+   mise igata dev
    ```
 
-4. `http://localhost:5180` を開きます。
+3. `http://localhost:5180` を開きます。
 
-elanを使わないなら、[Leanのzip](https://github.com/leanprover/lean4/releases/tag/v4.37.1)を展開した場所を、環境変数 `IGATA_LEAN` に入れます。Windowsの実機では、まだ確認していません。
+Leanの版は `lean-toolchain`、Denoの版は `mise.toml` で決まります。別の場所のLeanを使うなら、環境変数 `IGATA_LEAN` に入れます。
 
 ## 試す
 
@@ -77,7 +77,7 @@ host/(ブラウザ)                 描画、音、記録と巻き戻し
 | `Game/Step.lean` | 段をつなぐ |
 | `Game/Look.lean`、`Game/Hear.lean` | 見た目と音 |
 
-エディタでは、エンジンはこのフォルダを、ゲームは `games/mure/` を開きます。
+エディタでは、エンジンはこのフォルダを、ゲームは `games/mure/` を開きます。 VS CodeのLean拡張は、自分用にelanでLeanを入れることがあります。版は同じ `lean-toolchain` で決まります。
 
 ### ゲームを足す
 
@@ -101,13 +101,13 @@ host/(ブラウザ)                 描画、音、記録と巻き戻し
 
 | 命令 | すること |
 |---|---|
-| `node igata.mjs dev` | 手元で動かす |
-| `node igata.mjs check` | 型と境目を検査し、図を作り直す |
-| `node igata.mjs run 記録.json --tick 600` | 画面なしで進め、状態を文字で出す |
-| `node igata.mjs shot 記録.json --tick 600 --out 絵.png` | その時点の画像を作る |
-| `node igata.mjs same 記録.json` | 再生が完全に一致するか確かめる |
-| `node igata.mjs bench --set maxFoes=10000,spawnCount=200,spawnEvery=1` | 計算時間を測る |
-| `node igata.mjs dist` | 公開できる形を `dist/` に作る |
+| `mise igata dev` | 手元で動かす |
+| `mise igata check` | 型と境目を検査し、図を作り直す |
+| `mise igata run 記録.json --tick 600` | 画面なしで進め、状態を文字で出す |
+| `mise igata shot 記録.json --tick 600 --out 絵.png` | その時点の画像を作る |
+| `mise igata same 記録.json` | 再生が完全に一致するか確かめる |
+| `mise igata bench --set maxFoes=10000,spawnCount=200,spawnEvery=1` | 計算時間を測る |
+| `mise igata dist` | 公開できる形を `dist/` に作る |
 
 記録は、画面の「記録を保存」で、ゲームの `replays/` に入ります。省くと、`--hold` のボタンを押し続けます。
 
