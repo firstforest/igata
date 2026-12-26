@@ -145,20 +145,23 @@ async function through(wards, home) {
   return results;
 }
 
-async function restored(home) {
-  const dir = path.join(home, 'restored'), files = fixture(2), compiler = new Compiler(dir); write(dir, files); await compiler.start();
+async function removed(home) {
+  const dir = path.join(home, 'removed'), files = fixture(2), compiler = new Compiler(dir); write(dir, files); await compiler.start();
+  const linked = async now => { write(dir, now); const r = await compiler.build(); if (!r.ok) throw new Error(found(r)); };
+  const noted = { ...files, Note: file(['Game.Base'], 'theorem note : twice 0 = 0 := rfl') };
+  const clashing = { ...files, Note: file(['Game.Base'], '@[export game_same] def one (n : Nat) : Nat := n\n\n@[export game_same] def other (n : UInt32) : UInt32 := n') };
   try {
-    const noted = { ...files, Note: file(['Game.Base'], 'theorem note : twice 0 = 0 := rfl') };
-    for (const now of [files, noted, files, noted]) { write(dir, now); const r = await compiler.build(); if (!r.ok) return found(r); }
-    return null;
+    for (const now of [files, noted, files, noted, files]) await linked(now);
+    if (await linked(clashing).then(() => true, () => false)) return 'Cにできない宣言が通った';
+    await linked(files); await compiler.refine(); return null;
   } catch (e) { return String(e.message); } finally { compiler.stop(); }
 }
 
 export async function reload(log = console.log) {
   await buildEngine(); const home = path.join(root, '.igata/reload', String(process.pid));
   try {
-    const [small, large, lost] = await Promise.all([through(2, home), through(12, home), restored(home)]); let bad = lost ? 1 : 0;
-    log(`${lost ? '✗' : '✓'} 消したファイルを戻してリンクする${lost ? `\n    ${lost}` : ''}`);
+    const [small, large, lost] = await Promise.all([through(2, home), through(12, home), removed(home)]); let bad = lost ? 1 : 0;
+    log(`${lost ? '✗' : '✓'} ファイルを消す、戻す、Cにできないまま消す${lost ? `\n    ${lost}` : ''}`);
     for (const { name, checked } of changes) {
       const a = small.get(name), b = large.get(name), grown = checked !== undefined && (a.checked !== checked || b.checked !== checked);
       const problem = a.problem ?? b.problem ?? (grown ? `検査し直した宣言は ${checked} 個のはずが、小さいゲームで ${a.checked} 個、大きいゲームで ${b.checked} 個` : null);

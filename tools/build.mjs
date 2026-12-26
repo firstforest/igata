@@ -123,7 +123,7 @@ export class Compiler {
     const r = await this.#check('build');
     const t1 = performance.now();
     if (!r.ok) return { ...r, times: { check: t1 - t0 } };
-    const todo = [...this.#stale], jobs = todo.map(m => compileGame(m, 'quick')); for (const m of todo) this.#rough.add(m);
+    const todo = r.order.filter(m => this.#stale.has(m)), jobs = todo.map(m => compileGame(m, 'quick')); for (const m of todo) this.#rough.add(m);
     const [layout] = await Promise.all([this.#arrange(r.order), ...jobs]); todo.forEach(m => this.#stale.delete(m)); this.#layout = layout;
     const t2 = performance.now(), wasm = await this.#link(this.#rough), t3 = performance.now();
     return { ...r, wasm, times: { check: t1 - t0, clang: t2 - t1, link: t3 - t2 } };
@@ -142,33 +142,34 @@ export class Compiler {
     if (this.#building) return null;
     const at = this.#builds, r = await this.#check('settle');
     if (r.stopped || at !== this.#builds || !r.ok) return r.ok === false && at === this.#builds ? r : null;
-    const { signal } = this.#stop = new AbortController(), todo = [...this.#stale];
+    const { signal } = this.#stop = new AbortController(), todo = r.order.filter(m => this.#stale.has(m));
     const [arranged, ...done] = await Promise.allSettled([this.#arrange(r.order), ...todo.map(m => compileGame(m, 'good', signal))]);
     if (signal.aborted || at !== this.#builds) return null;
     const bad = [arranged, ...done].find(d => d.status === 'rejected'); if (bad) throw bad.reason;
     for (const m of todo) { this.#stale.delete(m); this.#rough.delete(m); }
     if (!todo.length && arranged.value === this.#layout && this.#linked) return r;
     this.#layout = arranged.value;
-    const wasm = await this.#link(this.#rough); return signal.aborted ? null : { ...r, wasm };
+    const wasm = await this.#link(this.#rough, signal); return wasm && { ...r, wasm };
   }
 
-  async #link(rough) {
+  async #link(rough, signal) {
     this.#linked = false; const out = path.join(mine, `game${this.#serial = 1 - this.#serial}.wasm`);
     await track(run(tool('ld.lld'), ['-flavor', 'wasm', '-shared', '--experimental-pic', '--unresolved-symbols=import-dynamic', '--no-entry', '--export-dynamic', '--strip-debug', '-o', out,
       ...['glue', ...runtimeParts].map(m => path.join(objects('good'), m + '.o')),
       ...[this.#layout.object, ...this.#layout.names].map(m => path.join(mine, rough.has(m) ? 'quick' : 'good', m + '.o'))]));
+    if (signal?.aborted) return null;
     this.#linked = true; return out;
   }
 
   refine() {
     this.#stop?.abort(); const { signal } = this.#stop = new AbortController();
     return this.#refining = this.#refining.catch(() => { }).then(async () => {
-      const todo = [...this.#rough]; if (!todo.length || signal.aborted) return null;
+      const todo = this.#layout.names.filter(m => this.#rough.has(m)); if (!todo.length || signal.aborted) return null;
       const done = await Promise.allSettled(todo.map(m => compileGame(m, 'good', signal)));
       if (signal.aborted) return null;
       const bad = done.find(d => d.status === 'rejected'); if (bad) throw bad.reason;
       for (const m of todo) this.#rough.delete(m);
-      const wasm = await this.#link(this.#rough); return signal.aborted ? null : { wasm };
+      const wasm = await this.#link(this.#rough, signal); return wasm && { wasm };
     });
   }
 }
