@@ -117,20 +117,20 @@ def drawBattle (t : Tuning) (b : Battle) : Draw Unit := do
   let eye := b.hero.pos
   camera eye t.zoom
   drawGround t eye
-  for p in b.pools do drawPool p
-  for g in b.gems do
+  for p in b.props.pools do drawPool p
+  for g in b.props.gems do
     if onScreen t eye g then polygon 4 g.pos (if g.worth.val > 1 then 9 else 5) (if g.worth.val > 1 then gold else mint) (b.clock.float * 0.04)
-  for d in b.dying do
+  for d in b.props.dying do
     if onScreen t eye d then drawDying d
   for e in b.foes.items do
     if onScreen t eye e then drawFoe t eye e
   drawHero t b
-  for s in b.shots do drawShot s
-  for g in b.globs do drawGlob g
-  for s in b.spears do drawSpear s
-  for f in b.fuses do drawFuse f
-  for z in b.glows do drawGlow z
-  for p in b.pops do
+  for s in b.props.shots do drawShot s
+  for g in b.props.globs do drawGlob g
+  for s in b.props.spears do drawSpear s
+  for f in b.props.fuses do drawFuse f
+  for z in b.props.glows do drawGlow z
+  for p in b.props.pops do
     text (toString p.amount) p.pos 15 (paper.fade (p.left.val.float / 20))
 
 def drawBar (p : Vec2) (w k : Float) (c : Color) : Draw Unit := do
@@ -148,7 +148,7 @@ def drawHud (b : Battle) : Draw Unit := do
   let s := b.clock / 60
   text s!"{s / 60}:{twoDigits (s % 60)}" ⟨480, 28⟩ 26 paper
   text s!"たおした数 {b.kills}" ⟨940, 24⟩ 16 paper .right
-  text s!"敵 {b.names.size}  弾 {b.shots.size}" ⟨940, 46⟩ 13 (paper.fade 0.6) .right
+  text s!"敵 {b.names.size}  弾 {b.props.shots.size}" ⟨940, 46⟩ 13 (paper.fade 0.6) .right
 
 def drawOffers (o : Offers) : Draw Unit := do
   rect .zero ⟨960, 540⟩ (ink.fade 0.7)

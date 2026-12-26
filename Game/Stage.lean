@@ -19,32 +19,16 @@ structure Scene (names : Array Nat) where
   foes : Crowd names Enemy.Alive
   /-- 近くを探す表(動く前の位置) -/
   near : Grid names
-  /-- 飛び続ける弾 -/
-  shots : Array (Shot names)
-  /-- 毒の玉 -/
-  globs : Array Glob
-  /-- 毒の沼 -/
-  pools : Array Pool
-  /-- 飛び続ける槍 -/
-  spears : Array (Spear names)
-  /-- まだ爆ぜない爆弾 -/
-  fuses : Array Fuse
-  /-- いま爆ぜる所 -/
-  bursts : Array Vec2
-  /-- 残光 -/
-  glows : Array Afterglow
+  /-- 場の物 -/
+  props : Props names
   /-- 着弾 -/
   landed : Array (Target names × Hit)
+  /-- いま爆ぜる所 -/
+  bursts : Array Vec2
   /-- いま撃ったか -/
   fired : Bool
   /-- 次に撃つまで -/
   cooldown : Nat
-  /-- 倒れていく敵 -/
-  dying : Array Enemy.Dying
-  /-- 経験値の石 -/
-  gems : Array Gem
-  /-- 浮かぶ数字 -/
-  pops : Array Pop
   /-- 次の通し番号 -/
   nextName : Nat
   /-- 倒した数 -/

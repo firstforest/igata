@@ -93,6 +93,11 @@ classDiagram
   class Game_Offers["強化の選択肢"]
   class Game_Hero["主人公"]
   class Game_Enemy_Alive["生存"]
+  class Game_Props["場の物"]
+  class Game_Upgrade["強化の種類"]
+  class Game_Health["体力"]
+  class Game_Arsenal["武器の育ち具合"]
+  class Game_Body["敵の種類"]
   class Game_Shot["弾"]
   class Game_Glob["毒の玉"]
   class Game_Pool["毒の沼"]
@@ -102,15 +107,11 @@ classDiagram
   class Game_Enemy_Dying["死亡演出"]
   class Game_Gem["経験値の石"]
   class Game_Pop["浮かぶ数字"]
-  class Game_Upgrade["強化の種類"]
-  class Game_Health["体力"]
-  class Game_Arsenal["武器の育ち具合"]
-  class Game_Body["敵の種類"]
+  class Game_Act["突進型の行動"]
+  class Game_Spit["毒吐きの行動"]
   class Game_Aim["弾の飛び方"]
   class Game_Hit["受ける物"]
   class Game_Glow["残光の形"]
-  class Game_Act["突進型の行動"]
-  class Game_Spit["毒吐きの行動"]
   class Game_Act_Approach["追跡"]
   class Game_Act_Windup["構え"]
   class Game_Act_Dash["突進"]
@@ -128,34 +129,35 @@ classDiagram
   Game_Phase_Over *-- "1" Game_Battle : 最後の様子
   Game_Battle *-- "1" Game_Hero : 主人公
   Game_Battle *-- "*" Game_Enemy_Alive : 生きている敵
-  Game_Battle *-- "*" Game_Shot : 弾
-  Game_Battle *-- "*" Game_Glob : 毒の玉
-  Game_Battle *-- "*" Game_Pool : 毒の沼
-  Game_Battle *-- "*" Game_Spear : 貫く槍
-  Game_Battle *-- "*" Game_Fuse : 点いた爆弾
-  Game_Battle *-- "*" Game_Afterglow : 残光
-  Game_Battle *-- "*" Game_Enemy_Dying : 倒れていく敵
-  Game_Battle *-- "*" Game_Gem : 経験値の石
-  Game_Battle *-- "*" Game_Pop : 浮かぶ数字
+  Game_Battle *-- "1" Game_Props : 場の物
   Game_Offers *-- "1" Game_Upgrade : 選択肢1、選択肢2、選択肢3
   Game_Hero *-- "1" Game_Health : 体力
   Game_Hero *-- "1" Game_Arsenal : 武器
   Game_Enemy_Alive *-- "1" Game_Health : 体力
   Game_Enemy_Alive *-- "1" Game_Body : 種類
+  Game_Props *-- "*" Game_Shot : 弾
+  Game_Props *-- "*" Game_Glob : 毒の玉
+  Game_Props *-- "*" Game_Pool : 毒の沼
+  Game_Props *-- "*" Game_Spear : 貫く槍
+  Game_Props *-- "*" Game_Fuse : 点いた爆弾
+  Game_Props *-- "*" Game_Afterglow : 残光
+  Game_Props *-- "*" Game_Enemy_Dying : 倒れていく敵
+  Game_Props *-- "*" Game_Gem : 経験値の石
+  Game_Props *-- "*" Game_Pop : 浮かぶ数字
+  Game_Body *-- "1" Game_Act
+  Game_Body *-- "1" Game_Spit
   Game_Shot *-- "1" Game_Aim : 飛び方
   Game_Shot *-- "1" Game_Hit : 当たった時の一撃
   Game_Spear ..> "指す" Game_Enemy_Alive : もう貫いた敵
   Game_Afterglow *-- "1" Game_Glow : 形
   Game_Enemy_Dying *-- "1" Game_Body : 倒れた種類
-  Game_Body *-- "1" Game_Act
-  Game_Body *-- "1" Game_Spit
-  Game_Aim ..> "指す" Game_Enemy_Alive
   Game_Act *-- "1" Game_Act_Approach
   Game_Act *-- "1" Game_Act_Windup
   Game_Act *-- "1" Game_Act_Dash
   Game_Act *-- "1" Game_Act_Rest
   Game_Spit *-- "1" Game_Spit_Prowl
   Game_Spit *-- "1" Game_Spit_Swell
+  Game_Aim ..> "指す" Game_Enemy_Alive
 ```
 
 ### 世界(World)
@@ -193,15 +195,7 @@ classDiagram
 - 主人公: `Hero`
 - 名簿: `Array Nat`
 - 生きている敵: `Crowd names Enemy.Alive`
-- 弾: `Array (Shot names)`
-- 毒の玉: `Array Glob`
-- 毒の沼: `Array Pool`
-- 貫く槍: `Array (Spear names)`
-- 点いた爆弾: `Array Fuse`
-- 残光: `Array Afterglow`
-- 倒れていく敵: `Array Enemy.Dying`
-- 経験値の石: `Array Gem`
-- 浮かぶ数字: `Array Pop`
+- 場の物: `Props names`
 - 次の通し番号: `Nat`
 - 次に撃つまで: `Nat`
 - 倒した数: `Nat`
@@ -227,6 +221,58 @@ classDiagram
 - 性質: 位置を持つ、体力を持つ、毒を受ける、凍る、燃える、押し飛ばされる
 - 種類: `Body`
 - 被弾の光: `Nat`
+
+### 場の物(Props)
+
+- 弾: `Array (Shot names)`
+- 毒の玉: `Array Glob`
+- 毒の沼: `Array Pool`
+- 貫く槍: `Array (Spear names)`
+- 点いた爆弾: `Array Fuse`
+- 残光: `Array Afterglow`
+- 倒れていく敵: `Array Enemy.Dying`
+- 経験値の石: `Array Gem`
+- 浮かぶ数字: `Array Pop`
+
+### 強化の種類(Upgrade)
+
+- 弾を増やす
+- 威力を上げる
+- 連射を速める
+- 弾に毒をぬる
+- 弾で凍らせる
+- 回る刃を増やす
+- 傷を治す
+- 雷を落とす
+- 衝撃波
+- 貫く槍
+
+### 体力(Health)
+
+- いまの体力: `Pos`
+- 上限: `Pos`
+- 条件: 上限を超えない: `now.val ≤ max.val`
+
+### 武器の育ち具合(Arsenal)
+
+- 弾の数: `Fin 9`
+- 威力: `Fin 9`
+- 連射: `Fin 9`
+- 毒: `Bool`
+- 氷: `Bool`
+- 刃の数: `Fin 9`
+- 雷の渡る数: `Fin 9`
+- 衝撃波の強さ: `Fin 9`
+- 槍の強さ: `Fin 9`
+
+### 敵の種類(Body)
+
+- ザコ
+- すばしこい
+- 突進型
+- 毒吐き
+- 癒し手
+- 爆弾
 
 ### 弾(Shot)
 
@@ -274,45 +320,17 @@ classDiagram
 - 性質: 位置を持つ、残り時間を持つ
 - 傷の大きさ: `Nat`
 
-### 強化の種類(Upgrade)
+### 突進型の行動(Act)
 
-- 弾を増やす
-- 威力を上げる
-- 連射を速める
-- 弾に毒をぬる
-- 弾で凍らせる
-- 回る刃を増やす
-- 傷を治す
-- 雷を落とす
-- 衝撃波
-- 貫く槍
+- 追跡
+- 構え
+- 突進
+- 息切れ
 
-### 体力(Health)
+### 毒吐きの行動(Spit)
 
-- いまの体力: `Pos`
-- 上限: `Pos`
-- 条件: 上限を超えない: `now.val ≤ max.val`
-
-### 武器の育ち具合(Arsenal)
-
-- 弾の数: `Fin 9`
-- 威力: `Fin 9`
-- 連射: `Fin 9`
-- 毒: `Bool`
-- 氷: `Bool`
-- 刃の数: `Fin 9`
-- 雷の渡る数: `Fin 9`
-- 衝撃波の強さ: `Fin 9`
-- 槍の強さ: `Fin 9`
-
-### 敵の種類(Body)
-
-- ザコ
-- すばしこい
-- 突進型
-- 毒吐き
-- 癒し手
-- 爆弾
+- 間合い取り
+- ふくらみ
 
 ### 弾の飛び方(Aim)
 
@@ -334,18 +352,6 @@ classDiagram
 - 衝撃波
 - 爆発
 - 手当て
-
-### 突進型の行動(Act)
-
-- 追跡
-- 構え
-- 突進
-- 息切れ
-
-### 毒吐きの行動(Spit)
-
-- 間合い取り
-- ふくらみ
 
 ### 追跡(Approach)
 
