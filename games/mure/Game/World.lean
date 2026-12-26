@@ -147,8 +147,8 @@ machine Phase where
     | .levelUp battle offers => .choosing { battle, offers }
     | .dead battle => .over { battle }
   /-- 強化を選んだ -/
-  transition choose (c : Choosing) (pick : Offers → Upgrade) : Playing :=
-    { battle := { c.battle with hero := c.battle.hero.improve (pick c.offers) } }
+  transition choose (c : Choosing) (pick : Pick) : Playing :=
+    { battle := { c.battle with hero := c.battle.hero.improve (c.offers.get pick) } }
   /-- もう一度 -/
   transition retry (_o : Over) : Title := {}
 

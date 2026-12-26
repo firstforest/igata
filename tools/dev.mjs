@@ -11,8 +11,8 @@ export const readTuning = game => { try { return JSON.parse(fs.readFileSync(tuni
 
 export class Project {
   state = { url: null, notes: [] }; serial = 0; wasm = new Map();
-  constructor(game) { this.game = game; }
-  async start(log) { await buildEngine(log); this.compiler = new Compiler(inGame(this.game)); try { await this.compiler.start(); return await this.refresh(); } catch (e) { this.compiler.stop(); throw e; } }
+  constructor(game, extra) { this.game = game; this.extra = extra; }
+  async start(log) { await buildEngine(log); this.compiler = new Compiler(inGame(this.game), this.extra); try { await this.compiler.start(); return await this.refresh(); } catch (e) { this.compiler.stop(); throw e; } }
   #publish(r, more) {
     const url = `/game/${++this.serial}.wasm`; this.wasm.set(url, fs.readFileSync(r.wasm)); this.wasm.delete(`/game/${this.serial - 4}.wasm`);
     return this.state = { kind: 'code', id: this.serial, url, fingerprint: r.fingerprint, knobs: r.model.knobs, notes: [], tuning: readTuning(this.game), ...more };
@@ -25,7 +25,7 @@ export class Project {
   }
   #show(model) {
     const md = modelMarkdown(model), file = inGame(this.game, 'model.md'), moved = JSON.stringify(model) !== JSON.stringify(this.model); this.model = model;
-    if (!fs.existsSync(file) || fs.readFileSync(file, 'utf8') !== md) fs.writeFileSync(file, md);
+    if (!this.extra && (!fs.existsSync(file) || fs.readFileSync(file, 'utf8') !== md)) fs.writeFileSync(file, md);
     return moved;
   }
   async refine() { const r = await this.compiler.refine(); return r && this.#publish({ ...this.last, wasm: r.wasm }, { quiet: true }); }

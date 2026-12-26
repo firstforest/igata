@@ -37,5 +37,9 @@ X(step) O step(O s, uint32_t held, uint32_t fresh, double px, double py) {
 X(cueCount) uint32_t cueCount(void) { return cues ? lean_unbox(lean_array_get_size(cues)) : 0; }
 X(draw) double *draw(O s) { lean_inc(s); lean_inc(tuning); return lean_float_array_cptr(keep(&flat, game_draw(tuning, s))); }
 X(hear) double *hear(void) { lean_inc(cues); return lean_float_array_cptr(keep(&flat, game_hear(cues))); }
+// test の時だけ、ゲームの Test/ が作る。呼ばなければ無くてもよい
+extern O test_scenario(O, uint32_t), test_broken(O, O, O, O);
 static O words;
 X(dump) const char *dump(O s) { lean_inc(s); return lean_string_cstr(keep(&words, game_dump(s))); }
+X(scenario) const char *scenario(uint32_t k) { lean_inc(tuning); return lean_string_cstr(keep(&words, test_scenario(tuning, k))); }
+X(broken) const char *broken(O before, O after) { lean_inc(tuning); lean_inc(before); lean_inc(after); lean_inc(cues); return lean_string_cstr(keep(&words, test_broken(tuning, before, after, cues))); }
