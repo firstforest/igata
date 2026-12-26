@@ -30,6 +30,11 @@ def empty : Crowd #[] α := ⟨#[], rfl⟩
 @[inline] def map (c : Crowd names α) (f : α → β) : Crowd names β := ⟨c.items.map f, by simp [c.same]⟩
 @[inline] def mapRef (c : Crowd names α) (f : Ref names → α → β) : Crowd names β :=
   ⟨c.items.mapFinIdx fun i a h => f ⟨i, c.same ▸ h⟩ a, by simp [c.same]⟩
+@[specialize] def foldRef (c : @& Crowd names α) (init : β) (f : β → Ref names → α → β) : β := go 0 init
+where
+  @[specialize] go (i : Nat) (acc : β) : β :=
+    if h : i < names.size then go (i + 1) (f acc ⟨i, h⟩ (c.get ⟨i, h⟩)) else acc
+  termination_by names.size - i
 @[inline] def ref? (names : @& Array Nat) (i : Nat) : Option (Ref names) := if h : i < names.size then some ⟨i, h⟩ else none
 
 -- 0は「もういない」、r は new の r-1 番目

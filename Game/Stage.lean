@@ -25,8 +25,14 @@ structure Scene (names : Array Nat) where
   globs : Array Glob
   /-- 毒の沼 -/
   pools : Array Pool
-  /-- 残る稲妻 -/
-  bolts : Array Bolt
+  /-- 飛び続ける槍 -/
+  spears : Array (Spear names)
+  /-- まだ爆ぜない爆弾 -/
+  fuses : Array Fuse
+  /-- いま爆ぜる所 -/
+  bursts : Array Vec2
+  /-- 残光 -/
+  glows : Array Afterglow
   /-- 着弾 -/
   landed : Array (Target names × Hit)
   /-- いま撃ったか -/
@@ -68,9 +74,12 @@ instance : Inhabited (Ledger names) := ⟨.blank names⟩
 
 abbrev Attack (names : Array Nat) := @& Scene names → Ledger names → Ledger names
 
-def Blows.gather (scene : @& Scene names) (attacks : List (Attack names)) : Blows names :=
-  
-  (attacks.foldl (fun ledger (attack : Attack names) => attack scene ledger) (Ledger.blank names)).blows
+def Blows.gather [Listed α] (scene : @& Scene names) (attack : α → Attack names) : Blows names :=
+  ((Listed.all : Array α).foldl (fun ledger a => attack a scene ledger) (Ledger.blank names)).blows
+
+@[inline] def Scene.everyoneNear [Inhabited β] (s : @& Scene names) (p : Vec2) (r : Float) (init : β) (f : β → Target names → Vec2 → β) : β :=
+  let acc := s.near.foldNear p r init fun acc ref q => f acc (.foe ref) q
+  if Vec2.dist p s.hero.pos < r then f acc .hero s.hero.pos else acc
 
 /-- 受けた結果 -/
 structure Toll (names : Array Nat) where

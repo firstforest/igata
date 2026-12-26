@@ -3,22 +3,6 @@ import Game.Enemy
 namespace Game
 open Igata
 
-/-- 体力 -/
-structure Health where
-  /-- いまの体力 -/
-  now : Pos
-  /-- 上限 -/
-  max : Pos
-  /-- 上限を超えない -/
-  le : now.val ≤ max.val
-
-namespace Health
-def full (max : Pos) : Health := ⟨max, max, Nat.le_refl _⟩
-def hurt (h : Health) (d : Nat) : Option Health :=
-  if lt : d < h.now.val then some ⟨⟨h.now.val - d, by omega⟩, h.max, by have := h.le; simp; omega⟩ else none
-def heal (h : Health) (d : Nat) : Health := ⟨h.now.heal d h.max, h.max, by simp [Pos.heal]; omega⟩
-end Health
-
 /-- 強化の種類 -/
 inductive Upgrade
   /-- 弾を増やす -/
@@ -37,12 +21,18 @@ inductive Upgrade
   | heal
   /-- 雷を落とす -/
   | thunder
+  /-- 衝撃波 -/
+  | wave
+  /-- 貫く槍 -/
+  | spear
 deriving DecidableEq, Inhabited
 
-def Upgrade.all : Array Upgrade := #[.more, .power, .haste, .venom, .chill, .blade, .heal, .thunder]
+instance : Listed Upgrade where
+  all := #[.more, .power, .haste, .venom, .chill, .blade, .heal, .thunder, .wave, .spear]
+  complete a := by cases a <;> simp
 def Upgrade.label : Upgrade → String
   | .more => "弾をふやす" | .power => "威力アップ" | .haste => "連射アップ" | .venom => "毒の弾"
-  | .chill => "氷の弾" | .blade => "回る刃" | .heal => "傷を治す" | .thunder => "雷"
+  | .chill => "氷の弾" | .blade => "回る刃" | .heal => "傷を治す" | .thunder => "雷" | .wave => "衝撃波" | .spear => "貫く槍"
 
 /-- 強化の選択肢 -/
 structure Offers where
@@ -56,8 +46,9 @@ structure Offers where
   distinct : a ≠ b ∧ b ≠ c ∧ a ≠ c
 
 def Offers.draw : Rand Offers := do
-  let i := (← Rand.below 8).val; let j := i + 1 + (← Rand.below 3).val; let k := i + 4 + (← Rand.below 3).val
-  let pick (n : Nat) : Upgrade := Upgrade.all[n % 8]'(Nat.mod_lt n (by decide))
+  let all : Array Upgrade := Listed.all
+  let i := (← Rand.below (Listed.all : Array Upgrade).size).val; let j := i + 1 + (← Rand.below 3).val; let k := i + 4 + (← Rand.below 3).val
+  let pick (n : Nat) : Upgrade := all[n % all.size]'(Nat.mod_lt n (by decide))
   let (a, b, c) := (pick i, pick j, pick k)
   return if h : a ≠ b ∧ b ≠ c ∧ a ≠ c then ⟨a, b, c, h⟩ else ⟨.more, .power, .haste, by decide⟩
 
@@ -77,16 +68,18 @@ structure Arsenal where
   blades : Fin 9
   /-- 雷の渡る数 -/
   thunder : Fin 9
+  /-- 衝撃波の強さ -/
+  wave : Fin 9
+  /-- 槍の強さ -/
+  spear : Fin 9
 deriving Inhabited
 
 def raise (n : Fin 9) : Fin 9 := ⟨min (n.val + 1) 8, by omega⟩
 
 /-- 主人公 -/
-structure Hero has Located, Poisonable, Freezable where
+structure Hero has Located, Living, Poisonable, Freezable, Burnable, Pushable where
   /-- 向き -/
   facing : Vec2
-  /-- 体力 -/
-  health : Health
   /-- 無敵の残り -/
   guard : Option Pos
   /-- レベル -/
@@ -98,7 +91,7 @@ structure Hero has Located, Poisonable, Freezable where
 
 namespace Hero
 def fresh : Hero :=
-  { pos := .zero, poison := none, frost := none, facing := ⟨1, 0⟩, health := .full 12, guard := none, level := 1, xp := 0, arsenal := ⟨0, 0, 0, false, false, 0, 0⟩ }
+  { pos := .zero, poison := none, frost := none, burn := none, drift := .zero, facing := ⟨1, 0⟩, health := .full 12, guard := none, level := 1, xp := 0, arsenal := ⟨0, 0, 0, false, false, 0, 0, 0, 0⟩ }
 def xpToNext (h : Hero) : Nat := 4 + h.level.val * 4
 def improve (h : Hero) (u : Upgrade) : Hero :=
   let a := h.arsenal
@@ -111,6 +104,8 @@ def improve (h : Hero) (u : Upgrade) : Hero :=
   | .blade => { h with arsenal := { a with blades := raise a.blades } }
   | .heal => { h with health := h.health.heal 6 }
   | .thunder => { h with arsenal := { a with thunder := raise a.thunder } }
-def shotHit (h : Hero) : Hit := ⟨2 + h.arsenal.power.val, if h.arsenal.venom then 180 else 0, h.arsenal.chill⟩
+  | .wave => { h with arsenal := { a with wave := raise a.wave } }
+  | .spear => { h with arsenal := { a with spear := raise a.spear } }
+def shotHit (h : Hero) : Hit := { power := 2 + h.arsenal.power.val, venom := if h.arsenal.venom then 180 else 0, chill := h.arsenal.chill }
 end Hero
 end Game

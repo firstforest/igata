@@ -42,6 +42,30 @@ instance : HMul Vec2 Float Vec2 := ⟨Vec2.scale⟩
 @[inline] def mix (a b : Vec2) (t : Float) : Vec2 := ⟨a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t⟩
 end Vec2
 
+/-- 小数と違い、足す順番で結果が変わらない -/
+structure Nudge where
+  x : Int32
+  y : Int32
+deriving Repr, Inhabited, BEq
+
+namespace Nudge
+def zero : Nudge := ⟨0, 0⟩
+@[inline] def of (v : Vec2) : Nudge := ⟨(v.x * 256).toInt32, (v.y * 256).toInt32⟩
+@[inline] def vec (n : Nudge) : Vec2 := ⟨n.x.toFloat / 256, n.y.toFloat / 256⟩
+@[inline] def fade (n : Nudge) : Nudge := ⟨n.x * 4 / 5, n.y * 4 / 5⟩
+instance : Add Nudge := ⟨fun a b => ⟨a.x + b.x, a.y + b.y⟩⟩
+theorem add_comm (a b : Nudge) : a + b = b + a := by
+  show Nudge.mk _ _ = Nudge.mk _ _; rw [Int32.add_comm a.x, Int32.add_comm a.y]
+theorem add_assoc (a b c : Nudge) : a + b + c = a + (b + c) := by
+  show Nudge.mk (a.x + b.x + c.x) (a.y + b.y + c.y) = Nudge.mk (a.x + (b.x + c.x)) (a.y + (b.y + c.y))
+  rw [Int32.add_assoc, Int32.add_assoc]
+end Nudge
+
+/-- 漏れのない一覧 -/
+class Listed (α : Type) where
+  all : Array α
+  complete : ∀ a, a ∈ all
+
 structure Rng where
   state : UInt32
 deriving Repr, Inhabited

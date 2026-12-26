@@ -7,6 +7,8 @@ def hear : Cue → Sound
   | .shoot => slide .triangle 900 420 0.07 0.10
   | .spit => slide .sine 180 90 0.16 0.12
   | .thunder => slide .noise 5000 300 0.22 0.16
+  | .wave => slide .sine 140 50 0.3 0.2
+  | .burst => slide .noise 1200 60 0.35 0.24
   | .hit => slide .square 260 120 0.05 0.05
   | .kill => slide .noise 2400 200 0.16 0.14 ++ slide .sine 220 60 0.14 0.16
   | .hurt => slide .saw 300 70 0.28 0.22

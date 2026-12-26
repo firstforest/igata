@@ -73,15 +73,17 @@ inductive Body
   | brute (act : Act)
   /-- 毒吐き -/
   | spitter (spit : Spit)
+  /-- 癒し手 -/
+  | mender
+  /-- 爆弾 -/
+  | bomb
 
 /-- 敵 -/
 machine Enemy where
   /-- 生存 -/
-  state Alive has Located, Poisonable, Freezable where
+  state Alive has Located, Living, Poisonable, Freezable, Burnable, Pushable where
     /-- 種類 -/
     body : Body
-    /-- 体力 -/
-    hp : Pos
     /-- 被弾の光 -/
     flash : Nat
   /-- 死亡演出 -/
@@ -90,7 +92,7 @@ machine Enemy where
     was : Body
   /-- 現れる -/
   entry spawn (pos : Vec2) (body : Body) (hp : Pos) : Alive :=
-    { pos, body, hp, poison := none, frost := none, flash := 0 }
+    { pos, body, health := .full hp, poison := none, frost := none, burn := none, drift := .zero, flash := 0 }
   /-- 考える -/
   transition think (e : Alive) (hero : Vec2) : Alive :=
     if e.frozen then e else
@@ -111,9 +113,9 @@ machine Enemy where
     | _ => e
   /-- 傷と毒を受ける -/
   transition suffer (e : Alive) (hit : Hit) (clock : Nat) : Alive | Dying :=
-    match e.hp.sub? (pain e hit clock) with
+    match withstand e hit clock with
     | none => .dying { pos := e.pos, left := 16, was := e.body }
-    | some hp => .alive { afflict e hit with hp, flash := if hit.power > 0 then 5 else e.flash - 1 }
+    | some e => .alive { e with flash := if hit.power > 0 then 5 else e.flash - 1 }
   /-- 消えていく -/
   transition fade (d : Dying) : Dying | gone :=
     match d.tick with

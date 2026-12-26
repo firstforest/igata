@@ -21,6 +21,16 @@ structure Shot (names : Array Nat) has Located, Timed where
   /-- 当たった時の一撃 -/
   hit : Hit
 
+/-- 貫く槍 -/
+structure Spear (names : Array Nat) has Located, Timed where
+  /-- 向き -/
+  dir : Vec2
+  /-- もう貫いた敵 -/
+  struck : Array (Ref names)
+
+/-- 点いた爆弾 -/
+structure Fuse has Located, Timed
+
 /-- 毒の玉 -/
 structure Glob has Located, Timed where
   /-- 向き -/
@@ -30,11 +40,24 @@ structure Glob has Located, Timed where
 structure Pool has Located, Timed
 
 def poolRadius : Float := 48
+def burstRadius : Float := 80
+def mendRadius : Float := 110
 
-/-- 稲妻 -/
-structure Bolt has Timed where
-  /-- 通り道 -/
-  path : Array Vec2
+/-- 残光の形 -/
+inductive Glow
+  /-- 稲妻 -/
+  | bolt (path : Array Vec2)
+  /-- 衝撃波 -/
+  | wave (center : Vec2) (reach : Float)
+  /-- 爆発 -/
+  | burst (center : Vec2)
+  /-- 手当て -/
+  | mend (center : Vec2)
+
+/-- 残光 -/
+structure Afterglow has Timed where
+  /-- 形 -/
+  glow : Glow
 
 /-- 経験値の石 -/
 structure Gem has Located where
@@ -62,8 +85,12 @@ structure Battle where
   globs : Array Glob
   /-- 毒の沼 -/
   pools : Array Pool
-  /-- 稲妻 -/
-  bolts : Array Bolt
+  /-- 貫く槍 -/
+  spears : Array (Spear names)
+  /-- 点いた爆弾 -/
+  fuses : Array Fuse
+  /-- 残光 -/
+  glows : Array Afterglow
   /-- 倒れていく敵 -/
   dying : Array Enemy.Dying
   /-- 経験値の石 -/
@@ -78,7 +105,7 @@ structure Battle where
   kills : Nat
 
 def Battle.fresh : Battle :=
-  { clock := 0, hero := .fresh, names := #[], foes := .empty, shots := #[], globs := #[], pools := #[], bolts := #[], dying := #[], gems := #[], pops := #[], nextName := 1, cooldown := 30, kills := 0 }
+  { clock := 0, hero := .fresh, names := #[], foes := .empty, shots := #[], globs := #[], pools := #[], spears := #[], fuses := #[], glows := #[], dying := #[], gems := #[], pops := #[], nextName := 1, cooldown := 30, kills := 0 }
 
 /-- 1ステップ戦った結果 -/
 inductive Outcome
@@ -129,6 +156,6 @@ structure World where
 
 /-- 音や画面への合図 -/
 inductive Cue
-  | start | shoot | spit | thunder | hit | kill | hurt | pickup | levelUp | choose | dead
+  | start | shoot | spit | thunder | wave | burst | hit | kill | hurt | pickup | levelUp | choose | dead
 deriving BEq
 end Game

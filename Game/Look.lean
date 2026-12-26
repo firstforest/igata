@@ -23,8 +23,9 @@ def drawGround (t : Tuning) (eye : Vec2) : Draw Unit := do
       let p : Vec2 := ⟨x0 + (i.float - n.float) * gap, y0 + (j.float - (n.float + 1) / 2) * gap⟩
       box p ⟨3, 3⟩ 0x2a3654 1
 
-def ailmentTint [Poisonable α] [Freezable α] (a : α) (base : Color) : Color :=
-  if Freezable.frozen a then base.mix ice 0.6
+def ailmentTint [Victim α] (a : α) (base : Color) : Color :=
+  if Burnable.burning a then base.mix 0xff7b00 0.6
+  else if Freezable.frozen a then base.mix ice 0.6
   else if Poisonable.poisoned a then base.mix toxic 0.55
   else base
 
@@ -52,10 +53,21 @@ def drawFoe (t : Tuning) (hero : Vec2) (e : Enemy.Alive) : Draw Unit := do
     let swell := match spit with | .swell s => 1 - s.left.val.float / 30 | .prowl _ => 0
     circle e.pos (13 + 7 * swell) (foeTint e 0x6a994e)
     circle (e.pos + Vec2.polar (8 + 5 * swell) face) (4 + 3 * swell) ink
+  | .mender =>
+    circle e.pos 13 (foeTint e 0xe8f1f2)
+    box e.pos ⟨14, 4⟩ rose
+    box e.pos ⟨4, 14⟩ rose
+  | .bomb =>
+    circle e.pos 13 (foeTint e 0x3d405b)
+    circle (e.pos + ⟨0, -13⟩) 4 gold
+
+def drawFuse (f : Fuse) : Draw Unit := circle f.pos (12 + f.left.val.float) (gold.fade 0.7)
+
+def drawSpear (s : Spear names) : Draw Unit := segment (s.pos - s.dir * (22 : Float)) (s.pos + s.dir * (22 : Float)) 6 paper
 
 def drawDying (d : Enemy.Dying) : Draw Unit := do
   let k := d.left.val.float / 16
-  let r := match d.was with | .brute _ => 34 | .spitter _ => 24 | _ => 18
+  let r := match d.was with | .brute _ => 34 | .spitter _ => 24 | .bomb => 26 | _ => 18
   circle d.pos (r * (1.3 - k)) (paper.fade k) (5 * k)
   for i in [0:5] do
     let a := i.float * 1.2566 + d.pos.x
@@ -75,11 +87,18 @@ def drawGlob (g : Glob) : Draw Unit := do
   segment (g.pos - g.dir * (12 : Float)) g.pos 8 (toxic.fade 0.3)
   circle g.pos 7 toxic
 
-def drawBolt (b : Bolt) : Draw Unit := do
-  let k := b.left.val.float / 14
-  for (p, q) in b.path.zip (b.path.extract 1 b.path.size) do
-    segment p q (8 * k) (ice.fade (0.4 * k))
-    segment p q 2 (paper.fade k)
+def drawGlow (a : Afterglow) : Draw Unit := do
+  let k := a.left.val.float / 14
+  match a.glow with
+  | .bolt path =>
+    for (p, q) in path.zip (path.extract 1 path.size) do
+      segment p q (8 * k) (ice.fade (0.4 * k))
+      segment p q 2 (paper.fade k)
+  | .wave p reach => circle p (reach * (1.1 - k)) (ice.fade k) (8 * k)
+  | .burst p =>
+    circle p (burstRadius * (1.1 - 0.5 * k)) (gold.fade (0.6 * k))
+    circle p (burstRadius * 0.5) (rose.fade k)
+  | .mend p => circle p (mendRadius * (1 - 0.3 * k)) (mint.fade (0.6 * k)) 3
 
 def drawHero (t : Tuning) (b : Battle) : Draw Unit := do
   let h := b.hero
@@ -108,7 +127,9 @@ def drawBattle (t : Tuning) (b : Battle) : Draw Unit := do
   drawHero t b
   for s in b.shots do drawShot s
   for g in b.globs do drawGlob g
-  for z in b.bolts do drawBolt z
+  for s in b.spears do drawSpear s
+  for f in b.fuses do drawFuse f
+  for z in b.glows do drawGlow z
   for p in b.pops do
     text (toString p.amount) p.pos 15 (paper.fade (p.left.val.float / 20))
 
