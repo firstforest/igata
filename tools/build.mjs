@@ -88,7 +88,7 @@ function letPartsShareConstants(dir, name) {
 
 export class Compiler {
   constructor(game, extra = []) { this.game = game; this.extra = extra; }
-  #lean; #replies = []; #stale = new Set(); #builds = 0; #dead = null; #serial = 0; #names = []; #rough = new Set(); #refining = Promise.resolve(); #stop = null; #building = false;
+  #lean; #replies = []; #stale = new Set(); #builds = 0; #dead = null; #serial = 0; #layout = { names: [], object: null }; #layouts = 0; #linked = false; #rough = new Set(); #refining = Promise.resolve(); #stop = null; #building = false;
   async start() {
     for (const l of Object.keys(levels)) fs.mkdirSync(path.join(mine, l), { recursive: true });
     for (const d of fs.readdirSync(runs)) if (!alive(+d)) fs.rmSync(path.join(runs, d), { recursive: true, force: true });
@@ -124,40 +124,40 @@ export class Compiler {
     const t1 = performance.now();
     if (!r.ok) return { ...r, times: { check: t1 - t0 } };
     const todo = [...this.#stale], jobs = todo.map(m => compileGame(m, 'quick')); for (const m of todo) this.#rough.add(m);
-    const arranged = this.#arrange(r.order); if (arranged) jobs.push(arranged);
-    await Promise.all(jobs); todo.forEach(m => this.#stale.delete(m)); this.#keep(r.order);
+    const [layout] = await Promise.all([this.#arrange(r.order), ...jobs]); todo.forEach(m => this.#stale.delete(m)); this.#layout = layout;
     const t2 = performance.now(), wasm = await this.#link(this.#rough), t3 = performance.now();
     return { ...r, wasm, times: { check: t1 - t0, clang: t2 - t1, link: t3 - t2 } };
   }
 
-  #arrange(names) {
-    if (names.join(' ') === this.#names.join(' ')) return null;
-    const inits = ['Igata', ...names].map(m => 'initialize_' + m.replaceAll('_', '__').replaceAll('.', '_'));
-    fs.writeFileSync(path.join(mine, 'modules.c'), inits.map(f => `extern lean_object *${f}(uint8_t);`).join('\n')
+  async #arrange(names) {
+    if (names.join(' ') === this.#layout.names.join(' ')) return this.#layout;
+    const inits = ['Igata', ...names].map(m => 'initialize_' + m.replaceAll('_', '__').replaceAll('.', '_')), object = `modules${++this.#layouts}`;
+    fs.writeFileSync(path.join(mine, `${object}.c`), inits.map(f => `extern lean_object *${f}(uint8_t);`).join('\n')
       + `\nvoid game_modules(void) {\n${inits.map(f => `  lean_dec(${f}(1));`).join('\n')}\n}\n`);
-    return compileGame('modules', 'good');
+    await compileGame(object, 'good');
+    return { names, object };
   }
-  #keep(names) { this.#names = names; for (const m of this.#rough) if (!names.includes(m)) this.#rough.delete(m); }
 
   async settle() {
     if (this.#building) return null;
     const at = this.#builds, r = await this.#check('settle');
     if (r.stopped || at !== this.#builds || !r.ok) return r.ok === false && at === this.#builds ? r : null;
-    const arranged = this.#arrange(r.order); if (!this.#stale.size && !arranged) return r;
     const { signal } = this.#stop = new AbortController(), todo = [...this.#stale];
-    const done = await Promise.allSettled([...todo.map(m => compileGame(m, 'good', signal)), arranged]);
+    const [arranged, ...done] = await Promise.allSettled([this.#arrange(r.order), ...todo.map(m => compileGame(m, 'good', signal))]);
     if (signal.aborted || at !== this.#builds) return null;
-    const bad = done.find(d => d.status === 'rejected'); if (bad) throw bad.reason;
-    for (const m of todo) { this.#stale.delete(m); this.#rough.delete(m); } this.#keep(r.order);
+    const bad = [arranged, ...done].find(d => d.status === 'rejected'); if (bad) throw bad.reason;
+    for (const m of todo) { this.#stale.delete(m); this.#rough.delete(m); }
+    if (!todo.length && arranged.value === this.#layout && this.#linked) return r;
+    this.#layout = arranged.value;
     const wasm = await this.#link(this.#rough); return signal.aborted ? null : { ...r, wasm };
   }
 
   async #link(rough) {
-    const out = path.join(mine, `game${this.#serial = 1 - this.#serial}.wasm`);
+    this.#linked = false; const out = path.join(mine, `game${this.#serial = 1 - this.#serial}.wasm`);
     await track(run(tool('ld.lld'), ['-flavor', 'wasm', '-shared', '--experimental-pic', '--unresolved-symbols=import-dynamic', '--no-entry', '--export-dynamic', '--strip-debug', '-o', out,
       ...['glue', ...runtimeParts].map(m => path.join(objects('good'), m + '.o')),
-      ...['modules', ...this.#names].map(m => path.join(mine, rough.has(m) ? 'quick' : 'good', m + '.o'))]));
-    return out;
+      ...[this.#layout.object, ...this.#layout.names].map(m => path.join(mine, rough.has(m) ? 'quick' : 'good', m + '.o'))]));
+    this.#linked = true; return out;
   }
 
   refine() {

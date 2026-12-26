@@ -111,6 +111,7 @@ const changes = [
   { name: '宣言を移す', change: both(swap('Base', 'def step1 : Nat := 1\n\n', ''), swap('Use', 'section', 'def step1 : Nat := 1\n\nsection')) },
   { name: '宣言の移動と、広く効く変更', change: both(swap('Base', 'def step1 : Nat := 1\n\n', ''), swap('Use', 'section', 'def step1 : Nat := 1\n\nsection'), swap('Base', '`(7)', '`(8)')) },
   { name: '欄の初期値', change: swap('Ward1', 'count : Nat := 0', 'count : Nat := 5') },
+  { name: '欄の初期値を消す', change: swap('Ward1', 'count : Nat := 0', 'count : Nat'), wrong: ['World', ''] },
   { name: '例の、名前に現れない前提', before: swap('Use', 'section', '#guard Scored.score 1 == 1\n\nsection'), change: swap('Base', 'fun n => n⟩', 'fun n => n + 1⟩'), wrong: ['Use', ''] },
   { name: '途中で切れたimport', change: swap('Use', 'import Game.Base', 'import Game.Base\nimport'), wrong: ['Use', ''] },
 ];
@@ -144,10 +145,20 @@ async function through(wards, home) {
   return results;
 }
 
+async function restored(home) {
+  const dir = path.join(home, 'restored'), files = fixture(2), compiler = new Compiler(dir); write(dir, files); await compiler.start();
+  try {
+    const noted = { ...files, Note: file(['Game.Base'], 'theorem note : twice 0 = 0 := rfl') };
+    for (const now of [files, noted, files, noted]) { write(dir, now); const r = await compiler.build(); if (!r.ok) return found(r); }
+    return null;
+  } catch (e) { return String(e.message); } finally { compiler.stop(); }
+}
+
 export async function reload(log = console.log) {
   await buildEngine(); const home = path.join(root, '.igata/reload', String(process.pid));
   try {
-    const [small, large] = await Promise.all([through(2, home), through(12, home)]); let bad = 0;
+    const [small, large, lost] = await Promise.all([through(2, home), through(12, home), restored(home)]); let bad = lost ? 1 : 0;
+    log(`${lost ? '✗' : '✓'} 消したファイルを戻してリンクする${lost ? `\n    ${lost}` : ''}`);
     for (const { name, checked } of changes) {
       const a = small.get(name), b = large.get(name), grown = checked !== undefined && (a.checked !== checked || b.checked !== checked);
       const problem = a.problem ?? b.problem ?? (grown ? `検査し直した宣言は ${checked} 個のはずが、小さいゲームで ${a.checked} 個、大きいゲームで ${b.checked} 個` : null);

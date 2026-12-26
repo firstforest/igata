@@ -375,7 +375,8 @@ def differ (old new : Part) : IO Marks := do
     if (← inEnv ea (callShape ea n)) != (← inEnv eb (callShape eb n)) then m := { m with code := m.code.insert n }; continue
     if (← inEnv ea (unfolds ea n)) || (← inEnv eb (unfolds eb n)) then
       if m.body.contains n || (← inEnv ea (shape ea n)) != (← inEnv eb (shape eb n)) then m := { m with code := m.code.insert n }
-  for n in m.body do
+  for n in names do
+    if !m.body.contains n && !m.typed.contains n then continue
     if let .str (.str owner _) role := n then
       if role == "_default" || role == "_inherited_default" then
         if let some (.inductInfo i) := new.after.env.find? owner then m := { m with typed := i.ctors.foldl (·.insert ·) m.typed }
