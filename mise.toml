@@ -3,7 +3,7 @@ deno = "2.9.10"
 lean = "{{ read_file(path=[config_root, 'lean-toolchain'] | join_path) | trim | split(pat=':v') | last }}"
 
 [tasks.igata]
-description = "Igataの命令"
 run = "deno run -A igata.mjs"
 raw = true
 quiet = true
+raw_args = true

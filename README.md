@@ -11,9 +11,7 @@ GUIエディタ、他人向けの汎用機能、通信対戦は作りません�
 
 ## 始め方(Windows)
 
-LeanとDenoは、[mise](https://mise.jdx.dev/)が決まった版を入れます。
-
-1. miseを入れて、新しいターミナルを開きます。
+1. [mise](https://mise.jdx.dev/)を入れて、新しいターミナルを開きます。
 
    ```
    winget install jdx.mise
@@ -28,7 +26,7 @@ LeanとDenoは、[mise](https://mise.jdx.dev/)が決まった版を入れます�
 
 3. `http://localhost:5180` を開きます。
 
-Leanの版は `lean-toolchain`、Denoの版は `mise.toml` で決まります。別の場所のLeanを使うなら、環境変数 `IGATA_LEAN` に入れます。
+別の場所のLeanを使うなら、環境変数 `IGATA_LEAN` に入れます。
 
 ## 試す
 
@@ -79,7 +77,7 @@ host/(ブラウザ)                 描画、音、記録と巻き戻し
 | `Game/Look.lean`、`Game/Hear.lean` | 見た目と音 |
 | `Test/Rules.lean` | 筋書きと、いつでも成り立つこと |
 
-エディタでは、エンジンはこのフォルダを、ゲームは `games/mure/` を開きます。VS CodeのLean拡張は、自分用にelanでLeanを入れることがあります。版は同じ `lean-toolchain` で決まります。
+エディタでは、エンジンはこのフォルダを、ゲームは `games/mure/` を開きます。
 
 ### ゲームを足す
 
