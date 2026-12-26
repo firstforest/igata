@@ -11,24 +11,22 @@ GUIエディタ、他人向けの汎用機能、通信対戦は作りません�
 
 ## 始め方(Windows)
 
-1. [Node.js](https://nodejs.org/) 22以上を入れます。
-2. コマンドプロンプトでLeanを入れます。
+1. [mise](https://mise.jdx.dev/)を入れて、新しいターミナルを開きます。
 
    ```
-   curl -O --location https://elan.lean-lang.org/elan-init.ps1
-   powershell -ExecutionPolicy Bypass -f elan-init.ps1
-   del elan-init.ps1
+   winget install jdx.mise
    ```
 
-3. 新しいターミナルを開き、このフォルダで動かします。初回は、Lean本体(約1GB)が自動で入ります。
+2. このフォルダで動かします。初回は、LeanとDenoが自動で入ります(ダウンロードは約700MB)。
 
    ```
-   node igata.mjs dev
+   mise trust
+   mise igata dev
    ```
 
-4. `http://localhost:5180` を開きます。
+3. `http://localhost:5180` を開きます。
 
-elanを使わないなら、[Leanのzip](https://github.com/leanprover/lean4/releases/tag/v4.37.1)を展開した場所を、環境変数 `IGATA_LEAN` に入れます。Windowsの実機では、まだ確認していません。
+別の場所のLeanを使うなら、環境変数 `IGATA_LEAN` に入れます。
 
 ## 試す
 
@@ -103,19 +101,19 @@ host/(ブラウザ)                 描画、音、記録と巻き戻し
 
 | 命令 | すること |
 |---|---|
-| `node igata.mjs dev` | 手元で動かす |
-| `node igata.mjs check` | 型と境目を検査し、図を作り直す |
-| `node igata.mjs test` | 筋書きと、いつでも成り立つことを、画面なしで確かめる |
-| `node igata.mjs run 記録.json --tick 600` | 画面なしで進め、状態を文字で出す |
-| `node igata.mjs shot 記録.json --tick 600 --out 絵.png` | その時点の画像を作る |
-| `node igata.mjs page "tap enter; hold right 60; film 3 10"` | 実際の画面を裏で操作し、撮る |
-| `node igata.mjs same 記録.json` | 再生が完全に一致するか確かめる |
-| `node igata.mjs bench --set maxFoes=10000,spawnCount=200,spawnEvery=1` | 計算時間を測る |
-| `node igata.mjs dist` | 公開できる形を `dist/` に作る |
+| `mise igata dev` | 手元で動かす |
+| `mise igata check` | 型と境目を検査し、図を作り直す |
+| `mise igata test` | 筋書きと、いつでも成り立つことを、画面なしで確かめる |
+| `mise igata run 記録.json --tick 600` | 画面なしで進め、状態を文字で出す |
+| `mise igata shot 記録.json --tick 600 --out 絵.png` | その時点の画像を作る |
+| `mise igata page "tap enter; hold right 60; film 3 10"` | 実際の画面を裏で操作し、撮る |
+| `mise igata same 記録.json` | 再生が完全に一致するか確かめる |
+| `mise igata bench --set maxFoes=10000,spawnCount=200,spawnEvery=1` | 計算時間を測る |
+| `mise igata dist` | 公開できる形を `dist/` に作る |
 
 記録は、画面の「記録を保存」で、ゲームの `replays/` に入ります。省くと、`--hold` のボタンを押し続けます。
 
-`page` は、画面なしのEdgeかChromeで開発用の画面を開きます。つまみ、エラー表示、モデルの図(`open /model.html`)も撮れます。書ける操作は `node igata.mjs` で出ます。
+`page` は、画面なしのEdgeかChromeで開発用の画面を開きます。つまみ、エラー表示、モデルの図(`open /model.html`)も撮れます。書ける操作は `mise igata` で出ます。
 
 - 絵は `.igata/page/` に入り、次に動かすと消えます。残すなら `--out` で場所を変えます。
 - ブラウザのエラーと、コンソールへの出力も出します。エラーがあれば失敗で終わります。

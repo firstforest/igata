@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env -S deno run -A
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -10,7 +10,7 @@ import { drive, verbs } from './tools/page.mjs';
 import { test } from './tools/test.mjs';
 import { Runtime, Session, tuningValues } from './host/core.js';
 
-const help = `使い方: node igata.mjs <命令>
+const help = `使い方: mise igata <命令>
 
   dev                       手元で動かす。出てくるアドレスをブラウザで開く。ゲームのコードを保存するとすぐ反映される
   check                     型と境目を検査し、図(model.md)を作り直す
@@ -28,7 +28,7 @@ const help = `使い方: node igata.mjs <命令>
   --hold ビット列  記録の代わりに、押し続けるボタンを数で指定する(左1 右2 上4 下8 発射16 決定32)
   --seed N         乱数の種
 
-page の操作は「;」で並べる。例: node igata.mjs page "tap enter; hold right 60; film 3 10"
+page の操作は「;」で並べる。例: mise igata page "tap enter; hold right 60; film 3 10"
 ${verbs}`;
 
 const args = process.argv.slice(2), command = args.shift(), opt = {}, rest = [];

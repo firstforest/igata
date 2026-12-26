@@ -64,7 +64,7 @@ export async function test(p, { replay, seed, plays, ticks, log = console.log })
   const dir = inGame(p.game, 'replays');
   for (const { broken, tick, record } of first.values()) {
     bad++; tell(broken, tick); fs.mkdirSync(dir, { recursive: true });
-    const file = path.join(dir, `broken-${record.seed}.json`); fs.writeFileSync(file, JSON.stringify(record)); log(`    直したら: node igata.mjs test ${inRoot(file)}`);
+    const file = path.join(dir, `broken-${record.seed}.json`); fs.writeFileSync(file, JSON.stringify(record)); log(`    直したら: mise igata test ${inRoot(file)}`);
   }
   if (!first.size && total) log(`✓ でたらめな操作で${plays}回、計${total}ステップ遊んでも、決まりは破れませんでした`);
   log(bad ? `${bad}個、破れました${crashed ? '。途中で失敗したので、残りは確かめていません' : ''}` : `筋書き${count}個と、決まりを確かめました`);

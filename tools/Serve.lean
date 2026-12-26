@@ -238,7 +238,7 @@ def contract : List (Name × String) := [
   (`Game.heard, "Array Game.Cue → FloatArray"),
   (`Game.dump, "Game.World → String")]
 
--- node igata.mjs test の時だけ要る
+-- mise igata test の時だけ要る
 def testContract : List (Name × String) := [
   (`Test.scenario, "Game.Tuning → UInt32 → String"),
   (`Test.broken, "Game.Tuning → Game.World → Game.World → Array Game.Cue → String")]

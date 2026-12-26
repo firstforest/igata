@@ -3,8 +3,8 @@
 型で防ぎきれない動きだけを、ゲームの `Test/` に書く。見本は `games/mure/Test/Rules.lean`。`dev` と `dist` には入らない。
 
 ```
-node igata.mjs test
-node igata.mjs test games/mure/replays/broken-3.json
+mise igata test
+mise igata test games/mure/replays/broken-3.json
 ```
 
 ## 筋書き

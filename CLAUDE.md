@@ -43,9 +43,9 @@ GUIエディタ、他人向けの汎用機能、通信対戦。
 ## 変更の前後
 
 ```
-node igata.mjs check                       # 型と、図の作り直し
-node igata.mjs test                        # 筋書きと、いつでも成り立つこと
-node igata.mjs same --hold 1 --tick 2600   # 再生が一致するか
+mise igata check                       # 型と、図の作り直し
+mise igata test                        # 筋書きと、いつでも成り立つこと
+mise igata same --hold 1 --tick 2600   # 再生が一致するか
 ```
 
 - 規則を変えない整理では、`same` の指紋が前後で同じことを確かめる。
