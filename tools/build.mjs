@@ -31,11 +31,9 @@ const portableFlags = ['--target=wasm32-unknown-emscripten', '-fPIC', '-DNDEBUG'
 const levels = { quick: '-O0', good: '-O1' };
 const objects = level => path.join(obj, level), header = level => path.join(objects(level), 'lean.pch');
 const compile = (name, level, { dir = obj, c = path.join(gen, name + '.c'), signal } = {}) => run(tool('clang'), [...portableFlags, levels[level], '-include-pch', header(level), '-c', c, '-o', path.join(dir, level, name + '.o')], { signal });
-const compiling = new Set();
-function compileGame(name, level, signal) {
-  const job = compile(name, level, { dir: mine, c: path.join(mine, name + '.c'), signal }), done = () => compiling.delete(job);
-  compiling.add(job); job.then(done, done); return job;
-}
+const running = new Set();
+function track(job) { const done = () => running.delete(job); running.add(job); job.then(done, done); return job; }
+const compileGame = (name, level, signal) => track(compile(name, level, { dir: mine, c: path.join(mine, name + '.c'), signal }));
 
 function precomputeFloatLiterals(dir, name) {
   const f = path.join(dir, name + '.c'), src = fs.readFileSync(f, 'utf8'), known = new Map();
@@ -110,7 +108,7 @@ export class Compiler {
   async build() { this.#building = true; try { return await this.#rebuild(); } finally { this.#building = false; } }
   async #rebuild() {
     this.#stop?.abort(); this.#builds++;
-    const t0 = performance.now(); await Promise.allSettled(compiling);
+    const t0 = performance.now(); await Promise.allSettled(running);
     const r = await this.#check('build');
     const t1 = performance.now();
     if (!r.ok) return { ...r, times: { check: t1 - t0 } };
@@ -137,20 +135,20 @@ export class Compiler {
     if (signal.aborted || at !== this.#builds) return null;
     const bad = done.find(d => d.status === 'rejected'); if (bad) throw bad.reason;
     for (const m of todo) { this.#stale.delete(m); this.#rough.delete(m); }
-    return { ...r, wasm: await this.#link(this.#rough) };
+    const wasm = await this.#link(this.#rough); return signal.aborted ? null : { ...r, wasm };
   }
 
   async #link(rough) {
     const out = path.join(mine, `game${this.#serial = 1 - this.#serial}.wasm`);
-    await run(tool('ld.lld'), ['-flavor', 'wasm', '-shared', '--experimental-pic', '--unresolved-symbols=import-dynamic', '--no-entry', '--export-dynamic', '--strip-debug', '-o', out,
+    await track(run(tool('ld.lld'), ['-flavor', 'wasm', '-shared', '--experimental-pic', '--unresolved-symbols=import-dynamic', '--no-entry', '--export-dynamic', '--strip-debug', '-o', out,
       ...['glue', ...runtimeParts].map(m => path.join(objects('good'), m + '.o')),
-      ...['modules', ...this.#names].map(m => path.join(mine, rough.has(m) ? 'quick' : 'good', m + '.o'))]);
+      ...['modules', ...this.#names].map(m => path.join(mine, rough.has(m) ? 'quick' : 'good', m + '.o'))]));
     return out;
   }
 
   refine() {
     this.#stop?.abort(); const { signal } = this.#stop = new AbortController();
-    return this.#refining = this.#refining.then(async () => {
+    return this.#refining = this.#refining.catch(() => { }).then(async () => {
       const todo = [...this.#rough]; if (!todo.length || signal.aborted) return null;
       const done = await Promise.allSettled(todo.map(m => compileGame(m, 'good', signal)));
       if (signal.aborted) return null;
