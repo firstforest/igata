@@ -1,4 +1,3 @@
-// モデルの図を、GitHubでも読めるMarkdown(mermaid)にする。変更を差分で追えるように、並びは宣言の順のまま。
 import { last, nameOf, counts, ownership, variantName, traitsOf, traitFields, holdersOf } from '../host/shape.js';
 const id = n => n.replaceAll(/[^A-Za-z0-9]/g, '_');
 const safe = s => s.replaceAll(/[<>{}"`]/g, ' ').replaceAll(':', '：');

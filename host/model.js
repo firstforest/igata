@@ -4,7 +4,6 @@ const el = (n, a = {}, ...kids) => { const e = document.createElementNS(NS, n); 
 const wide = (s, size = 13) => { pen.font = `600 ${size}px system-ui, "Yu Gothic UI", "Hiragino Sans", sans-serif`; return pen.measureText(s).width; };
 const LINE = 19;
 
-/** 箱と線を並べて1枚の絵にする。`boxes`: {id, title, rows, kind}、`links`: {from, to, text, how} */
 function picture(boxes, links, dir) {
   const g = new dagre.graphlib.Graph({ multigraph: true }); g.setGraph({ rankdir: dir, nodesep: 26, ranksep: 46, marginx: 14, marginy: 14 }); g.setDefaultEdgeLabel(() => ({}));
   for (const b of boxes) {

@@ -1,8 +1,7 @@
-// 音の部品の列を、その場で波形にして鳴らす。
 const shapes = ['sine', 'square', 'sawtooth', 'triangle'];
 export class Speaker {
   volume = 0.7;
-  /** ブラウザの決まりで、最初の操作の後でないと音を出せない。 */
+  // ブラウザは、最初の操作の前に音を出させない
   wake() {
     if (this.ac) return void this.ac.resume();
     const ac = this.ac = new AudioContext(); this.out = ac.createGain(); this.out.gain.value = this.volume;

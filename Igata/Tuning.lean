@@ -1,16 +1,5 @@
 import Lean.Elab.Command
 import Igata.Knob
-/-! 調整値の宣言 `tuning`。
-
-    tuning Tuning where
-      /-- 主人公の速さ -/
-      speed : 0.5 .. 8 := 2.2
-
-      /-- 地面 -/
-      ground : color := 0x141c2f
-
-値の範囲が型に入る。画面のつまみと `Game/tuning.json` は、この宣言から自動で作る。
-数値を動かすだけならコンパイルは要らない。 -/
 namespace Igata
 
 namespace Model
@@ -33,7 +22,6 @@ syntax knobNumber := scientificLit <|> numLit
 syntax knobColor := &"color"
 syntax knobRange := knobNumber " .. " knobNumber
 syntax knobField := atomic((docComment)? ident " : ") (knobColor <|> knobRange) " := " knobNumber
-/-- 調整値をまとめて宣言する。 -/
 syntax (docComment)? "tuning " ident &" where" manyIndent(ppLine knobField) : command
 
 private def value (s : Syntax) : CommandElabM Float := do
@@ -68,7 +56,7 @@ elab_rules : command
     for ((n, read), i) in (names.zip reads).zipIdx.reverse do
       body ← `(Option.bind ($read a $(quote i)) fun $n:ident => $body)
     let ty ← `(Option $(⟨m.raw⟩))
-    elabCommand (← `(command| /-- 数の列を検査して調整値にする。 -/ @[export $(mkIdent `game_tuning):ident]
+    elabCommand (← `(command| @[export $(mkIdent `game_tuning):ident]
       def $dec (a : FloatArray) : $ty := $body))
 end Model
 end Igata

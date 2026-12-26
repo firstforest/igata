@@ -6,14 +6,12 @@ const $ = id => document.getElementById(id), canvas = $('canvas'), query = new U
 const STEP = 1000 / 60, screen = new Screen(canvas), speaker = new Speaker();
 let session, knobs = [], changed = {}, paused = false, loop = null, crashed = false, info = {};
 
-// ---- 大きさ
 function fit() {
   const r = $('stage').getBoundingClientRect(), k = Math.min(r.width / W, r.height / H), dpr = devicePixelRatio || 1;
   canvas.style.width = W * k + 'px'; canvas.style.height = H * k + 'px'; screen.resize(Math.round(W * k * dpr), Math.round(H * k * dpr)); if (session?.state) paint();
 }
 if (query.has('shot')) screen.resize(W, H); else new ResizeObserver(fit).observe($('stage'));
 
-// ---- 入力。1ステップごとにここから読み、そのまま記録される
 const bits = { ArrowLeft: 1, KeyA: 1, ArrowRight: 2, KeyD: 2, ArrowUp: 4, KeyW: 4, ArrowDown: 8, KeyS: 8, Space: 16, Enter: 32, Digit1: 64, Digit2: 128, Digit3: 256, Numpad1: 64, Numpad2: 128, Numpad3: 256 };
 const down = new Set(), tapped = new Set(); let pointer = { x: W / 2, y: H / 2 };
 const typing = e => e.target instanceof HTMLInputElement && e.target.type !== 'range';
@@ -24,7 +22,6 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => down.delete(e.code)); addEventListener('blur', () => down.clear());
 const aim = e => { const r = canvas.getBoundingClientRect(); pointer = { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; };
-// 指で触った時は、触った所からずらした向きへ動く
 let touch = null; const stick = new Set();
 function drag(e) {
   if (touch?.id !== e.pointerId) return; const x = e.clientX - touch.x, y = e.clientY - touch.y; stick.clear(); if (Math.hypot(x, y) < 14) return;
@@ -38,9 +35,8 @@ canvas.addEventListener('pointerdown', e => {
 addEventListener('pointerup', lift); addEventListener('pointercancel', lift);
 function read() { let held = 0; for (const k of [...down, ...stick, ...tapped]) held |= bits[k]; tapped.clear(); return { held, ...pointer }; }
 
-// ---- 進める
-const whenThere = []; // 長い再生が終わるのを待っている処理
-const arrived = () => whenThere.splice(0).forEach(f => f());
+const arrivalWaiters = [];
+const arrived = () => arrivalWaiters.splice(0).forEach(f => f());
 const paint = () => { const t = performance.now(); screen.draw(session.draw()); info.draw = performance.now() - t; };
 function guard(f) {
   try { return f(); } catch (e) {
@@ -65,13 +61,12 @@ function frame(now) {
   }
   if (stepped) { guard(paint); status(); }
 }
-/** 長い再生は、画面を固めないように分けて進める。 */
 function chase() {
   const done = guard(() => session.seek(session.goal, 24)); if (crashed) return;
   $('busy').hidden = done; $('busy').textContent = `記録を再生しています ${(session.tick / 60).toFixed(0)} / ${((session.goal ?? session.tick) / 60).toFixed(0)}秒`;
   if (done) { before = performance.now(); guard(paint); status(); arrived(); }
 }
-const go = tick => new Promise(ok => { const done = guard(() => session.seek(tick, 24)); if (done) { guard(paint); status(); ok(); } else if (session.goal === undefined) ok(); else whenThere.push(ok); });
+const go = tick => new Promise(ok => { const done = guard(() => session.seek(tick, 24)); if (done) { guard(paint); status(); ok(); } else if (session.goal === undefined) ok(); else arrivalWaiters.push(ok); });
 
 let slow = 0;
 function status() {
@@ -91,7 +86,6 @@ $('loop').onclick = () => { if (loop) return setLoop(null); const to = session.t
 $('fresh').onclick = () => { setLoop(null); session.fresh(Date.now()); pause(false); paint(); status(); canvas.focus(); };
 $('volume').oninput = e => speaker.setVolume(+e.target.value);
 
-// ---- 調整値。動かした値はすぐ効く
 function apply() { const ok = session.tune(tuningValues(knobs, changed)); if (paused && ok) guard(paint); return ok; }
 function showKnobs() {
   $('knobs').replaceChildren(...knobs.map(k => {
@@ -110,21 +104,18 @@ const post = (url, body) => fetch(url, { method: 'POST', headers: { 'content-typ
 $('store').onclick = () => post('/tuning', changed);
 $('defaults').onclick = () => { changed = {}; apply(); showKnobs(); };
 
-// ---- 記録
 $('keep').onclick = async () => { const r = await (await post('/replay', session.save())).json(); $('keep').textContent = '保存しました'; $('keep').title = r.file; setTimeout(() => $('keep').textContent = '記録を保存', 1500); };
 $('open').onclick = () => $('file').click();
 $('file').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) open(JSON.parse(await f.text())); };
 function open(data) { setLoop(null); session.open(data); pause(false); paint(); status(); }
 const stash = () => { try { sessionStorage.igata = JSON.stringify(session.save()); } catch { } };
 
-// ---- エラーの表示。型エラーの間も、直前のコードのまま動き続ける
 function report(notes, title = '直前のコードのまま動いています') {
   $('errors').hidden = !notes.length; if (!notes.length) return;
   const h = document.createElement('h3'); h.textContent = title;
   $('errors').replaceChildren(h, ...notes.map(n => { const p = document.createElement('pre'); if (n.file) { const b = document.createElement('b'); b.textContent = `${n.file}:${n.line}:${n.column}\n`; p.append(b); } p.append(n.text); return p; }));
 }
 
-// ---- 差し替え
 const painted = () => new Promise(ok => requestAnimationFrame(() => { const c = new MessageChannel(); c.port1.onmessage = ok; c.port2.postMessage(0); }));
 const bytes = async url => { const r = await fetch(url); if (!r.ok) throw new Error(`${url} を読めません`); return r.arrayBuffer(); };
 async function update(m) {
@@ -132,10 +123,10 @@ async function update(m) {
   const at = session.log.length ? session.tick : 0, code = await bytes(m.url);
   const kept = await session.load(code, m.fingerprint, tuningValues(knobs, changed));
   crashed = false; report([]); showKnobs();
-  if (!kept && at) await go(at);                                            // 状態の型が変わった: 最初から再生して、同じ時点へ
+  if (!kept && at) await go(at);
   else if (loop && !m.quiet) session.seek(loop.from);
   guard(paint); await painted();
-  if (m.sound && session.game.cueCount()) speaker.play(session.sounds());   // 音を直した時は、最後の音を鳴らし直す
+  if (m.sound && session.game.cueCount()) speaker.play(session.sounds());
   return kept;
 }
 let queue = Promise.resolve();

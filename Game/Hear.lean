@@ -1,5 +1,4 @@
 import Game.World
-/-! 音。合図ごとに、波形と高さの変化で作る。 -/
 namespace Game
 open Igata Sound
 

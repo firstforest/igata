@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// 使い方: node igata.mjs <命令>
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -31,7 +30,6 @@ async function project() {
   if (!r.ok) { p.compiler.stop(); throw new Error('型エラー\n' + p.state.notes.map(n => `${n.file}:${n.line}:${n.column} ${n.text}`).join('\n')); }
   return p;
 }
-/** 記録を読む。無ければ、最初に決定を押してから同じボタンを押し続ける記録を作る。 */
 function record() {
   if (rest[0]) return JSON.parse(fs.readFileSync(rest[0], 'utf8'));
   const n = +(opt.tick ?? 600), held = +(opt.hold ?? 0);

@@ -1,24 +1,14 @@
 import Igata.Basic
-/-! 名簿つきの群れ。
-
-`Crowd names α` は、名簿 `names` に載っている個体の列。`Ref names` は、その名簿にいる誰か1体への参照。
-参照の型に名簿が入っているので、個体が減って名簿が変わると、古い参照は型が合わなくなる。
-付け替え(`follow`)を通すまでコンパイルが通らず、「消えた敵を狙う弾」は書けない。
-
-証明は実行時に消える。`Crowd` はただの配列、`Ref` はただの番号になる。 -/
 namespace Igata
 
-/-- 名簿にいる誰か1体への参照。 -/
 structure Ref (names : Array Nat) where
   index : Nat
   isLt : index < names.size
 
 instance : Repr (Ref names) := ⟨fun r _ => "→" ++ repr (names[r.index]'r.isLt)⟩
 
-/-- 参照が指す個体の名前(通し番号)。 -/
 @[inline] def Ref.name (r : Ref names) : Nat := names[r.index]'r.isLt
 
-/-- 名簿 `names` と同じ並びの列。 -/
 structure Crowd (names : Array Nat) (α : Type) where
   items : Array α
   same : items.size = names.size
@@ -36,15 +26,13 @@ def empty : Crowd #[] α := ⟨#[], rfl⟩
   ⟨c.items.set r.index a (c.same.symm ▸ r.isLt), by simp [c.same]⟩
 @[inline] def modify (c : Crowd names α) (r : Ref names) (f : α → α) : Crowd names α :=
   ⟨c.items.modify r.index f, by simp [c.same]⟩
-/-- 全員に同じ値を割り当てる。 -/
 @[inline] def fill (names : @& Array Nat) (a : α) : Crowd names α := ⟨Array.replicate names.size a, by simp⟩
 @[inline] def map (c : Crowd names α) (f : α → β) : Crowd names β := ⟨c.items.map f, by simp [c.same]⟩
-/-- 参照つきで全員を作り直す。 -/
 @[inline] def mapRef (c : Crowd names α) (f : Ref names → α → β) : Crowd names β :=
   ⟨c.items.mapFinIdx fun i a h => f ⟨i, c.same ▸ h⟩ a, by simp [c.same]⟩
 @[inline] def ref? (names : @& Array Nat) (i : Nat) : Option (Ref names) := if h : i < names.size then some ⟨i, h⟩ else none
 
-/-- 詰め直した後の番号 `r` が元の `i` 番目と同じ個体を指す。0 は「もういない」。 -/
+-- 0は「もういない」、r は new の r-1 番目
 def Follows (old new : Array Nat) (i r : Nat) : Prop := r = 0 ∨ (0 < r ∧ new[r - 1]? = old[i]?)
 
 theorem Follows.push {old new : Array Nat} {i r : Nat} (h : Follows old new i r) (hi : i < old.size) (v : Nat) :
@@ -57,13 +45,11 @@ theorem Follows.push {old new : Array Nat} {i r : Nat} (h : Follows old new i r)
       exact (Array.getElem?_eq_some_iff.mp h).1
     rw [Array.getElem?_push_lt this, ← h, Array.getElem?_eq_getElem this]
 
-/-- 名簿の付け替え表。生き残った個体は、必ず同じ名前の個体へ移る。 -/
 structure Remap (old new : Array Nat) where
   table : Array Nat
   size : table.size = old.size
   ok : ∀ i (h : i < table.size), Follows old new i table[i]
 
-/-- 古い参照を新しい名簿へ移す。もういなければ `none`。同じ名前を指すことが型に出る。 -/
 @[inline] def Remap.follow {old new : Array Nat} (m : @& Remap old new) (r : Ref old) : Option { r' : Ref new // r'.name = r.name } :=
   let k := m.table[r.index]'(m.size.symm ▸ r.isLt)
   if h : k = 0 then none else
@@ -74,7 +60,6 @@ structure Remap (old new : Array Nat) where
       rw [Array.getElem?_eq_getElem r.isLt, Array.getElem?_eq_getElem hk] at e2
       simpa [Ref.name] using e2⟩
 
-/-- 1体の行き先。群れに残るか、別の状態になって出ていくか。 -/
 inductive Fate (α β : Type)
   | stay (a : α)
   | leave (b : β)
@@ -87,7 +72,6 @@ structure Sifting (old : Array Nat) (α β : Type) (i : Nat) where
   size : table.size = i
   ok : ∀ j (h : j < table.size), Follows old names j table[j]
 
-/-- 振り分けの結果。残った群れ、出ていった者、参照の付け替え表。 -/
 structure Sifted (old : Array Nat) (α β : Type) where
   names : Array Nat
   kept : Crowd names α
@@ -128,20 +112,17 @@ structure Sifted (old : Array Nat) (α β : Type) where
   else (show i = old.size by omega) ▸ s
 termination_by old.size - i
 
-/-- 1体ずつ行き先を決めて振り分ける。 -/
 @[inline] def sift {old : Array Nat} (c : @& Crowd old α) (f : Ref old → α → Fate β γ) : Sifted old β γ :=
   let s := sift.go c f 0 {
     names := Array.emptyWithCapacity (old.size + 8), kept := ⟨Array.emptyWithCapacity (old.size + 8), by simp⟩, left := #[]
     table := Array.emptyWithCapacity old.size, size := by simp, ok := by intro j h; simp at h } (Nat.zero_le _)
   { names := s.names, kept := s.kept, left := s.left, remap := ⟨s.table, s.size, s.ok⟩ }
 
-/-- 新入りを1体加える。いまいる個体の付け替え表も新しい名簿向けになる。 -/
 @[inline] def Sifted.join {old : Array Nat} (s : Sifted old α γ) (name : Nat) (a : α) : Sifted old α γ :=
   let { names, kept := ⟨items, same⟩, left, remap := ⟨table, size, ok⟩ } := s
   { names := names.push name, kept := ⟨items.push a, by simp [same]⟩, left
     remap := ⟨table, size, fun i h => (ok i h).push (size ▸ h) _⟩ }
 
-/-- 条件に最も合う(値が最小の)1体を選ぶ。 -/
 @[specialize] def minBy? (c : @& Crowd names α) (cost : α → Option Float) : Option (Ref names) :=
   go 0 none 0
 where

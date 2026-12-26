@@ -1,5 +1,4 @@
 import Game.World
-/-! 見た目。状態を読んで描くだけで、状態は変えられない。 -/
 namespace Game
 open Igata Draw
 
@@ -11,8 +10,7 @@ def ice : Color := 0x9bdcff
 def toxic : Color := 0x9be564
 def paper : Color := 0xf4f1e8
 
-/-- 画面の外なら描かない。 -/
-def visible [Located α] (t : Tuning) (eye : Vec2) (a : α) : Bool :=
+def onScreen [Located α] (t : Tuning) (eye : Vec2) (a : α) : Bool :=
   let p := Located.pos a
   (p.x - eye.x).abs < 500 / t.zoom.val && (p.y - eye.y).abs < 290 / t.zoom.val
 
@@ -25,31 +23,30 @@ def drawGround (t : Tuning) (eye : Vec2) : Draw Unit := do
       let p : Vec2 := ⟨x0 + (i.float - n.float) * gap, y0 + (j.float - (n.float + 1) / 2) * gap⟩
       box p ⟨3, 3⟩ 0x2a3654 1
 
-/-- 体の色。凍れば青く、毒なら緑に寄る。 -/
-def ailing [Poisonable α] [Freezable α] (a : α) (base : Color) : Color :=
+def ailmentTint [Poisonable α] [Freezable α] (a : α) (base : Color) : Color :=
   if Freezable.frozen a then base.mix ice 0.6
   else if Poisonable.poisoned a then base.mix toxic 0.55
   else base
 
-def tint (e : Enemy.Alive) (base : Color) : Color := if e.flash > 0 then paper else ailing e base
+def foeTint (e : Enemy.Alive) (base : Color) : Color := if e.flash > 0 then paper else ailmentTint e base
 
 def drawFoe (t : Tuning) (hero : Vec2) (e : Enemy.Alive) : Draw Unit := do
   let face := (hero - e.pos).angle
   match e.body with
   | .grunt =>
-    circle e.pos 11 (tint e t.foeColor)
+    circle e.pos 11 (foeTint e t.foeColor)
     circle (e.pos + Vec2.polar 4 face) 3.5 ink
   | .swift =>
-    polygon 3 e.pos 13 (tint e 0xff9f1c) face
+    polygon 3 e.pos 13 (foeTint e 0xff9f1c) face
   | .brute act =>
     match act with
     | .windup w =>
       let k := 1 - w.left.val.float / 36
       segment e.pos (e.pos + w.aim * (156 * k)) 22 (rose.fade 0.22)
-      box e.pos ⟨34 - 6 * k, 34 + 6 * k⟩ (tint e 0xd7263d) 6 face
-    | .dash d => box e.pos ⟨46, 26⟩ (tint e 0xff3b3b) 8 d.dir.angle
-    | .rest _ => box e.pos ⟨32, 32⟩ (tint e 0x7b3b52) 6 face
-    | .approach _ => box e.pos ⟨34, 34⟩ (tint e 0xa4243b) 6 face
+      box e.pos ⟨34 - 6 * k, 34 + 6 * k⟩ (foeTint e 0xd7263d) 6 face
+    | .dash d => box e.pos ⟨46, 26⟩ (foeTint e 0xff3b3b) 8 d.dir.angle
+    | .rest _ => box e.pos ⟨32, 32⟩ (foeTint e 0x7b3b52) 6 face
+    | .approach _ => box e.pos ⟨34, 34⟩ (foeTint e 0xa4243b) 6 face
     circle (e.pos + Vec2.polar 7 face) 5 ink
 
 def drawDying (d : Enemy.Dying) : Draw Unit := do
@@ -83,11 +80,11 @@ def drawBattle (t : Tuning) (b : Battle) : Draw Unit := do
   camera eye t.zoom
   drawGround t eye
   for g in b.gems do
-    if visible t eye g then polygon 4 g.pos (if g.worth.val > 1 then 9 else 5) (if g.worth.val > 1 then gold else mint) (b.clock.float * 0.04)
+    if onScreen t eye g then polygon 4 g.pos (if g.worth.val > 1 then 9 else 5) (if g.worth.val > 1 then gold else mint) (b.clock.float * 0.04)
   for d in b.dying do
-    if visible t eye d then drawDying d
+    if onScreen t eye d then drawDying d
   for e in b.foes.items do
-    if visible t eye e then drawFoe t eye e
+    if onScreen t eye e then drawFoe t eye e
   drawHero t b
   for s in b.shots do drawShot s
   for p in b.pops do
@@ -97,16 +94,16 @@ def drawBar (p : Vec2) (w k : Float) (c : Color) : Draw Unit := do
   rect p ⟨w, 10⟩ (paper.fade 0.15) 5
   if k > 0 then rect p ⟨max 10 (w * k), 10⟩ c 5
 
-def two (n : Nat) : String := if n < 10 then s!"0{n}" else toString n
+def twoDigits (n : Nat) : String := if n < 10 then s!"0{n}" else toString n
 
 def drawHud (b : Battle) : Draw Unit := do
   screen
   let h := b.hero
   drawBar ⟨20, 18⟩ 220 (h.health.now.val.float / h.health.max.val.float) rose
-  drawBar ⟨20, 34⟩ 220 (h.xp.float / h.need.float) mint
+  drawBar ⟨20, 34⟩ 220 (h.xp.float / h.xpToNext.float) mint
   text s!"レベル {h.level.val}" ⟨20, 60⟩ 16 paper .left
   let s := b.clock / 60
-  text s!"{s / 60}:{two (s % 60)}" ⟨480, 28⟩ 26 paper
+  text s!"{s / 60}:{twoDigits (s % 60)}" ⟨480, 28⟩ 26 paper
   text s!"たおした数 {b.kills}" ⟨940, 24⟩ 16 paper .right
   text s!"敵 {b.names.size}  弾 {b.shots.size}" ⟨940, 46⟩ 13 (paper.fade 0.6) .right
 
@@ -116,7 +113,7 @@ def drawOffers (o : Offers) : Draw Unit := do
   for (u, i) in [o.a, o.b, o.c].zipIdx do
     let p : Vec2 := ⟨240 + i.float * 240, 280⟩
     box p ⟨210, 130⟩ 0x24304f 14
-    box p ⟨210, 130⟩ mint 14 (line := 2)
+    box p ⟨210, 130⟩ mint 14 (outline := 2)
     text (toString (i + 1)) (p + ⟨0, -34⟩) 22 mint
     text u.label (p + ⟨0, 12⟩) 22 paper
 
@@ -141,6 +138,3 @@ def drawWorld (t : Tuning) (w : World) : Draw Unit := do
 
 @[export game_draw] def look (t : Tuning) (w : World) : FloatArray := render (drawWorld t w)
 end Game
-
-
-

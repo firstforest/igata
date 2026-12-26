@@ -2,7 +2,6 @@ import Igata
 import Game.Tuning
 import Game.Enemy
 import Game.Hero
-/-! ゲーム全体の状態。何が何を持つかは、このファイルから下にたどれる。 -/
 namespace Game
 open Igata
 

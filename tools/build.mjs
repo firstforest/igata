@@ -1,4 +1,3 @@
-// Lean → C → wasm。使う道具は、Lean本体に付いてくる clang と ld.lld だけ。
 import { spawn, execFile, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -7,12 +6,11 @@ import readline from 'node:readline';
 export const root = path.resolve(import.meta.dirname, '..');
 const at = (...p) => path.join(root, ...p);
 const work = at('.igata'), lib = path.join(work, 'lib'), gen = path.join(work, 'gen'), obj = path.join(work, 'obj');
-// ゲームの部品は命令ごとの場所に作る。dev を動かしたまま、shot や same を使っても混ざらない。
+// 命令ごとに分け、dev と shot や same を同時に使えるようにする
 const runs = path.join(work, 'run'), mine = path.join(runs, String(process.pid));
 const alive = pid => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
 const exe = process.platform === 'win32' ? '.exe' : '';
 
-/** Leanの置き場所。環境変数 IGATA_LEAN で変えられる。 */
 export function findLean() {
   if (process.env.IGATA_LEAN) return process.env.IGATA_LEAN;
   try { return execFileSync('lean', ['--print-prefix'], { cwd: root, encoding: 'utf8' }).trim(); }
@@ -26,17 +24,16 @@ const run = (cmd, args, opt = {}) => new Promise((ok, no) => execFile(cmd, args,
   (e, out, err) => e ? no(new Error((err || '') + (out || '') || String(e))) : ok(out)));
 const mtime = f => { try { return fs.statSync(f).mtimeMs; } catch { return 0; } };
 
-// -msimd128 などは付けない。どのブラウザでも同じ結果になる命令だけを使う。
+// どのブラウザでも同じ結果にするため、-msimd128 などは付けない
 const flags = ['--target=wasm32-unknown-emscripten', '-fPIC', '-DNDEBUG', '-w', '-mbulk-memory', '-nostdinc', '-fvisibility=default', '-ffp-contract=off',
   '-isystem', at('runtime/include'), '-isystem', at('runtime/include/libc'), '-isystem', path.join(lean, 'include', 'clang')];
-// 保存の直後は、変換の速い -O0 で先に画面へ出す。続けて -O1 で作り直し、動きを速くする。
 const levels = { quick: '-O0', good: '-O1' };
 const objects = level => path.join(obj, level), header = level => path.join(objects(level), 'lean.pch');
 const compile = (name, level, { dir = obj, c = path.join(gen, name + '.c'), signal } = {}) => run(tool('clang'), [...flags, levels[level], '-include-pch', header(level), '-c', c, '-o', path.join(dir, level, name + '.o')], { signal });
 const compileGame = (name, level, signal) => compile(name, level, { dir: mine, c: path.join(mine, name + '.c'), signal });
 
-/** Leanのコンパイラは `0.0001` のような小数を、使うたびに計算し直すことがある。Cの小数に置き換えて避ける。 */
-function writeLiterals(dir, name) {
+// Leanは 0.0001 のような小数を、使うたびに計算し直すことがある
+function inlineFloatLiterals(dir, name) {
   const f = path.join(dir, name + '.c'), src = fs.readFileSync(f, 'utf8'), known = new Map();
   for (const [, v, n, b] of src.matchAll(/^(v_\w+) = (?:lean_unsigned_to_nat\((\d+)u\)|([01]));$/gm)) known.set(v, known.has(v) && known.get(v) !== (n ?? b) ? null : n ?? b);
   const out = src.replace(/^(v_\w+ = )l_Float_ofScientific\((v_\w+), (v_\w+), (v_\w+)\);$/gm, (all, to, m, s, e) => {
@@ -45,12 +42,10 @@ function writeLiterals(dir, name) {
   if (out !== src) fs.writeFileSync(f, out);
 }
 
-// 実行時に使うエンジンの部品。Igata.Trait、Igata.Model、Igata.Tuning は、コンパイル時だけに使う。
-const engine = ['Igata.Basic', 'Igata.Traits', 'Igata.Crowd', 'Igata.Grid', 'Igata.Draw', 'Igata.Sound', 'Igata.Knob', 'Igata'];
-const engineOrder = ['Igata.Basic', 'Igata.Trait', 'Igata.Traits', 'Igata.Crowd', 'Igata.Grid', 'Igata.Draw', 'Igata.Sound', 'Igata.Model', 'Igata.Knob', 'Igata.Tuning', 'Igata'];
+const runtimeParts = ['Igata.Basic', 'Igata.Traits', 'Igata.Crowd', 'Igata.Grid', 'Igata.Draw', 'Igata.Sound', 'Igata.Knob', 'Igata'];
+const engineParts = ['Igata.Basic', 'Igata.Trait', 'Igata.Traits', 'Igata.Crowd', 'Igata.Grid', 'Igata.Draw', 'Igata.Sound', 'Igata.Model', 'Igata.Knob', 'Igata.Tuning', 'Igata'];
 const file = m => m.replaceAll('.', '/');
 
-/** エンジンのうち、古くなった部品だけを作り直す。同時に動くほかの命令とは、順番に行う。 */
 export async function buildEngine(log = () => {}) {
   fs.mkdirSync(work, { recursive: true }); const lock = path.join(work, 'lock');
   for (;;) {
@@ -62,27 +57,26 @@ export async function buildEngine(log = () => {}) {
 }
 async function buildParts(log) {
   for (const d of [path.join(lib, 'Igata'), gen, objects('quick'), objects('good')]) fs.mkdirSync(d, { recursive: true });
-  const stampFile = path.join(work, 'toolchain.txt'), stamp = lean;
+  const stampFile = path.join(work, 'toolchain.txt'), stamp = `${lean}\n${root}`;
   const fresh = fs.existsSync(stampFile) && fs.readFileSync(stampFile, 'utf8') === stamp;
   await Promise.all(Object.keys(levels).filter(l => !fresh || mtime(at('runtime/include/lean/lean.h')) > mtime(header(l)))
     .map(l => run(tool('clang'), [...flags, levels[l], '-x', 'c-header', at('runtime/include/lean/lean.h'), '-o', header(l)])));
   let dirty = !fresh;
-  for (const m of engineOrder) {
+  for (const m of engineParts) {
     const src = at(file(m) + '.lean'), olean = path.join(lib, file(m) + '.olean');
     if (dirty || mtime(src) > mtime(olean)) {
       dirty = true; log(`エンジンを準備しています: ${m}`);
       const t = await run(tool('lean'), ['-o', olean, '-i', path.join(lib, file(m) + '.ilean'), '-c', path.join(gen, m + '.c'), src], { env: leanEnv });
       if (t.trim()) log(t.trim());
-      writeLiterals(gen, m);
+      inlineFloatLiterals(gen, m);
     }
   }
-  const stale = engine.filter(m => dirty || mtime(path.join(gen, m + '.c')) > mtime(path.join(objects('good'), m + '.o')));
+  const stale = runtimeParts.filter(m => dirty || mtime(path.join(gen, m + '.c')) > mtime(path.join(objects('good'), m + '.o')));
   await Promise.all(stale.map(m => compile(m, 'good')));
   if (dirty || mtime(at('runtime/glue.c')) > mtime(path.join(objects('good'), 'glue.o'))) await compile('glue', 'good', { c: at('runtime/glue.c') });
   fs.writeFileSync(stampFile, stamp);
 }
 
-/** 常駐するLeanコンパイラ。 */
 export class Compiler {
   #lean; #replies = []; #stale = new Set(); #builds = 0; #order = ''; #dead = null; #serial = 0; #names = []; #rough = new Set(); #refining = Promise.resolve(); #stop = null;
   async start() {
@@ -101,14 +95,12 @@ export class Compiler {
   }
   stop() { this.#lean?.kill(); }
 
-  /** 検査して、書き直されたCを覚える。返事は頼んだ順に来る。 */
   async #check(how) {
     const r = JSON.parse(await this.#ask(`${how} ${path.relative(root, mine).replaceAll('\\', '/')}`));
-    for (const m of r.changed ?? []) { writeLiterals(mine, m); this.#stale.add(m); }
+    for (const m of r.changed ?? []) { inlineFloatLiterals(mine, m); this.#stale.add(m); }
     return r;
   }
 
-  /** Game/ を検査し、変わった部分だけをwasmにする。型エラーなら ok が false になる。 */
   async build() {
     this.#stop?.abort(); this.#builds++;
     const t0 = performance.now();
@@ -128,10 +120,6 @@ export class Compiler {
     return { ...r, wasm, times: { check: t1 - t0, clang: t2 - t1, link: t3 - t2 } };
   }
 
-  /**
-   * 使い回した分も含めて、全体を検査し直す。次の変更が来たら途中でやめて null を返す。
-   * 画面に出した物と違う結果になった時だけ、`wasm` に作り直した物が入る。
-   */
   async settle() {
     const at = this.#builds, r = await this.#check('settle');
     if (r.stopped || at !== this.#builds || !r.ok) return r.ok === false && at === this.#builds ? r : null;
@@ -145,12 +133,11 @@ export class Compiler {
   async #link(rough) {
     const out = path.join(mine, `game${this.#serial = 1 - this.#serial}.wasm`);
     await run(tool('ld.lld'), ['-flavor', 'wasm', '-shared', '--experimental-pic', '--unresolved-symbols=import-dynamic', '--no-entry', '--export-dynamic', '--strip-debug', '-o', out,
-      ...['glue', ...engine].map(m => path.join(objects('good'), m + '.o')),
+      ...['glue', ...runtimeParts].map(m => path.join(objects('good'), m + '.o')),
       ...['modules', ...this.#names].map(m => path.join(mine, rough.has(m) ? 'quick' : 'good', m + '.o'))]);
     return out;
   }
 
-  /** 急いで作った部分を、速く動く形に作り直す。その間に次の変更が来たら null を返す。 */
   refine() {
     this.#stop?.abort(); const { signal } = this.#stop = new AbortController();
     return this.#refining = this.#refining.then(async () => {

@@ -1,6 +1,5 @@
 import Igata
 import Game.Traits
-/-! 敵の規則。このファイルを読めば、敵に起こりうることがすべて分かる。 -/
 namespace Game
 open Igata
 
@@ -42,7 +41,7 @@ machine Act where
     | some r => .rest r
     | none => .approach { calm := 40 }
 
-/-- 敵の種類。突進の行動を持つのは突進型だけ。 -/
+/-- 敵の種類 -/
 inductive Body
   /-- ザコ -/
   | grunt

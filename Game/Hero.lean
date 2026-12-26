@@ -1,10 +1,9 @@
 import Igata
 import Game.Enemy
-/-! 主人公と強化の規則。 -/
 namespace Game
 open Igata
 
-/-- 体力。上限を超えた値は作れない。 -/
+/-- 体力 -/
 structure Health where
   /-- いまの体力 -/
   now : Pos
@@ -15,7 +14,6 @@ structure Health where
 
 namespace Health
 def full (max : Pos) : Health := ⟨max, max, Nat.le_refl _⟩
-/-- 傷を受ける。尽きたら `none`。 -/
 def hurt (h : Health) (d : Nat) : Option Health :=
   if lt : d < h.now.val then some ⟨⟨h.now.val - d, by omega⟩, h.max, by have := h.le; simp; omega⟩ else none
 def heal (h : Health) (d : Nat) : Health := ⟨h.now.heal d h.max, h.max, by simp [Pos.heal]; omega⟩
@@ -44,7 +42,7 @@ def Upgrade.label : Upgrade → String
   | .more => "弾をふやす" | .power => "威力アップ" | .haste => "連射アップ" | .venom => "毒の弾"
   | .chill => "氷の弾" | .blade => "回る刃" | .heal => "傷を治す"
 
-/-- 強化の選択肢。3つは必ず別々。 -/
+/-- 強化の選択肢 -/
 structure Offers where
   /-- 選択肢1 -/
   a : Upgrade
@@ -57,11 +55,11 @@ structure Offers where
 
 def Offers.draw : Rand Offers := do
   let i := (← Rand.below 7).val; let j := i + 1 + (← Rand.below 3).val; let k := i + 4 + (← Rand.below 3).val
-  let pick (n : Nat) : Upgrade := Upgrade.all[n % 7]!
+  let pick (n : Nat) : Upgrade := Upgrade.all[n % 7]'(Nat.mod_lt n (by decide))
   let (a, b, c) := (pick i, pick j, pick k)
   return if h : a ≠ b ∧ b ≠ c ∧ a ≠ c then ⟨a, b, c, h⟩ else ⟨.more, .power, .haste, by decide⟩
 
-/-- 武器の育ち具合。どれも0〜8段階。 -/
+/-- 武器の育ち具合 -/
 structure Arsenal where
   /-- 弾の数 -/
   more : Fin 9
@@ -77,8 +75,7 @@ structure Arsenal where
   blades : Fin 9
 deriving Inhabited
 
-/-- 1段階上げる。上限で止まる。 -/
-def up (n : Fin 9) : Fin 9 := ⟨min (n.val + 1) 8, by omega⟩
+def raise (n : Fin 9) : Fin 9 := ⟨min (n.val + 1) 8, by omega⟩
 
 /-- 主人公 -/
 structure Hero has Located where
@@ -98,19 +95,17 @@ structure Hero has Located where
 namespace Hero
 def fresh : Hero :=
   { pos := .zero, facing := ⟨1, 0⟩, health := .full 12, guard := none, level := 1, xp := 0, arsenal := ⟨0, 0, 0, false, false, 0⟩ }
-/-- 次のレベルに要る経験値 -/
-def need (h : Hero) : Nat := 4 + h.level.val * 4
+def xpToNext (h : Hero) : Nat := 4 + h.level.val * 4
 def improve (h : Hero) (u : Upgrade) : Hero :=
   let a := h.arsenal
   match u with
-  | .more => { h with arsenal := { a with more := up a.more } }
-  | .power => { h with arsenal := { a with power := up a.power } }
-  | .haste => { h with arsenal := { a with haste := up a.haste } }
+  | .more => { h with arsenal := { a with more := raise a.more } }
+  | .power => { h with arsenal := { a with power := raise a.power } }
+  | .haste => { h with arsenal := { a with haste := raise a.haste } }
   | .venom => { h with arsenal := { a with venom := true } }
   | .chill => { h with arsenal := { a with chill := true } }
-  | .blade => { h with arsenal := { a with blades := up a.blades } }
+  | .blade => { h with arsenal := { a with blades := raise a.blades } }
   | .heal => { h with health := h.health.heal 6 }
-/-- 弾1発の中身 -/
 def shotHit (h : Hero) : Hit := ⟨2 + h.arsenal.power.val, h.arsenal.venom, h.arsenal.chill⟩
 end Hero
 end Game

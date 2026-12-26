@@ -1,4 +1,4 @@
-# エディタの補完と型の表示のため。ゲームを動かすのは `node igata.mjs dev`。
+# エディタ用。ゲームは node igata.mjs dev で動かす
 name = "igata"
 defaultTargets = ["Igata", "Game"]
 

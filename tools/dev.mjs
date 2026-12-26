@@ -1,4 +1,3 @@
-// 手元で動かすサーバー。保存を見張り、作り直した部分だけを画面へ送る。
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -9,7 +8,6 @@ const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 const tuningFile = path.join(root, 'Game/tuning.json');
 export const readTuning = () => { try { return JSON.parse(fs.readFileSync(tuningFile, 'utf8')); } catch { return {}; } };
 
-/** コードを検査してwasmを作り、最新の結果を持っておく。 */
 export class Project {
   state = { url: null, notes: [] }; serial = 0; wasm = new Map();
   async start(log) { await buildEngine(log); this.compiler = new Compiler(); try { await this.compiler.start(); return await this.refresh(); } catch (e) { this.compiler.stop(); throw e; } }
@@ -23,15 +21,12 @@ export class Project {
     this.#publish(r, { sound: r.changed.length === 1 && r.changed[0] === 'Game.Hear' }); this.#show(r.model);
     return r;
   }
-  /** 図を新しくする。変わったかを返す。 */
   #show(model) {
     const md = modelMarkdown(model), file = path.join(root, 'model.md'), moved = JSON.stringify(model) !== JSON.stringify(this.model); this.model = model;
     if (!fs.existsSync(file) || fs.readFileSync(file, 'utf8') !== md) fs.writeFileSync(file, md);
     return moved;
   }
-  /** 急いで作った部分を、速く動く形に作り直す。先に次の変更が来たら何もしない。 */
   async refine() { const r = await this.compiler.refine(); return r && this.#publish({ ...this.last, wasm: r.wasm }, { quiet: true }); }
-  /** 使い回した分も検査し直して、画面に出した物と突き合わせる。画面へ送る物があれば返す。 */
   async settle() {
     const r = await this.compiler.settle(); if (!r) return null;
     if (!r.ok) return this.state = { ...this.state, kind: 'errors', notes: r.notes.filter(n => n.severity === 'error') };
@@ -42,7 +37,6 @@ export class Project {
 
 const body = async q => { const parts = []; for await (const c of q) parts.push(c); return Buffer.concat(parts); };
 
-/** 画面と、つなぐための口。自分のコンピュータからだけ開ける。 */
 export function serve(project, { port = 5180, onPainted, shot } = {}) {
   const pages = new Set(), waits = new Map();
   const send = m => { for (const p of pages) p.write(`data: ${JSON.stringify(m)}\n\n`); };

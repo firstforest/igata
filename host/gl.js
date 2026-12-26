@@ -1,4 +1,3 @@
-// 描く命令の列をGPUへまとめて送る。図形はすべて1枚の四角の中で、距離の式から塗る。
 export const W = 960, H = 540;
 const STRIDE = 16, CELL = 10;
 
@@ -37,7 +36,6 @@ void main() {
   a *= vcolor.a; o = vec4(vcolor.rgb * a, a);
 }`;
 
-/** 文字の形を1枚の画像にためておく。 */
 class Glyphs {
   constructor(gl) {
     this.gl = gl; this.canvas = document.createElement('canvas'); this.canvas.width = this.canvas.height = 2048;

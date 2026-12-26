@@ -2,7 +2,7 @@ import Igata
 namespace Game
 open Igata
 
-/-- 調整値。画面のつまみで動かせる。 -/
+/-- 調整値 -/
 tuning Tuning where
   /-- 主人公の速さ -/
   heroSpeed : 0.5 .. 8 := 2.4
