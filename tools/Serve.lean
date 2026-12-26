@@ -30,6 +30,7 @@ structure Note where
 
 structure Part where
   id : Nat
+  label : String
   file : Name
   start : Nat
   text : String
@@ -114,9 +115,9 @@ def resumeAt (pos : Nat) : Parser.ModuleParserState := { pos := ⟨pos⟩, leadi
 def severityOf : MessageSeverity → String
   | .error => "error" | .warning => "warning" | .information => "info"
 
-unsafe def elaborate (plan : Plan) (file : Name) (ictx : Parser.InputContext) (stx : Syntax) (parsed : MessageLog) (start stop : Nat) (before : Command.State) (id tick : Nat) : IO Part := do
+unsafe def elaborate (plan : Plan) (file : Name) (ictx : Parser.InputContext) (stx : Syntax) (parsed : MessageLog) (start stop : Nat) (before : Command.State) (id : Nat) (label : String) (tick : Nat) : IO Part := do
   let env := fresh before.env file
-  let auxDeclNGen := .ofPrefix (mkPrivateName env (.mkSimple s!"part{id}"))
+  let auxDeclNGen := .ofPrefix (mkPrivateName env (.mkSimple s!"part_{label}"))
   let before := { before with env, auxDeclNGen, messages := {}, ngen := {} }
   let ctx : Command.Context := { fileName := file.toString, fileMap := ictx.fileMap, cmdPos := ⟨start⟩, snap? := none, cancelTk? := none }
   let after ← match ← ((Lean.Elab.withLogging (Command.elabCommandTopLevel stx)).run ctx |>.run before).toIO' with
@@ -135,10 +136,10 @@ unsafe def elaborate (plan : Plan) (file : Name) (ictx : Parser.InputContext) (s
   let decls := (generated after.env).toArray.map (·.1)
   let known := (Igata.Model.traits before.env).size
   return {
-    id, file, start, text, tick, added, decls, notes, after := { after with messages := {} },
+    id, label, file, start, text, tick, added, decls, notes, after := { after with messages := {} },
     uses := (if added.isEmpty then constantsWritten after stx else added.flatMap usesOf).foldl (fun (s : NameSet) n => s.insert n) {} |>.toArray,
     words := (wordsOf text).foldl (fun (s : Std.HashSet String) w => s.insert w) {} |>.toArray,
-    code := ← if failed || decls.isEmpty then pure "" else emitPart (.str `Part s!"n{id}") after.env decls,
+    code := ← if failed || decls.isEmpty then pure "" else emitPart (.str `Part label) after.env decls,
     knobs := (Igata.Model.knobs after.env).extract (Igata.Model.knobs before.env).size,
     offers := offers plan before.env after.env, aliases := newAliases before.env after.env,
     traits := toString (repr ((Igata.Model.traits after.env).extract known)),
@@ -414,6 +415,8 @@ def opaqueOf (c : ConstantInfo) : ConstantInfo := match c with
   | .defnInfo d => if d.type.getForallBody.isSort then c else .axiomInfo { d with isUnsafe := false }
   | c => c
 
+def labelFor (id : Nat) (old : Option Part) : String := (old.map (·.label)).getD s!"n{id}"
+
 structure Patch where
   after : Option Nat
   tick : Nat
@@ -591,7 +594,7 @@ unsafe def checkInOrder (st : State) (fs : Files) (order : Array Name) (rank : N
         waiting := waiting.insert f (queue.drop (k + 1))
       else moved := true
       st := { st with tick := st.tick + 1 }
-      let new ← elaborate st.plan f ictx stx parsed start next.pos.byteIdx cs id st.tick
+      let new ← elaborate st.plan f ictx stx parsed start next.pos.byteIdx cs id (labelFor id (st.part id)) st.tick
       work := { work with checked := work.checked + 1 }
       if new.failed then failed := failed.push new
       match was.bind fun (id, _) => st.part id with
@@ -621,6 +624,63 @@ unsafe def checkInOrder (st : State) (fs : Files) (order : Array Name) (rank : N
   let whole := st.exact ≥ rank
   st := { st with line, files := order, whole := true, patches := if whole then #[] else st.patches.filter position, exact := if whole then line.size else st.exact }
   return .done st { work with touched := work.touched ++ fresh, gone }
+
+structure CheckedFile where
+  file : Name
+  sees : NameSet
+  parts : Array (Part × Delta)
+  env : Environment
+
+unsafe def checkFile (plan : Plan) (fs : Files) (file : Name) (index : Nat) (sees : NameSet) (env : Environment) : IO CheckedFile := do
+  let (ictx, header) ← fs.input file
+  let mut cs := opening env file
+  let mut at_ := header
+  let mut parts := #[]
+  repeat
+    let (stx, next, parsed) := parse ictx cs at_
+    if Parser.isTerminalCommand stx && !parsed.hasErrors then break
+    let new ← elaborate plan file ictx stx parsed at_.pos.byteIdx next.pos.byteIdx cs 0 s!"f{index}x{parts.size}" 0
+    parts := parts.push (new, ← deltaOf plan cs.env new.after.env new.added)
+    cs := new.after; at_ := next
+    if Parser.isTerminalCommand stx then break
+  return { file, sees := sees.insert file, parts, env := cs.env }
+
+unsafe def checkTogether (st : State) (fs : Files) (order : Array Name) : IO Outcome := do
+  for f in order do discard <| fs.input f
+  let finished ← IO.mkRef (#[] : Array CheckedFile)
+  let mut tasks : NameMap (Task (Except IO.Error Unit)) := {}
+  for h : index in [0:order.size] do
+    let file := order[index]
+    let imports := (fs.source file).imports.filter order.contains
+    let work (results : List (Except IO.Error Unit)) : IO Unit := do
+      for r in results do ofExcept r
+      let known ← finished.get
+      let direct := known.filter fun c => imports.contains c.file
+      let sees : NameSet := direct.foldl (fun s c => c.sees.foldl (·.insert ·) s) {}
+      let nearest := direct.foldl (init := none) fun best c => if best.all fun (b : CheckedFile) => b.sees.size < c.sees.size then some c else best
+      let already := (nearest.map (·.sees)).getD {}
+      let others := order.filter fun f => sees.contains f && !already.contains f
+      let deltas := others.flatMap fun f => ((known.find? (·.file == f)).map (·.parts.map (·.2))).getD #[]
+      let checked ← checkFile st.plan fs file index sees (graft ((nearest.map (·.env)).getD st.base) deltas)
+      finished.modify (·.push checked)
+    tasks := tasks.insert file (← IO.mapTasks work (imports.toList.filterMap tasks.find?))
+  for (_, t) in tasks do ofExcept t.get
+  let files ← finished.get
+  let mut st := { st with parts := #[], line := #[], users := {}, words := {}, patches := #[], opaques := kernelOf st.base, files := order, exact := 0 }
+  let mut env := st.base
+  let mut failed := #[]
+  let mut checked := 0
+  for f in order do
+    for (p, delta) in ((files.find? (·.file == f)).map (·.parts)).getD #[] do
+      checked := checked + 1
+      if p.failed then failed := failed.push p
+      unless failed.isEmpty do continue
+      env := graft env #[delta]
+      let id := st.parts.size
+      let p := { p with id, tick := st.tick + 1, after := { p.after with env } }
+      st := { (st.put p).index none (some p) id with tick := st.tick + 1, line := st.line.push id }
+  if !failed.isEmpty then return .failed st (← notesOf fs failed) true
+  return .done { st with whole := true } { checked, touched := st.line }
 
 inductive Slot
   | keep (id : Nat) (start : Nat)
@@ -765,7 +825,7 @@ unsafe def checkByPart (st : State) (fs : Files) (plans : Plans) : IO Outcome :=
         if !failed.isEmpty then break
         return .rest { st with exact := min st.exact firstTouched } { work with marks } rank "区切りが変わった"
       st := { st with tick := st.tick + 1 }
-      let new ← elaborate st.plan file ictx stx parsed start stop.pos.byteIdx before id st.tick
+      let new ← elaborate st.plan file ictx stx parsed start stop.pos.byteIdx before id (labelFor id old) st.tick
       firstTouched := min firstTouched rank
       work := { work with checked := work.checked + 1, why := work.why.push s!"{title new} ← {reason}" }
       if new.failed then failed := failed.push new
@@ -779,7 +839,7 @@ unsafe def checkByPart (st : State) (fs : Files) (plans : Plans) : IO Outcome :=
       let earlier := (st.patches.filter fun q => q.after == some id && !q.removes)
       let gone := (earlier.flatMap (·.delta.gone) ++ was).filter (!new.names.contains ·)
       let goneAliases := (earlier.flatMap (·.delta.goneAliases) ++ (old.map (·.aliases)).getD #[]).filter (!new.aliases.contains ·)
-      let delta := { deltaOf st.plan before.env new.after.env new.added with gone, goneAliases }
+      let delta := { (← deltaOf st.plan before.env new.after.env new.added) with gone, goneAliases }
       let patches := (st.patches.filter fun q => q.removes || q.after != some id).push { after := some id, tick := st.tick, delta }
       st := { (st.put new).index old (some new) id with patches := sortedByRank ranks patches }
       unless work.touched.contains id do work := { work with touched := work.touched.push id }
@@ -854,8 +914,8 @@ unsafe def finish (st : State) (fs : Files) (out : System.FilePath) (work : Work
     ("model", st.model), ("settled", settled), ("why", toJson work.why), ("parts", size), ("checked", work.checked), ("verified", work.verified), ("ms", (← IO.monoMsNow) - t0)])
 where
   moduleCode (f : Name) (parts : Array Part) : String :=
-    let code := parts.map fun p => s!"\n#define _G_initialized _G_{p.id}\n{p.code}\n#undef _G_initialized\n"
-    let start := parts.map fun p => s!"  lean_dec(initialize_Part_n{p.id}(1));\n"
+    let code := parts.map fun p => s!"\n#define _G_initialized _G_{p.label}\n{p.code}\n#undef _G_initialized\n"
+    let start := parts.map fun p => s!"  lean_dec(initialize_Part_{p.label}(1));\n"
     let own := "initialize_" ++ (f.toString.replace "_" "__").replace "." "_"
     String.join code.toList ++ s!"\nLEAN_EXPORT lean_object *{own}(uint8_t builtin) \{\n{String.join start.toList}  return lean_io_result_mk_ok(lean_box(0));\n}\n"
 
@@ -875,9 +935,10 @@ unsafe def build (st : State) (out : System.FilePath) (whole : Bool) (stop : IO 
   let intact := st
   let inOrder (st : State) (rank : Nat) (work : Work) := checkInOrder st fs order rank work stop
   let outcome ←
-    if whole || !st.whole || st.files != order then
+    if !whole && !st.whole then checkTogether st fs order
+    else if whole || st.files != order then
       let agreed := agreement st fs order
-      let rank := if whole || !st.whole then min agreed st.exact else agreed
+      let rank := if whole then min agreed st.exact else agreed
       if st.whole && st.files == order && rank == st.line.size then pure (.done st {}) else inOrder st rank {}
     else match ← align st fs st.ranks with
       | .error rank => inOrder st (min rank (agreement st fs order)) { why := #["構文を読むには前の宣言が要る"] }

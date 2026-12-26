@@ -26,7 +26,7 @@ const definitions = (raw, start) => raw.split(/^(?=(?:LEAN_EXPORT|static) )/m).s
 
 class Part {
   constructor(raw) {
-    this.raw = raw; this.c = readyForWasm(raw); this.start = raw.match(/\b(initialize_Part_n\d+)\(uint8_t builtin\) \{/)[1];
+    this.raw = raw; this.c = readyForWasm(raw); this.start = raw.match(/\b(initialize_Part_\w+)\(uint8_t builtin\) \{/)[1];
     this.definitions = definitions(raw, this.start);
     this.exports = new Set(this.definitions.filter(d => d.seen && d.name !== this.start).map(d => d.name));
     this.values = this.definitions.filter(d => d.seen && !d.isFunction).map(d => d.name);

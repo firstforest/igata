@@ -177,7 +177,7 @@ async function through(wards, home) {
   const same = async () => { const quick = await compiler.settled(); if (!quick.ok) return `裏の検査だけが間違いを見つけた: ${found(quick)}`; const whole = await compiler.afresh(); return whole.ok && !whole.changed.length ? null : whole.ok ? `全体の検査と、${whole.changed.join('、')} の結果が違う` : `全体の検査だけが間違いを見つけた: ${found(whole)}`; };
   try {
     if ((await compiler.check()).ok) throw new Error('約束の宣言が無いのに通った');
-    write(dir, files); const first = await compiler.check(); if (!first.ok) throw new Error(found(first));
+    write(dir, files); const first = await compiler.check(), unlike = first.ok ? await same() : found(first); if (unlike) throw new Error(`起動した時に、${unlike}`);
     for (const { name, before = x => x, change, wrong } of changes) {
       const start = before(files); if (start !== files) { write(dir, start); const r = await compiler.check(), odd = r.ok ? await same() : found(r); if (odd) { results.set(name, { problem: `準備で、${odd}` }); continue; } }
       write(dir, change(start)); const r = await compiler.check(); let problem;
@@ -203,10 +203,23 @@ async function removed(home) {
   } catch (e) { return String(e.message); } finally { compiler.stop(); }
 }
 
+async function started(home) {
+  const files = fixture(2), dir = path.join(home, 'started'), begin = async now => { write(dir, now); const compiler = new Compiler(dir); await compiler.start(); return compiler; };
+  const broken = await begin(both(swap('Ward1', 'w.count + n)', '"a")'), swap('Use', 'extra + spare', 'extra + "b"'))(files));
+  try {
+    const wrong = (await broken.check()).notes.filter(n => n.severity === 'error').map(n => path.basename(n.file)).sort().join(' ');
+    if (wrong !== 'Use.lean Ward1.lean') return `間違いのあるファイルが ${wrong} になった`;
+    write(dir, files); const r = await broken.check(); if (!r.ok) return `直しても、${found(r)}`;
+  } finally { broken.stop(); }
+  const unimported = await begin(both(swap('Use', 'def total', 'def far : Ward1 := {}\n\ndef total'), swap('World', 'import Game.Ward1\nimport Game.Ward2\nimport Game.Use', 'import Game.Use\nimport Game.Ward1\nimport Game.Ward2'))(files));
+  try { const r = await unimported.check(); return r.ok ? 'importの無い名前を見落とした' : r.doubtful ? null : '疑わしい間違いと知らせなかった'; } finally { unimported.stop(); }
+}
+
 export async function reload(log = console.log) {
   await buildEngine(); const home = path.join(root, '.igata/reload', String(process.pid));
   try {
-    const [small, large, lost, unlike] = await Promise.all([through(2, home), through(12, home), removed(home), swapped(home)]); let bad = lost ? 1 : 0;
+    const [small, large, lost, unlike, late] = await Promise.all([through(2, home), through(12, home), removed(home), swapped(home), started(home)]); let bad = (lost ? 1 : 0) + (late ? 1 : 0);
+    log(`${late ? '✗' : '✓'} 間違いや、importの漏れがあるまま起動する${late ? `\n    ${late}` : ''}`);
     log(`${lost ? '✗' : '✓'} ファイルを消す、戻す、Cにできないまま消す${lost ? `\n    ${lost}` : ''}`);
     for (const { name, checked } of changes) {
       const a = small.get(name), b = large.get(name), grown = checked !== undefined && (a.checked !== checked || b.checked !== checked);
