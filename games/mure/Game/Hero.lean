@@ -45,6 +45,14 @@ structure Offers where
   /-- 重ならない -/
   distinct : a ≠ b ∧ b ≠ c ∧ a ≠ c
 
+/-- 選んだ番号 -/
+inductive Pick | a | b | c
+
+instance : Listed Pick where
+  all := #[.a, .b, .c]
+  complete p := by cases p <;> simp
+def Offers.get (o : Offers) : Pick → Upgrade | .a => o.a | .b => o.b | .c => o.c
+
 def Offers.draw : Rand Offers := do
   let all : Array Upgrade := Listed.all
   let i := (← Rand.below (Listed.all : Array Upgrade).size).val; let j := i + 1 + (← Rand.below 3).val; let k := i + 4 + (← Rand.below 3).val
