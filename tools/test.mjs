@@ -2,7 +2,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { root } from './build.mjs';
 import { inGame, inRoot } from './games.mjs';
-import { readTuning } from './dev.mjs';
 import { Runtime, Session, tuningValues } from '../host/core.js';
 
 const DIRECTIONS = 4, BUTTONS = 9, HOLD_DIRECTION = 0.35, TAP_OTHERS = 0.03;
@@ -19,7 +18,7 @@ function* fumble(seed) {
 
 export async function test(p, { replay, seed, plays, ticks, log = console.log }) {
   const said = [], rt = await Runtime.load(fs.readFileSync(path.join(root, 'runtime/rt.wasm')), l => said.push(l)), s = new Session(rt);
-  const values = tuningValues(p.model.knobs, readTuning(p.game));
+  const values = tuningValues(p.model.knobs, p.tuning);
   await s.load(p.wasm.get(p.state.url), p.state.fingerprint, replay ? values : tuningValues(p.model.knobs));
   let at = 0, bad = 0, crashed = false;
   const attempt = f => {

@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { root } from './tools/build.mjs';
-import { Project, dev, serve, readTuning } from './tools/dev.mjs';
+import { Project, dev, serve } from './tools/dev.mjs';
 import { chooseGame, inGame, inRoot, crossings } from './tools/games.mjs';
 import { drive, verbs } from './tools/page.mjs';
 import { test } from './tools/test.mjs';
@@ -38,7 +38,7 @@ const fail = e => { console.error(e.message ?? e); process.exitCode = 1; };
 const typeErrors = p => '型エラー\n' + p.state.notes.map(n => `${n.file}:${n.line}:${n.column} ${n.text}`).join('\n');
 async function project(extra) {
   const p = new Project(chooseGame(opt.game), extra), r = await p.start(() => { });
-  if (!r.ok) { p.compiler.stop(); throw new Error(typeErrors(p)); }
+  const problem = r.ok ? p.tuningProblem : typeErrors(p); if (problem) { p.compiler.stop(); throw new Error(problem); }
   return p;
 }
 function record() {
@@ -50,7 +50,7 @@ function record() {
 async function session(p, tuning = {}) {
   await p.refine();
   const rt = await Runtime.load(fs.readFileSync(path.join(root, 'runtime/rt.wasm'))), s = new Session(rt);
-  await s.load(p.wasm.get(p.state.url), p.state.fingerprint, tuningValues(p.model.knobs, { ...readTuning(p.game), ...tuning })); return s;
+  await s.load(p.wasm.get(p.state.url), p.state.fingerprint, tuningValues(p.model.knobs, { ...p.tuning, ...tuning })); return s;
 }
 async function headless(use, tuning) { const p = await project(); try { await use(await session(p, tuning), p); } finally { p.compiler.stop(); } }
 
@@ -111,7 +111,7 @@ const commands = {
     const p = await project(); await p.refine(); p.compiler.stop(); const dir = path.join(root, 'dist'); fs.mkdirSync(dir, { recursive: true });
     for (const f of ['core.js', 'gl.js', 'audio.js', 'main.js', 'style.css', 'model.css', 'model.js', 'shape.js', 'dagre.min.js', 'dagre.LICENSE.txt']) fs.copyFileSync(path.join(root, 'host', f), path.join(dir, f));
     fs.copyFileSync(path.join(root, 'runtime/rt.wasm'), path.join(dir, 'runtime.wasm')); fs.writeFileSync(path.join(dir, 'game.wasm'), p.wasm.get(p.state.url));
-    const first = { url: 'game.wasm', runtime: 'runtime.wasm', knobs: p.model.knobs, tuning: readTuning(p.game), fingerprint: p.state.fingerprint };
+    const first = { url: 'game.wasm', runtime: 'runtime.wasm', knobs: p.model.knobs, tuning: p.tuning, fingerprint: p.state.fingerprint };
     const page = (name, key, value, more = '') => fs.writeFileSync(path.join(dir, name), fs.readFileSync(path.join(root, 'host', name), 'utf8')
       .replace('</title>', () => '</title>' + more).replace('<script', () => `<script>window.${key} = ${JSON.stringify(value).replaceAll('<', '\\u003c')}</script>\n<script`));
     page('index.html', 'IGATA', first, opt.about ? `\n<meta name="claude:search" content="${opt.about.replaceAll('"', '&quot;')}">` : ''); page('model.html', 'IGATA_MODEL', p.model);

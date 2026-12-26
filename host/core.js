@@ -133,4 +133,5 @@ export class Session {
   }
 }
 
+export const withinRange = ({ lo, hi }, v) => typeof v === 'number' && lo <= v && v <= hi;
 export const tuningValues = (knobs, changed = {}) => knobs.map(k => changed[k.name] ?? k.default);

@@ -4,27 +4,35 @@ import path from 'node:path';
 import { root, buildEngine, Compiler } from './build.mjs';
 import { inGame, inRoot } from './games.mjs';
 import { modelMarkdown } from './model.mjs';
+import { withinRange } from '../host/core.js';
 
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.wasm': 'application/wasm' };
 const code = game => inGame(game, 'Game'), tuningFile = game => inGame(game, 'Game/tuning.json');
-export function readTuning(game) {
-  const file = tuningFile(game); if (!fs.existsSync(file)) return {};
-  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { throw new Error(`${inRoot(file)} を読めません。${e.message}`); }
+const isRecord = v => typeof v === 'object' && v !== null && !Array.isArray(v);
+function readTuning(game) {
+  const file = tuningFile(game); if (!fs.existsSync(file)) return { tuning: {} };
+  try { const tuning = JSON.parse(fs.readFileSync(file, 'utf8')); if (!isRecord(tuning)) throw new Error('「名前: 値」の組で書きます'); return { tuning }; }
+  catch (e) { return { unreadable: `${inRoot(file)} を読めません。${e.message}` }; }
 }
 
 export class Project {
-  state = { url: null, notes: [] }; serial = 0; wasm = new Map();
+  state = { url: null, notes: [] }; serial = 0; wasm = new Map(); tuning = {}; #unreadable;
   constructor(game, extra) { this.game = game; this.extra = extra; }
-  async start(log) { await buildEngine(log); this.compiler = new Compiler(inGame(this.game), this.extra); try { await this.compiler.start(); return await this.refresh(); } catch (e) { this.compiler.stop(); throw e; } }
-  #lastReadableTuning() { try { return this.tuning = readTuning(this.game); } catch (e) { if (this.tuning) return this.tuning; throw e; } }
+  async start(log) { this.adoptTuning(readTuning(this.game)); await buildEngine(log); this.compiler = new Compiler(inGame(this.game), this.extra); try { await this.compiler.start(); return await this.refresh(); } catch (e) { this.compiler.stop(); throw e; } }
+  adoptTuning({ tuning = this.tuning, unreadable }) { this.tuning = tuning; this.#unreadable = unreadable; Object.assign(this.state, this.#tuned()); }
+  get tuningProblem() {
+    const out = this.model?.knobs.filter(k => k.name in this.tuning && !withinRange(k, this.tuning[k.name])).map(k => `「${k.label}」は ${k.lo} から ${k.hi} まで`);
+    return this.#unreadable ?? (out?.length ? `${inRoot(tuningFile(this.game))} の値が範囲の外です。${out.join('、')}` : undefined);
+  }
+  #tuned() { return { tuning: this.tuning, tuningProblem: this.tuningProblem }; }
   #publish(r, more) {
     const url = `/game/${++this.serial}.wasm`; this.wasm.set(url, fs.readFileSync(r.wasm)); this.wasm.delete(`/game/${this.serial - 4}.wasm`);
-    return this.state = { kind: 'code', id: this.serial, url, fingerprint: r.fingerprint, knobs: r.model.knobs, notes: [], tuning: this.#lastReadableTuning(), ...more };
+    return this.state = { kind: 'code', id: this.serial, url, fingerprint: r.fingerprint, knobs: r.model.knobs, notes: [], ...this.#tuned(), ...more };
   }
   async refresh() {
     const r = await this.compiler.build(); this.last = r;
     if (!r.ok) { this.state = { ...this.state, kind: 'errors', notes: r.notes.filter(n => n.severity === 'error') }; return r; }
-    this.#publish(r, { sound: r.changed.length === 1 && r.changed[0] === r.hears }); this.#show(r.model);
+    this.#show(r.model); this.#publish(r, { sound: r.changed.length === 1 && r.changed[0] === r.hears });
     return r;
   }
   #show(model) {
@@ -83,7 +91,7 @@ export async function dev({ game, port, log = console.log, onPainted } = {}) {
   const web = await serve(project, { port, onPainted: p => { log(`反映 ${(p.total / 1000).toFixed(2)}秒  ${p.what}${p.kept ? '' : '  (状態の型が変わったので、最初から再生)'}`); onPainted?.(p); } });
   let since = 0, busy = false, again = false;
   const seen = new Map(); const snapshot = () => { let moved = false; for (const f of fs.readdirSync(code(game))) { if (!f.endsWith('.lean')) continue; const s = fs.readFileSync(path.join(code(game), f), 'utf8'); if (seen.get(f) !== s) { seen.set(f, s); moved = true; } } return moved; };
-  snapshot(); let tuned = JSON.stringify(project.state.tuning);
+  snapshot(); let told = JSON.stringify([project.tuning, project.tuningProblem]); if (project.tuningProblem) log(project.tuningProblem);
   async function work() {
     if (busy) { again = true; return; } busy = true;
     try {
@@ -96,20 +104,21 @@ export async function dev({ game, port, log = console.log, onPainted } = {}) {
       } while (again);
     } catch (e) { log(String(e.stack ?? e)); web.send({ kind: 'errors', notes: [{ text: String(e.message ?? e) }] }); } finally { busy = false; }
   }
-  function retune() {
-    const t0 = performance.now(), v = readTuning(game), s = JSON.stringify(v); if (s === tuned) return; tuned = s;
-    const id = `t${++project.serial}`; project.state.tuning = project.tuning = v; web.waits.set(id, { t0, what: '調整値', times: {} }); web.send({ kind: 'tuning', id, tuning: v });
-  }
-  function reportBrokenTuning() {
-    try { retune(); } catch (e) { tuned = undefined; log(e.message); web.send({ kind: 'errors', notes: [{ text: e.message }] }); }
+  function retune(read, t0) {
+    project.adoptTuning(read); const { tuning, tuningProblem } = project, news = JSON.stringify([tuning, tuningProblem]); if (news === told) return; told = news;
+    if (tuningProblem) log(tuningProblem);
+    const id = `t${++project.serial}`; web.waits.set(id, { t0, what: '調整値', times: {} }); web.send({ kind: 'tuning', id, tuning, tuningProblem });
   }
   let timer, halfSaved;
   const watcher = fs.watch(code(game), (_, f) => {
     if (f === 'tuning.json') {
-      clearTimeout(halfSaved); try { retune(); } catch { halfSaved = setTimeout(reportBrokenTuning, 100); } return;
+      clearTimeout(halfSaved); const t0 = performance.now(), read = readTuning(game);
+      if (read.unreadable) halfSaved = setTimeout(() => retune(readTuning(game), t0), 100); else retune(read, t0);
+      return;
     }
     if (f && !String(f).endsWith('.lean')) return; clearTimeout(timer); if (!since || !timer) since = performance.now(); timer = setTimeout(() => { timer = null; work(); }, 4);
   });
+  retune(readTuning(game), performance.now());
   log(`\n  http://localhost:${web.port}\n\n${inRoot(code(game))}/ のファイルを保存すると、すぐ画面に反映されます。止めるには Ctrl+C。`);
   return { ...web, project, stop() { clearTimeout(halfSaved); watcher.close(); web.close(); project.compiler.stop(); } };
 }

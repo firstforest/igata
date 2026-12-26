@@ -530,8 +530,8 @@ def build (st : State) (out : System.FilePath) (whole : Bool) (stop : IO Bool) :
   let (env, last) := endOf st trunkSrc.size
   let hidden := [`Game.World, `Game.Tuning].filter fun n => (env.find? n).isNone
   if !hidden.isEmpty then return (st, failure #[note "Game" s!"{hidden} は、ほかのファイルから読み込まれるファイルに置く"])
-  let nothingReused := checkedUpTo == trunkSrc.size
-  if nothingReused && (st.model.isNull || st.modelStamp != last) then
+  let trunkFullyChecked := checkedUpTo == trunkSrc.size
+  if trunkFullyChecked && (st.model.isNull || st.modelStamp != last) then
     st := { st with model := ← modelJson env, modelStamp := last, fingerprint := fingerprint env `Game.World }
   let mut changed := #[]
   for u in us do
@@ -540,7 +540,7 @@ def build (st : State) (out : System.FilePath) (whole : Bool) (stop : IO Bool) :
       changed := changed.push u.name.toString
       st := { st with written := st.written.insert u.name u.code }
   times := times.push ("rest", (← IO.monoMsNow) - t0)
-  let settled := nothingReused && st.leaves.all (·.startStamp == last)
+  let settled := trunkFullyChecked && st.leaves.all (·.startStamp == last)
   return (st, Json.mkObj [("ok", true), ("notes", toJson (us.flatMap (·.notes))), ("changed", toJson changed),
     ("hears", toJson ((us.find? fun u => u.env.contains `Game.heard && !u.start.contains `Game.heard).map (·.name.toString))),
     ("order", toJson (us.map (·.name.toString))), ("fingerprint", if st.fingerprint.2 then toJson (toString st.fingerprint.1) else Json.null),
