@@ -1,4 +1,4 @@
-const letters = { 'lean_object*': 'o', double: 'd', uint8_t: 'b', uint16_t: 'h', uint32_t: 'i', uint64_t: 'l', size_t: 'z', float: 'f' };
+const letters = { 'lean_object*': 'o', double: 'd', uint8_t: 'b', uint16_t: 'h', uint32_t: 'i', uint64_t: 'l', size_t: 'z', float: 'f', 'lean_object**': 'p' };
 const letter = type => { const t = type.replaceAll(' ', ''); if (!letters[t]) throw new Error(`Cの型「${type}」の渡し方が分かりません`); return letters[t]; };
 
 export function precomputeFloatLiterals(src) {
@@ -19,23 +19,26 @@ export const readyForWasm = src => letNewerVersionTakeOver(letPartsShareConstant
 
 const wordsIn = text => new Set(text.match(/\b(?!lean_|v_|(?:goto|return|if|else)\b)[A-Za-z_]\w*/g));
 
+const definitions = raw => raw.split(/^(?=(?:LEAN_EXPORT|static) )/m).slice(1).map(text => {
+  const [, how, name, next] = text.match(/^(LEAN_EXPORT|static) [^\n(;=[]*?(\w+)(\(|\[| ?=|;)/);
+  return { name, seen: how === 'LEAN_EXPORT', isFunction: next === '(', keeps: name.startsWith('_init_'), words: wordsIn(text) };
+});
+
 class Part {
-  functions = []; values = []; users = new Map();
   constructor(raw) {
     this.raw = raw; this.c = readyForWasm(raw); this.start = raw.match(/\b(initialize_Part_n\d+)\(uint8_t builtin\) \{/)[1];
-    for (const [text, seen, name] of raw.matchAll(/^(LEAN_EXPORT|static) [^\n(;=]*?(\w+)\([^\n]*\) ?\{\n[^]*?^\}$/gm))
-      if (name !== this.start) this.functions.push({ name, seen: seen !== 'static', keeps: name.startsWith('_init_'), words: wordsIn(text) });
-    for (const [text, seen, name] of raw.matchAll(/^(LEAN_EXPORT|static) [^\n(;=]*?(\w+)(?:\[\d*\])?(?:;| = [^]*?;)$/gm)) this.values.push({ name, seen: seen !== 'static', words: wordsIn(text) });
-    this.exports = [...this.functions, ...this.values].filter(d => d.seen).map(d => d.name);
-    this.words = new Set([...this.functions, ...this.values].flatMap(d => [...d.words]));
+    this.definitions = definitions(raw).filter(d => d.name !== this.start && d.name !== '_G_initialized');
+    this.exports = new Set(this.definitions.filter(d => d.seen).map(d => d.name));
+    this.values = this.definitions.filter(d => d.seen && !d.isFunction).map(d => d.name);
+    this.words = new Set(this.definitions.flatMap(d => [...d.words]));
   }
-  keepsResultOf(changed, isValue) {
-    const reached = new Set(changed); let more = true;
-    while (more) {
-      more = false;
-      for (const f of this.functions) if (!reached.has(f.name) && [...f.words].some(w => reached.has(w))) { if (f.keeps) return { stale: true, reached }; reached.add(f.name); more = true; }
+  spread(changed, isValue) {
+    const reached = new Set(changed); let stale = false;
+    for (let before = -1; before !== reached.size;) {
+      before = reached.size;
+      for (const d of this.definitions) for (const w of d.words) if (w !== d.name && reached.has(w)) { reached.add(d.name); stale ||= d.keeps || !d.isFunction && changed.has(w) && isValue(w); }
     }
-    return { stale: this.values.some(v => [...v.words].some(w => w !== v.name && changed.has(w) && isValue(w))), reached };
+    return { stale, reached };
   }
 }
 
@@ -51,11 +54,11 @@ export class Program {
   #learn(p) {
     this.#parts.set(p.raw, p);
     for (const w of p.words) this.#users.get(w)?.add(p) ?? this.#users.set(w, new Set([p]));
-    for (const v of p.values) if (v.seen) this.#values.set(v.name, p);
+    for (const v of p.values) this.#values.set(v, p);
   }
   #forget(p) {
     this.#parts.delete(p.raw); for (const w of p.words) this.#users.get(w)?.delete(p);
-    for (const v of p.values) if (this.#values.get(v.name) === p) this.#values.delete(v.name);
+    for (const v of p.values) if (this.#values.get(v) === p) this.#values.delete(v);
   }
   inOrder(files) { return files.flatMap(f => this.#files.get(f) ?? []); }
 
@@ -66,7 +69,7 @@ export class Program {
     for (const p of all) if (!known.has(p)) renew(p);
     while (todo.length) for (const p of this.#users.get(todo.pop()) ?? []) {
       if (out.has(p)) continue;
-      const r = p.keepsResultOf(reached, n => this.#values.has(n));
+      const r = p.spread(reached, n => this.#values.has(n));
       if (r.stale) renew(p); else for (const n of p.exports) if (r.reached.has(n)) reach(n);
     }
     return all.filter(p => out.has(p));

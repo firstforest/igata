@@ -96,7 +96,7 @@ export class Session {
     try {
       for (let i = running.length; i < next.length; i++) { if (i) undo.push(rt.takeOver(next.slice(0, i), next[i])); rt.boot(next[i]); }
       this.game = next[0].own; if (!this.tune(values ?? had)) throw new Error('調整値が範囲の外にあります');
-    } catch (e) { this.game = old; undo.reverse().forEach(f => f()); throw e; }
+    } catch (e) { rt.x.__stack_pointer.value = rt.stack; this.game = old; undo.reverse().forEach(f => f()); throw e; }
     this.game.forgetCues(); this.code = code; this.modules = next;
     const same = !!this.state && fingerprint !== null && fingerprint === this.fingerprint;
     this.fingerprint = fingerprint;

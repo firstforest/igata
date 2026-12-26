@@ -125,6 +125,7 @@ function showTrouble() {
 const painted = () => new Promise(ok => requestAnimationFrame(() => { const c = new MessageChannel(); c.port1.onmessage = ok; c.port2.postMessage(0); }));
 const bytes = async url => { const r = await fetch(url); if (!r.ok) throw new Error(`${url} を読めません`); return r.arrayBuffer(); };
 const dropOutOfRange = () => { for (const k of knobs) if (!withinRange(k, changed[k.name])) delete changed[k.name]; };
+let shown;
 async function update(m) {
   const tuningSolved = trouble.tuning.notes.length > 0 && !m.tuningProblem;
   knobs = m.knobs; if (!session.values || tuningSolved) changed = { ...m.tuning }; dropOutOfRange();
@@ -133,7 +134,7 @@ async function update(m) {
   crashed = false; report([]); reportTuning(m.tuningProblem); showKnobs();
   if (!kept && at) await go(at);
   else if (loop && !m.quiet) session.seek(loop.from);
-  guard(paint); await painted();
+  shown = m.id; guard(paint); await painted();
   if (m.sound && session.game.cueCount()) speaker.play(session.sounds());
   return kept;
 }
@@ -162,7 +163,7 @@ async function start() {
         if (session.values && !m.tuningProblem) { changed = m.tuning; apply(); showKnobs(); guard(paint); }
         await painted(); return post('/painted', { id: m.id, kept: true });
       }
-      const kept = await update(m); if (m.quiet) return;
+      const news = m.code && m.id !== shown, kept = news && await update(m); if (m.quiet) return news || m.notes.length ? report(m.notes) : undefined;
       const r = await (await post('/painted', { id: m.id, kept })).json(); info.reload = `${(r.total / 1000).toFixed(2)}秒${kept ? '' : '(最初から再生)'}`;
     }); };
   }

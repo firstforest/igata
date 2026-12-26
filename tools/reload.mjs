@@ -80,12 +80,17 @@ deriving Repr
 
 const swap = (name, from, to) => files => { if (!files[name].includes(from)) throw new Error(`${name} に「${from}」が無い`); return { ...files, [name]: files[name].replace(from, () => to) }; };
 const both = (...fs) => files => fs.reduce((x, f) => f(x), files);
+const computing = what => both(swap('Use', 'def total', `def lone : Nat := ${what}\n\ndef total`), swap('Look', '+ total', '+ total + lone'));
 const each = f => files => Object.keys(files).filter(n => /^Ward/.test(n)).reduce((x, n) => f(n)(x), files);
 
 const changes = [
   { name: '関数の中身', change: swap('Ward1', 'w.count + n)', 'w.count + n + 1)'), checked: 1 },
   { name: '共有する関数の中身', change: swap('Base', 'n * 2', 'n + n'), checked: 1 },
   { name: '計算済みの値の元', change: swap('Base', 'n * 2', 'n * 3'), checked: 1, moves: true },
+  { name: 'あとの枝で使う関数', before: both(swap('Use', 'def table', '@[noinline] def pick (n : Nat) : Nat := if n > 3 then twice n else 1\n\ndef table'), computing('pick 5')), change: swap('Base', 'n * 2', 'n * 3'), moves: true },
+  { name: '構造体に入れた関数', before: both(swap('Use', 'def table', 'structure Rule where\n  apply : Nat → Nat\n  bonus : Nat\n\n@[noinline] def run (r : Rule) : Nat := r.apply 3 + r.bonus\n\ndef rule : Rule := { apply := twice, bonus := 1 }\n\ndef table'), computing('run rule')), change: swap('Base', 'n * 2', 'n * 3'), moves: true },
+  { name: '引数で渡す関数', before: both(swap('Use', 'def table', '@[noinline] def run (f : Nat → Nat) : Nat := f 3 + 1\n\ndef table'), computing('run twice')), change: swap('Base', 'n * 2', 'n * 3'), moves: true },
+  { name: '引数の多い関数', before: both(swap('Use', 'def table', `@[noinline] def many (${range(18).map(k => `a${k}`).join(' ')} : Nat) (b : Array Nat) : Nat := twice a1 + a18 + b.size\n\n@[noinline] def feed (f : Array Nat → Nat) : Nat := f #[1]\n\ndef table`), computing(`feed (many ${range(18).join(' ')})`)), change: swap('Base', 'n * 2', 'n * 3'), moves: true },
   { name: '共有する値', change: swap('Base', 'step1 : Nat := 1', 'step1 : Nat := 2'), moves: true },
   { name: '引数', change: both(swap('Ward1', '(n : Nat) : Ward1', '(n m : Nat) : Ward1'), swap('Ward1', 'w.count + n)', 'w.count + n + m)'), swap('Step', 'grow step1', 'grow step1 1')), checked: 2 },
   { name: '宣言を足す', change: both(swap('Base', 'def spare', 'def added : Nat := 6\n\ndef spare'), swap('Step', 'grow step1', 'grow added')), checked: 2 },
