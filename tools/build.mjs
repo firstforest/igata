@@ -62,8 +62,11 @@ async function buildParts(log) {
       const c = path.join(gen, m + '.c'); fs.writeFileSync(c, precomputeFloatLiterals(fs.readFileSync(c, 'utf8')));
     }
   }
-  const inside = path.join(lib, 'Inside.olean');
-  if (dirty || mtime(at('tools/Inside.lean')) > mtime(inside)) await run(tool('lean'), ['-o', inside, at('tools/Inside.lean')], { env: leanEnv });
+  let checkerDirty = dirty;
+  for (const m of ['Inside', 'Serve']) {
+    const src = at('tools', `${m}.lean`), olean = path.join(lib, `${m}.olean`);
+    if (checkerDirty || mtime(src) > mtime(olean)) { checkerDirty = true; await run(tool('lean'), ['-o', olean, src], { env: leanEnv }); }
+  }
   const stale = runtimeParts.filter(m => dirty || mtime(path.join(gen, m + '.c')) > mtime(path.join(objects('good'), m + '.o')));
   await Promise.all(stale.map(m => compile(m, 'good')));
   if (dirty || mtime(at('runtime/glue.c')) > mtime(path.join(objects('good'), 'glue.o'))) await compile('glue', 'good', { c: at('runtime/glue.c') });
@@ -81,7 +84,7 @@ export class Compiler {
     for (const l of Object.keys(levels)) fs.mkdirSync(path.join(this.#mine, l), { recursive: true });
     for (const d of fs.readdirSync(runs)) if (!alive(+d)) fs.rmSync(path.join(runs, d), { recursive: true, force: true });
     process.on('exit', () => { try { fs.rmSync(ours, { recursive: true, force: true }); } catch { } });
-    this.#lean = spawn(tool('lean'), ['--run', at('tools/Serve.lean'), ...this.extra], { cwd: this.game, env: leanEnv, stdio: ['pipe', 'pipe', 'pipe'] });
+    this.#lean = spawn(tool('lean'), ['--run', at('tools/Main.lean'), ...this.extra], { cwd: this.game, env: leanEnv, stdio: ['pipe', 'pipe', 'pipe'] });
     let err = ''; this.#lean.stderr.on('data', d => { err = (err + d).slice(-4000); process.stderr.write(d); });
     readline.createInterface({ input: this.#lean.stdout }).on('line', l => this.#replies.shift()?.ok(l));
     this.#lean.on('exit', c => { this.#dead = new Error(`Leanが終了しました(${c})\n${err}`); for (const f of this.#replies.splice(0)) f.no(this.#dead); });
