@@ -30,9 +30,9 @@ export class Project {
     return this.state = { kind: 'code', id: this.serial, url, fingerprint: r.fingerprint, knobs: r.model.knobs, notes: [], ...this.#tuned(), ...more };
   }
   async refresh() {
-    const r = await this.compiler.build(); this.last = r;
+    const r = await this.compiler.build();
     if (!r.ok) { this.state = { ...this.state, kind: 'errors', notes: r.notes.filter(n => n.severity === 'error') }; return r; }
-    this.#show(r.model); this.#publish(r, { sound: r.changed.length === 1 && r.changed[0] === r.hears });
+    this.last = r; this.#show(r.model); this.#publish(r, { sound: r.changed.length === 1 && r.changed[0] === r.hears });
     return r;
   }
   #show(model) {
@@ -44,8 +44,8 @@ export class Project {
   async settle() {
     const r = await this.compiler.settle(); if (!r) return null;
     if (!r.ok) return this.state = { ...this.state, kind: 'errors', notes: r.notes.filter(n => n.severity === 'error') };
-    const moved = this.#show(r.model); this.last = { ...this.last, ...r, wasm: r.wasm ?? this.last.wasm };
-    return r.wasm || moved ? this.#publish(this.last, { quiet: true, model: moved }) : null;
+    const wasWrong = this.state.kind === 'errors', moved = this.#show(r.model); this.last = { ...this.last, ...r, wasm: r.wasm ?? this.last.wasm };
+    return r.wasm || moved || wasWrong ? this.#publish(this.last, { quiet: true, model: moved }) : null;
   }
 }
 
@@ -92,17 +92,18 @@ export async function dev({ game, port, log = console.log, onPainted } = {}) {
   let since = 0, busy = false, again = false;
   const seen = new Map(); const snapshot = () => { let moved = false; for (const f of fs.readdirSync(code(game))) { if (!f.endsWith('.lean')) continue; const s = fs.readFileSync(path.join(code(game), f), 'utf8'); if (seen.get(f) !== s) { seen.set(f, s); moved = true; } } return moved; };
   snapshot(); let told = JSON.stringify([project.tuning, project.tuningProblem]); if (project.tuningProblem) log(project.tuningProblem);
+  const settle = () => project.settle().then(q => q && web.send(q)), report = e => log(String(e.message ?? e));
   async function work() {
     if (busy) { again = true; return; } busy = true;
     try {
       do {
         again = false; const t0 = since; if (!snapshot()) break;
         const r = await project.refresh(), m = project.state;
-        if (!r.ok) { log('型エラー(画面は直前のコードのまま動いています)\n' + list(m.notes)); web.send(m); continue; }
+        if (!r.ok) { log('型エラー(画面は直前のコードのまま動いています)\n' + list(m.notes)); web.send(m); if (r.doubtful) settle().catch(report); continue; }
         web.waits.set(m.id, { t0, what: r.changed.join(' '), times: r.times }); web.send(m);
-        project.refine().then(q => { if (q) web.send(q); return project.settle(); }).then(q => q && web.send(q)).catch(e => log(String(e.message ?? e)));
+        project.refine().then(q => { if (q) web.send(q); return settle(); }).catch(report);
       } while (again);
-    } catch (e) { log(String(e.stack ?? e)); web.send({ kind: 'errors', notes: [{ text: String(e.message ?? e) }] }); } finally { busy = false; }
+    } catch (e) { log(String(e.stack ?? e)); web.send({ kind: 'errors', notes: [{ text: String(e.message ?? e) }] }); if (project.last) settle().catch(report); } finally { busy = false; }
   }
   function retune(read, t0) {
     project.adoptTuning(read); const { tuning, tuningProblem } = project, news = JSON.stringify([tuning, tuningProblem]); if (news === told) return; told = news;

@@ -7,6 +7,7 @@ import { root } from './tools/build.mjs';
 import { Project, dev, serve } from './tools/dev.mjs';
 import { chooseGame, inGame, inRoot, crossings } from './tools/games.mjs';
 import { drive, verbs } from './tools/page.mjs';
+import { reload } from './tools/reload.mjs';
 import { test } from './tools/test.mjs';
 import { Runtime, Session, tuningValues } from './host/core.js';
 
@@ -20,6 +21,7 @@ const help = `使い方: mise igata <命令>
   page [操作] [--out 場所] [--size 1280x960]  実際の画面を操作し、撮る(操作の書き方は下)
   same [記録] [--tick N]     2回再生して、結果が完全に一致するか確かめる
   bench [記録] [--set 名前=値,…]  つまみを変えて、1ステップの計算時間を測る
+  reload                    反映が、変えた所だけの検査で済み、全体の検査と同じ結果になるか確かめる
   dist                      そのまま公開できる形を dist/ に作る(--about で、公開先の検索用の説明を入れる)
 
   --game 名前      games/ の中のゲーム。1つしか無ければ省ける
@@ -72,6 +74,7 @@ const commands = {
     const p = await project(['Test']);
     try { await p.refine(); if (!await test(p, { replay: rest[0] && record(), seed, plays, ticks })) process.exitCode = 1; } finally { p.compiler.stop(); }
   },
+  async reload() { if (!await reload()) process.exitCode = 1; },
   same: () => headless(s => {
     const r = record(), n = +(opt.tick ?? r.ticks); s.open(r); s.seek(n); const a = s.hash(); s.seek(Math.max(0, n - 200)); s.seek(n); const b = s.hash(); s.restart(); s.seek(n); const c = s.hash();
     console.log(a === b && b === c ? `一致しました(${n}ステップ、指紋 ${a})` : `一致しません: 通し ${a} / 巻き戻し ${b} / 最初から ${c}`); if (a !== b || b !== c) process.exitCode = 1;
