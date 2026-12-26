@@ -103,7 +103,7 @@ export async function dev({ game, port, log = console.log, onPainted } = {}) {
         web.waits.set(m.id, { t0, what: r.changed.join(' '), times: r.times }); web.send(m);
         project.refine().then(q => { if (q) web.send(q); return settle(); }).catch(report);
       } while (again);
-    } catch (e) { log(String(e.stack ?? e)); web.send({ kind: 'errors', notes: [{ text: String(e.message ?? e) }] }); } finally { busy = false; }
+    } catch (e) { log(String(e.stack ?? e)); web.send({ kind: 'errors', notes: [{ text: String(e.message ?? e) }] }); if (project.last) settle().catch(report); } finally { busy = false; }
   }
   function retune(read, t0) {
     project.adoptTuning(read); const { tuning, tuningProblem } = project, news = JSON.stringify([tuning, tuningProblem]); if (news === told) return; told = news;

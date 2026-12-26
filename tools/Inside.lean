@@ -100,6 +100,7 @@ def dressed (env : Environment) (k : Kernel.Environment) (sources : List (Enviro
 def fresh (env : Environment) (main : Name) : Environment :=
   let env := env.setMainModule main
   let env := impureExt.setState env {}
+  let env := declOrderExt.setState env ([], {})
   let env := closedTermCacheExt.setState env {}
   let env := auxDeclCacheExt.setState env default
   let env := SimplePersistentEnvExtension.setState (hidden% Lean.Compiler.LCNF.Specialize Lean.Compiler.LCNF.Specialize.specCacheExt) env {}

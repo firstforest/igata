@@ -108,6 +108,10 @@ const changes = [
   { name: '例の前提', before: swap('Use', 'section', 'example : limit < 9 := by decide\n\nsection'), change: swap('Base', 'limit : Nat := 8', 'limit : Nat := 20'), wrong: ['Use', ''] },
   { name: '計算して確かめる前提', before: swap('Use', 'section', '#guard twice 1 == 2\n\nsection'), change: swap('Base', 'n * 2', 'n * 3'), wrong: ['Use', ''] },
   { name: '後から付ける属性', before: swap('Use', 'section', 'theorem four : twice 2 = 4 := by rfl\n\nsection'), change: swap('Base', 'class Scored', 'attribute [irreducible] twice\n\nclass Scored'), wrong: ['Use', ''] },
+  { name: '宣言を移す', change: both(swap('Base', 'def step1 : Nat := 1\n\n', ''), swap('Use', 'section', 'def step1 : Nat := 1\n\nsection')) },
+  { name: '宣言の移動と、広く効く変更', change: both(swap('Base', 'def step1 : Nat := 1\n\n', ''), swap('Use', 'section', 'def step1 : Nat := 1\n\nsection'), swap('Base', '`(7)', '`(8)')) },
+  { name: '欄の初期値', change: swap('Ward1', 'count : Nat := 0', 'count : Nat := 5') },
+  { name: '例の、名前に現れない前提', before: swap('Use', 'section', '#guard Scored.score 1 == 1\n\nsection'), change: swap('Base', 'fun n => n⟩', 'fun n => n + 1⟩'), wrong: ['Use', ''] },
   { name: '途中で切れたimport', change: swap('Use', 'import Game.Base', 'import Game.Base\nimport'), wrong: ['Use', ''] },
 ];
 

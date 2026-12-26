@@ -375,6 +375,10 @@ def differ (old new : Part) : IO Marks := do
     if (← inEnv ea (callShape ea n)) != (← inEnv eb (callShape eb n)) then m := { m with code := m.code.insert n }; continue
     if (← inEnv ea (unfolds ea n)) || (← inEnv eb (unfolds eb n)) then
       if m.body.contains n || (← inEnv ea (shape ea n)) != (← inEnv eb (shape eb n)) then m := { m with code := m.code.insert n }
+  for n in m.body do
+    if let .str (.str owner _) role := n then
+      if role == "_default" || role == "_inherited_default" then
+        if let some (.inductInfo i) := new.after.env.find? owner then m := { m with typed := i.ctors.foldl (·.insert ·) m.typed }
   if old.modifiers != new.modifiers then m := { m with typed := new.names.foldl (·.insert ·) m.typed }
   for (short, _) in old.aliases.filter (!new.aliases.contains ·) ++ new.aliases.filter (!old.aliases.contains ·) do
     if let .str _ w := short then m := { m with words := m.words.insert w }
@@ -539,7 +543,7 @@ def title (p : Part) : String :=
 
 def heartbeats : Nat := 20000000
 
-def State.passes (st : State) (id : Nat) : Bool := (st.part id).any fun p => if p.added.isEmpty then p.uses.isEmpty else passesKernel (p.added.foldl withConstant st.opaques) heartbeats p.added
+def State.passes (st : State) (id : Nat) : Bool := (st.part id).any fun p => if p.added.isEmpty then p.uses.isEmpty || p.scope.isSome else passesKernel (p.added.foldl withConstant st.opaques) heartbeats p.added
 
 def State.settleBodies (st : State) (touched : Array Nat) (gone : Array Name) : State := Id.run do
   let now := touched.filterMap st.part
@@ -789,7 +793,16 @@ unsafe def checkByPart (st : State) (fs : Files) (plans : Plans) : IO Outcome :=
     let mut verify : Std.TreeSet Nat compare := {}
     let mut bodies : NameSet := {}
     let mut front := marks.body.toArray
-    let mut met : Std.HashSet Nat := work.touched.foldl (·.insert ·) {}
+    let freshest := work.touched.filterMap fun id => do return (← ranks[id]?, (← st.part id).tick)
+    let mut met : Std.HashSet Nat := work.touched.foldl (init := {}) fun met id =>
+      let overtaken := match ranks[id]?, st.part id with
+        | some rank, some p => freshest.any fun (r, tick) => r < rank && tick > p.tick
+        | _, _ => false
+      if overtaken then met else met.insert id
+    unless marks.body.isEmpty do
+      for h : rank in [firstTouched:line.size] do
+        if let some p := st.part line[rank] then
+          if p.added.isEmpty && !p.bodyFree && !met.contains p.id then verify := verify.insert rank
     while !front.isEmpty do
       let n := front.back!
       front := front.pop
