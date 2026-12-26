@@ -125,7 +125,10 @@ export class Session {
     for (const e of this.log) { const l = runs.at(-1); if (l && l[1] === e[0] && l[2] === e[1] && l[3] === e[2]) l[0]++; else runs.push([1, ...e]); }
     return { seed: this.seed, ticks: this.log.length, tuning: this.values, runs };
   }
-  open(data) { this.seed = data.seed >>> 0; this.log = data.runs.flatMap(([n, ...e]) => Array.from({ length: n }, () => e)); this.restart(); }
+  open(data) {
+    if (data.tuning && (data.tuning.length !== this.values.length || !this.tune(data.tuning))) throw new Error('記録のつまみの値が、いまのゲームに合いません');
+    this.seed = data.seed >>> 0; this.log = data.runs.flatMap(([n, ...e]) => Array.from({ length: n }, () => e)); this.restart();
+  }
 }
 
 export const tuningValues = (knobs, changed = {}) => knobs.map(k => changed[k.name] ?? k.default);

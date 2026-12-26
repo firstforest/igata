@@ -20,8 +20,8 @@ function* fumble(seed) {
 
 export async function test(p, { replay, seed, plays, ticks, log = console.log }) {
   const said = [], rt = await Runtime.load(fs.readFileSync(path.join(root, 'runtime/rt.wasm')), l => said.push(l)), s = new Session(rt);
-  const values = tuningValues(p.model.knobs, readTuning(p.game)), fits = replay?.tuning?.length === values.length;
-  await s.load(p.wasm.get(p.state.url), p.state.fingerprint, fits ? replay.tuning : values);
+  const values = tuningValues(p.model.knobs, readTuning(p.game));
+  await s.load(p.wasm.get(p.state.url), p.state.fingerprint, replay ? values : tuningValues(p.model.knobs));
   let at = 0, bad = 0, crashed = false;
   const attempt = f => {
     said.length = 0;
@@ -49,6 +49,7 @@ export async function test(p, { replay, seed, plays, ticks, log = console.log })
     if (mark === 'ok') log(`✓ ${name}`); else { bad++; log(`✗ ${name}\n    ${tick}ステップ目: ${how.join(' ')}`); }
   }
 
+  s.tune(values);
   const first = new Map(); let total = 0;
   // 止まった後の状態は壊れているので、そこから先は遊ばない
   for (let k = 0; k < plays && !crashed; k++) {

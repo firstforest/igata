@@ -80,7 +80,7 @@ const commands = {
   async bench() {
     const tuning = Object.fromEntries((opt.set ?? '').split(',').filter(Boolean).map(s => { const [name, value] = s.split('='); return [name, +value]; }));
     await headless(s => {
-      const r = record(); s.open(r); const warm = Math.min(s.log.length - 1, 300); s.seek(warm); const t = [];
+      const r = record(); s.open(opt.set ? { ...r, tuning: null } : r); const warm = Math.min(s.log.length - 1, 300); s.seek(warm); const t = [];
       while (!s.live) { const a = performance.now(); s.step(); t.push(performance.now() - a); } t.sort((a, b) => a - b);
       const d = performance.now(); for (let i = 0; i < 50; i++) s.draw();
       console.log(`計算 中央 ${t[t.length >> 1].toFixed(2)} / 99% ${t[Math.floor(t.length * .99)].toFixed(2)} / 最大 ${t.at(-1).toFixed(2)} ミリ秒、描く命令作り ${((performance.now() - d) / 50).toFixed(2)} ミリ秒(${s.draw().length / 10}個)`);
