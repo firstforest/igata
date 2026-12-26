@@ -9,7 +9,10 @@ namespace Inside
 abbrev Extension := PersistentEnvExtension EnvExtensionEntry EnvExtensionEntry EnvExtensionState
 instance : Inhabited EnvExtensionState := ⟨unsafe unsafeCast ()⟩
 
-inductive Carry | entries | scoped | structures
+abbrev Scoped := ScopedEnvExtension EnvExtensionEntry EnvExtensionEntry EnvExtensionState
+abbrev ScopedState := ScopedEnvExtension.StateStack EnvExtensionEntry EnvExtensionEntry EnvExtensionState
+
+inductive Carry | entries | scoped (ext : Scoped) | structures
 structure Plan where
   raw : Array (EnvExtension EnvExtensionState)
   carry : Array (Extension × Carry)
@@ -20,19 +23,21 @@ def listed : List Name := [`Lean.aliasExtension, `Lean.classExtension, `Lean.Met
 
 def overwriting : List Name := [`Lean.IR.declMapExt, `Lean.Compiler.LCNF.UnreachableBranches.functionSummariesExt, `Lean.Compiler.LCNF.specExtension]
 
+def parametric : List (ParametricAttribute Name) :=
+  [exportAttr, Compiler.implementedByAttr, unsafe unsafeCast (hidden% Lean.Meta.MethodSpecs Lean.methodSpecsAttr)]
+
 def mkPlan : IO Plan := do
   let raw := (← (hidden% Lean.Environment Lean.EnvExtension.envExtensionsRef).get).filter fun e => e.replay?.isSome && !overwriting.contains (privateToUserName e.name)
   let sc ← scopedEnvExtensionsRef.get
   let carry := (← persistentEnvExtensionsRef.get).filterMap fun p =>
     if overwriting.contains (privateToUserName p.name) then some (p, .entries)
     else if p.toEnvExtension.replay?.isSome then none
-    else if sc.any (·.ext.name == p.name) then some (p, .scoped)
+    else if let some s := sc.find? (·.ext.name == p.name) then some (p, .scoped s)
     else if listed.contains p.name then some (p, .entries)
     else if privateToUserName p.name == `Lean.structureExt then some (p, .structures)
     else none
-  let parametric := [exportAttr.ext.name, Compiler.implementedByAttr.ext.name]
   let strange := (← persistentEnvExtensionsRef.get).filter fun p =>
-    p.toEnvExtension.replay?.isNone && !carry.any (·.1.name == p.name) && !parametric.contains p.name && privateToUserName p.name != `Lean.namespacesExt
+    p.toEnvExtension.replay?.isNone && !carry.any (·.1.name == p.name) && !parametric.any (·.ext.name == p.name) && privateToUserName p.name != `Lean.namespacesExt
   return { raw, carry, strange }
 
 unsafe def same (a b : EnvExtensionState) : Bool := ptrAddrUnsafe a == ptrAddrUnsafe b
@@ -51,7 +56,14 @@ structure Delta where
   gone : Array Name := #[]
   goneAliases : Array (Name × Name) := #[]
 
-unsafe def deltaOf (plan : Plan) (old new : Environment) (added : Array ConstantInfo) : Delta := Id.run do
+unsafe def newScopedEntries (ext : Scoped) (env : Environment) (old new : ScopedState) : IO (List (ScopedEnvExtension.Entry EnvExtensionEntry)) := do
+  let state := (new.stateStack.head?.map (·.state)).getD default
+  let revive (a : EnvExtensionEntry) : IO EnvExtensionEntry := (ext.descr.ofOLeanEntry state a).run { env, opts := {} }
+  (newOf new.newEntries old.newEntries).mapM fun
+    | .global a => return .global (← revive a)
+    | .scoped ns a => return .scoped ns (← revive a)
+
+unsafe def deltaOf (plan : Plan) (old new : Environment) (added : Array ConstantInfo) : IO Delta := do
   let names := added.toList.map (·.name)
   let mut exts : Array (Environment → Environment) := #[]
   for e in plan.raw do
@@ -61,12 +73,12 @@ unsafe def deltaOf (plan : Plan) (old new : Environment) (added : Array Constant
   for (p, how) in plan.carry do
     let a := p.getState (asyncMode := .local) old; let b := p.getState (asyncMode := .local) new
     if same a b then continue
-    let es : List EnvExtensionEntry := match how with
-      | .entries => newOf (unsafeCast b : List EnvExtensionEntry × Unit).1 (unsafeCast a : List EnvExtensionEntry × Unit).1
-      | .scoped => unsafeCast (newOf (unsafeCast b : ScopedEnvExtension.StateStack NonScalar NonScalar NonScalar).newEntries (unsafeCast a : ScopedEnvExtension.StateStack NonScalar NonScalar NonScalar).newEntries)
-      | .structures => names.filterMap fun n => (getStructureInfo? new n).map unsafeCast
+    let es : List EnvExtensionEntry ← match how with
+      | .entries => pure (newOf (unsafeCast b : List EnvExtensionEntry × Unit).1 (unsafeCast a : List EnvExtensionEntry × Unit).1)
+      | .scoped ext => do pure (unsafeCast (← newScopedEntries ext new (unsafeCast a) (unsafeCast b)))
+      | .structures => pure <| names.filterMap fun n => (getStructureInfo? new n).map unsafeCast
     unless es.isEmpty do exts := exts.push fun dest => es.foldl (fun dest e => p.modifyState (asyncMode := .local) (log := .unlogged) dest (p.addEntryFn · e)) dest
-  for a in [exportAttr, Compiler.implementedByAttr] do
+  for a in parametric do
     let given := (a.ext.getState (asyncMode := .local) new).2
     let had := (a.ext.getState (asyncMode := .local) old).2
     let changed := given.foldl (init := #[]) fun out n v => if had.contains n then out else out.push (n, v)
@@ -121,7 +133,7 @@ def graft (env : Environment) (deltas : Array Delta) : Environment := Id.run do
     let (l, m) := a.ext.getState (asyncMode := .local) env
     let stale := names.filter m.contains
     if stale.isEmpty then env else a.ext.setState env (stale.foldl (·.erase ·) l, stale.foldl (·.erase ·) m)
-  let mut env := deltas.foldl (fun env d => [exportAttr, Compiler.implementedByAttr].foldl (forget · · (d.names ++ d.gone.toList)) env) env
+  let mut env := deltas.foldl (fun env d => parametric.foldl (forget · · (d.names ++ d.gone.toList)) env) env
   env := withoutAliases env (deltas.flatMap (·.goneAliases))
   for d in deltas do env := d.exts.foldl (fun env f => f env) env
   let k := without (kernelOf env) ((deltas.flatMap (·.gone)).filter (!alive.contains ·))
@@ -135,7 +147,7 @@ unsafe def offers (plan : Plan) (old new : Environment) : Array Nat :=
     let a := p.getState (asyncMode := .local) old; let b := p.getState (asyncMode := .local) new
     let grown (f : EnvExtensionState → Nat) : Nat := if same a b then 0 else f b - f a
     match how with
-    | .scoped => some (grown fun s => (unsafeCast s : ScopedEnvExtension.StateStack NonScalar NonScalar NonScalar).newEntries.length)
+    | .scoped _ => some (grown fun s => (unsafeCast s : ScopedState).newEntries.length)
     | .entries => if ambient.contains p.name then some (grown fun s => (unsafeCast s : List EnvExtensionEntry × Unit).1.length) else none
     | .structures => none
 
