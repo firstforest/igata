@@ -88,7 +88,7 @@ async function buildParts(log) {
 
 export class Compiler {
   constructor(game) { this.game = game; }
-  #lean; #replies = []; #stale = new Set(); #builds = 0; #order = ''; #dead = null; #serial = 0; #names = []; #rough = new Set(); #refining = Promise.resolve(); #stop = null;
+  #lean; #replies = []; #stale = new Set(); #builds = 0; #order = ''; #dead = null; #serial = 0; #names = []; #rough = new Set(); #refining = Promise.resolve(); #stop = null; #building = false;
   async start() {
     for (const l of Object.keys(levels)) fs.mkdirSync(path.join(mine, l), { recursive: true });
     for (const d of fs.readdirSync(runs)) if (!alive(+d)) fs.rmSync(path.join(runs, d), { recursive: true, force: true });
@@ -112,7 +112,8 @@ export class Compiler {
     return r;
   }
 
-  async build() {
+  async build() { this.#building = true; try { return await this.#make(); } finally { this.#building = false; } }
+  async #make() {
     this.#stop?.abort(); this.#builds++;
     const t0 = performance.now(); await Promise.allSettled(reading);
     const r = await this.#check('build');
@@ -132,6 +133,7 @@ export class Compiler {
   }
 
   async settle() {
+    if (this.#building) return null;
     const at = this.#builds, r = await this.#check('settle');
     if (r.stopped || at !== this.#builds || !r.ok) return r.ok === false && at === this.#builds ? r : null;
     if (!this.#stale.size) return r;
