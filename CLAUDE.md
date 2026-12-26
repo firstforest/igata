@@ -43,10 +43,12 @@ GUIエディタ、他人向けの汎用機能、通信対戦。
 
 ```
 node igata.mjs check                       # 型と、図の作り直し
+node igata.mjs test                        # 筋書きと、いつでも成り立つこと
 node igata.mjs same --hold 1 --tick 2600   # 再生が一致するか
 ```
 
 - 規則を変えない整理では、`same` の指紋が前後で同じことを確かめる。
+- 規則を足したり直したりしたら、筋書きも足す。型で防げることは書かない。書き方は[docs/test.md](docs/test.md)。
 - モデルを変えたら、`model.md` の差分も見て、一緒にコミットする。
 - 見た目は `shot`、`host/` と操作は `page`(出てきた絵を必ず見る)、速さは `bench --set maxFoes=10000,spawnCount=200,spawnEvery=1` で確かめる。
 - `tools/Serve.lean` を触る前に[docs/reload.md](docs/reload.md)、Leanの版を上げる前に[docs/lean-upgrade.md](docs/lean-upgrade.md)を読む。
