@@ -105,6 +105,7 @@ host/(ブラウザ)                 描画、音、記録と巻き戻し
 | `mise igata page "tap enter; hold right 60; film 3 10"` | 実際の画面を裏で操作し、撮る |
 | `mise igata same 記録.json` | 再生が完全に一致するか確かめる |
 | `mise igata bench --set maxFoes=10000,spawnCount=200,spawnEvery=1` | 計算時間を測る |
+| `mise igata reload` | 反映が、変えた所だけの検査で済むか確かめる |
 | `mise igata dist` | 公開できる形を `dist/` に作る |
 
 記録は、画面の「記録を保存」で、ゲームの `replays/` に入ります。省くと、`--hold` のボタンを押し続けます。

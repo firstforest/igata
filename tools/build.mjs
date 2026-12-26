@@ -73,10 +73,17 @@ async function buildParts(log) {
       precomputeFloatLiterals(gen, m);
     }
   }
+  const inside = path.join(lib, 'Inside.olean');
+  if (dirty || mtime(at('tools/Inside.lean')) > mtime(inside)) await run(tool('lean'), ['-o', inside, at('tools/Inside.lean')], { env: leanEnv });
   const stale = runtimeParts.filter(m => dirty || mtime(path.join(gen, m + '.c')) > mtime(path.join(objects('good'), m + '.o')));
   await Promise.all(stale.map(m => compile(m, 'good')));
   if (dirty || mtime(at('runtime/glue.c')) > mtime(path.join(objects('good'), 'glue.o'))) await compile('glue', 'good', { c: at('runtime/glue.c') });
   fs.writeFileSync(stampFile, stamp);
+}
+
+function letPartsShareConstants(dir, name) {
+  const f = path.join(dir, name + '.c');
+  fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace(/^(LEAN_EXPORT|extern) const /gm, '$1 '));
 }
 
 export class Compiler {
@@ -101,9 +108,12 @@ export class Compiler {
   async #check(how) {
     const r = JSON.parse(await this.#ask(`${how} ${path.relative(this.game, mine).replaceAll('\\', '/')}`));
     for (const n of r.notes ?? []) if (n.file) n.file = path.relative(root, path.join(this.game, n.file)).replaceAll('\\', '/');
-    for (const m of r.changed ?? []) { precomputeFloatLiterals(mine, m); this.#stale.add(m); }
+    for (const m of r.changed ?? []) { precomputeFloatLiterals(mine, m); letPartsShareConstants(mine, m); this.#stale.add(m); }
     return r;
   }
+
+  check() { return this.#check('build'); }
+  whole() { return this.#check('settle'); }
 
   async build() { this.#building = true; try { return await this.#rebuild(); } finally { this.#building = false; } }
   async #rebuild() {
