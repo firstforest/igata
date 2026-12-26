@@ -1,4 +1,5 @@
 import { spawn, execFile, execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
@@ -6,7 +7,7 @@ import { Program, patchSources, precomputeFloatLiterals } from './patch.mjs';
 
 export const root = path.resolve(import.meta.dirname, '..');
 const at = (...p) => path.join(root, ...p);
-const work = at('.igata'), lib = path.join(work, 'lib'), gen = path.join(work, 'gen'), obj = path.join(work, 'obj');
+const work = at('.igata'), lib = path.join(work, 'lib'), gen = path.join(work, 'gen'), obj = path.join(work, 'obj'), made = path.join(work, 'made');
 const runs = path.join(work, 'run'), ours = path.join(runs, String(process.pid)); let compilers = 0;
 const alive = pid => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
 const exe = process.platform === 'win32' ? '.exe' : '';
@@ -25,6 +26,7 @@ const run = (cmd, args, opt = {}) => new Promise((ok, no) => {
   const child = execFile(cmd, args, { cwd: root, maxBuffer: 1 << 26, ...opt }, (e, out, err) =>
     afterExit(child, () => e ? no(new Error((err || '') + (out || '') || String(e))) : ok(out)));
 });
+const digest = (...texts) => texts.reduce((h, t) => h.update(t).update('\0'), createHash('sha256')).digest('hex');
 const mtime = f => { try { return fs.statSync(f).mtimeMs; } catch { return 0; } };
 
 const portableFlags = ['--target=wasm32-unknown-emscripten', '-fPIC', '-DNDEBUG', '-w', '-mbulk-memory', '-nostdinc', '-fvisibility=default', '-ffp-contract=off',
@@ -32,6 +34,19 @@ const portableFlags = ['--target=wasm32-unknown-emscripten', '-fPIC', '-DNDEBUG'
 const levels = { quick: '-O0', good: '-O1' };
 const objects = level => path.join(obj, level), header = level => path.join(objects(level), 'lean.pch');
 const compile = (name, level, { dir = obj, c = path.join(gen, name + '.c'), signal } = {}) => run(tool('clang'), [...portableFlags, levels[level], '-include-pch', header(level), '-c', c, '-o', path.join(dir, level, name + '.o')], { signal });
+
+const MADE_KEPT = 2000;
+const headers = fs.readdirSync(at('runtime/include'), { recursive: true }).filter(f => f.endsWith('.h')).sort().map(f => at('runtime/include', f));
+class MadeBefore {
+  #common = digest(lean, ...portableFlags, levels.good, ...headers.map(f => fs.readFileSync(f)));
+  constructor() {
+    fs.mkdirSync(made, { recursive: true }); const all = fs.readdirSync(made); if (all.length <= MADE_KEPT) return;
+    const oldestFirst = all.map(f => path.join(made, f)).sort((a, b) => mtime(a) - mtime(b)); for (const f of oldestFirst.slice(0, all.length - MADE_KEPT / 2)) fs.rmSync(f, { force: true });
+  }
+  #kept(c) { return path.join(made, `${digest(this.#common, c)}.o`); }
+  take(c, to) { const kept = this.#kept(c), now = new Date(); try { fs.copyFileSync(kept, to); fs.utimesSync(kept, now, now); return true; } catch { return false; } }
+  keep(c, from) { const kept = this.#kept(c), half = `${kept}.${process.pid}`; fs.copyFileSync(from, half); fs.renameSync(half, kept); }
+}
 
 const runtimeParts = ['Igata.Basic', 'Igata.Traits', 'Igata.Crowd', 'Igata.Grid', 'Igata.Draw', 'Igata.Ui', 'Igata.Sound', 'Igata.Test', 'Igata.Knob', 'Igata'];
 const engineParts = ['Igata.Basic', 'Igata.Trait', 'Igata.Traits', 'Igata.Crowd', 'Igata.Grid', 'Igata.Draw', 'Igata.Ui', 'Igata.Sound', 'Igata.Test', 'Igata.Model', 'Igata.Knob', 'Igata.Tuning', 'Igata'];
@@ -78,6 +93,11 @@ export class Compiler {
   #mine = path.join(ours, String(++compilers)); #running = new Set();
   #track(job) { const done = () => this.#running.delete(job); this.#running.add(job); job.then(done, done); return job; }
   #compile(name, level, signal) { return this.#track(compile(name, level, { dir: this.#mine, c: path.join(this.#mine, name + '.c'), signal })); }
+  #madeBefore = new MadeBefore();
+  async #compileLasting(name, signal) {
+    const c = fs.readFileSync(path.join(this.#mine, `${name}.c`)), o = path.join(this.#mine, 'good', `${name}.o`);
+    if (!this.#madeBefore.take(c, o)) { await this.#compile(name, 'good', signal); this.#madeBefore.keep(c, o); }
+  }
   #lean; #replies = []; #dead = null; #program = new Program(); #stale = new Set(); #delivered = null; #owed = true;
   #layout = { names: [], object: null }; #layouts = 0; #names = []; #serial = 0; #builds = 0; #building = false; #refining = Promise.resolve(); #stop = null;
   async start() {
@@ -107,14 +127,14 @@ export class Compiler {
   settled() { return this.#check('settle'); }
   afresh() { return this.#check('afresh'); }
 
-  async build() { this.#building = true; try { return await this.#rebuild(); } finally { this.#building = false; } }
-  async #rebuild() {
+  async build(first = 'quick') { this.#building = true; try { return await this.#rebuild(first); } finally { this.#building = false; } }
+  async #rebuild(first) {
     this.#stop?.abort(); this.#builds++;
     const t0 = performance.now(); await Promise.allSettled(this.#running);
     const r = await this.#check('build');
     const t1 = performance.now();
     if (!r.ok) return { ...r, times: { check: t1 - t0 } };
-    this.#names = r.order; const made = this.#delivered ? await this.#patch(r.order) : await this.#whole(r.order, 'quick');
+    this.#names = r.order; const made = this.#delivered ? await this.#patch(r.order) : await this.#whole(r.order, first);
     return { ...r, ...made, times: { check: t1 - t0, ...made.times } };
   }
 
@@ -129,7 +149,7 @@ export class Compiler {
 
   async #whole(names, level, signal) {
     const t0 = performance.now(), todo = names.filter(m => level === 'quick' || this.#stale.has(m)), now = this.#program.inOrder(names);
-    const [layout, ...done] = await Promise.allSettled([this.#arrange(names), ...todo.map(m => this.#compile(m, level, signal))]);
+    const [layout, ...done] = await Promise.allSettled([this.#arrange(names), ...todo.map(m => level === 'good' ? this.#compileLasting(m, signal) : this.#compile(m, level, signal))]);
     if (signal?.aborted) return null;
     const bad = [layout, ...done].find(d => d.status === 'rejected'); if (bad) throw bad.reason;
     if (level === 'good') for (const m of todo) this.#stale.delete(m);
