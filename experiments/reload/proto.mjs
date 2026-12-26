@@ -41,7 +41,7 @@ class Live{fnNow=new Map();dataNow=new Map();mods=[];
 // --- 型検査の常駐
 const start=performance.now(),lean=spawn(L+'/bin/lean',['--run',path.join(import.meta.dirname,'Proto.lean')],{cwd:G,env:{...process.env,LEAN_PATH:at('.igata/lib')},stdio:['pipe','pipe','inherit']});
 const lines=[],waits=[];readline.createInterface({input:lean.stdout}).on('line',l=>waits.length?waits.shift()(l):lines.push(l));const next=()=>lines.length?Promise.resolve(lines.shift()):new Promise(r=>waits.push(r));
-lean.on('exit',c=>{if(c){console.log('lean終了',c);process.exit(1)}});
+lean.on('exit',(c,g)=>{if(c||g){console.log('lean終了',c,g);process.exit(1)}});
 const first=JSON.parse(await next());console.error(game,'検査',((performance.now()-start)/1e3).toFixed(1),'秒 部品',first.nodes,'封のない物',first.open,'封の計算',first.sealMs);
 if(only==='seal'){console.log(first.names);process.exit(0);}
 const files=[...new Set(first.chunks.map(c=>c.file))],objs=[];let q=[...files];
@@ -65,6 +65,6 @@ async function change(){const t0=performance.now();lean.stdin.write('update\n');
 let current='';
 for(const k of Object.keys(edits)){if(only!=='all'&&!only.split(',').includes(k))continue;current=k;
  const undo=apply(path.join(G,'Game'),k);const r=await change();if(!r.bad)r.hash=play(world.s,+ticks);undo();const{why,us,...q}=r;
- console.log(JSON.stringify({game,k,...q,ms:us&&Object.fromEntries(Object.entries(us).map(([a,b])=>[a,+(b/1000).toFixed(1)])),why:why?.slice(0,6)}));
+ console.log(JSON.stringify({game,k,...q,ms:us&&Object.fromEntries(Object.entries(us).map(([a,b])=>[a,+(b/1000).toFixed(1)])),why:why?.slice(0,3),hits:['Rank','Seven','Simp','Magic','Spare','Option','Open','Attr','Alias','Notation','Local'].filter(n=>why?.some(w=>w.includes('def use'+n)||w.includes('theorem use'+n)))}));
  current='';if(r.bad)continue;const b=await change();const h=b.bad?b.bad:play(world.s,+ticks);console.error('  戻し',b.total,h===h0?'一致':'不一致 '+h);}
 process.exit(0);

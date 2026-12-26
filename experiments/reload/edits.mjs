@@ -16,4 +16,5 @@ Object.assign(edits,{
 });
 
 if(process.argv[3]==='mure3')Object.assign(edits,{limit:['',[rep('World','limit : Nat := 8','limit : Nat := 5')]],grow:['',[rep('World','limit : Nat := 8','limit : Nat := 9')]],twice:['',[rep('World','n * 2','n * 3')]],same:['',[rep('World','n * 2','2 * n')]]});
+if(process.argv[3]==='ambient')Object.assign(edits,{instance:['',[rep('World','def rankLater','instance rankLater')]],macro:['',[rep('World','`(7)','`(8)')]],simp:['',[rep('World','@[simp] theorem twice_eq','theorem twice_eq')]],name:['',[rep('World','def unusedName','def magic')]],variable:['',[rep('Stage','variable (spare : Nat)','variable (spare : Int)')]],option:['',[rep('Stage','autoImplicit true','autoImplicit false')]]});
 export function apply(G,k){const save=new Map();for(const[f,a,b]of edits[k][1]){const F=path.join(G,f+'.lean');let x=fs.readFileSync(F,'utf8');if(!save.has(F))save.set(F,x);const i=x.lastIndexOf(a);if(i<0)throw Error(k+f+a);x=x.slice(0,i)+b+x.slice(i+a.length);fs.writeFileSync(F,x);}return()=>{for(const[F,x]of save)fs.writeFileSync(F,x);}}

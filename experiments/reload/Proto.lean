@@ -341,6 +341,48 @@ def indexAll (st : State) : IO State := do
   for n in st.order do st := { st with seenAt := st.seenAt.insert n (← stampOf n) }
   return st
 
+def ambient : List Name := [`Lean.classExtension, `Lean.Meta.defaultInstanceExtension]
+
+unsafe def offered (plan : Plan) (n : Node) : Array Nat :=
+  plan.carry.filterMap fun (p, how) =>
+    let a := p.getState (asyncMode := .local) n.before.env; let b := p.getState (asyncMode := .local) n.after.env
+    match how with
+    | .scoped => some <| if same a b then 0 else
+        (unsafeCast b : ScopedEnvExtension.StateStack NonScalar NonScalar NonScalar).newEntries.length - (unsafeCast a : ScopedEnvExtension.StateStack NonScalar NonScalar NonScalar).newEntries.length
+    | .entries => if !ambient.contains p.name then none else some <| if same a b then 0 else
+        (unsafeCast b : List EnvExtensionEntry × Unit).1.length - (unsafeCast a : List EnvExtensionEntry × Unit).1.length
+    | _ => none
+
+unsafe def aliasesOf (plan : Plan) (n : Node) : Array (Name × Name) :=
+  plan.carry.foldl (init := #[]) fun out (p, _) => if p.name != `Lean.aliasExtension then out else
+    let a := p.getState (asyncMode := .local) n.before.env; let b := p.getState (asyncMode := .local) n.after.env
+    if same a b then out else (unsafeCast (newOf (unsafeCast b : List EnvExtensionEntry × Unit).1 (unsafeCast a : List EnvExtensionEntry × Unit).1) : List (Name × Name)).toArray
+
+def modifiers (stx : Syntax) : String :=
+  if !stx.isOfKind ``Parser.Command.declaration then "" else
+    let one (s : Syntax) := (s.reprint.getD "").trimAscii.toString
+    one stx[0] ++ if stx[1].isOfKind ``Parser.Command.instance then one stx[1][0] ++ one stx[1][2] else ""
+
+def isLocal (stx : Syntax) : Bool := (stx.find? (·.isOfKind ``Parser.Term.local)).isSome
+
+def scopeOf (st : Command.State) : String :=
+  String.join (st.scopes.map fun s => s!"{s.header}|{s.currNamespace}|{s.openDecls.map toString}|{s.varDecls.map (·.raw.reprint)}|{s.levelNames}|{s.opts}|{s.isNoncomputable}|{s.isPublic}|{s.isMeta};")
+
+def aboutLean (c : ConstantInfo) : Bool := c.type.getUsedConstants.any fun n => n.getRoot == `Lean
+
+inductive Reach | named | file | all
+
+unsafe def reachOf (plan : Plan) (old new : Node) : Reach :=
+  let a := offered plan old; let b := offered plan new
+  let offers := a.any (· > 0) || b.any (· > 0)
+  let shapes := new.added.any (· matches .inductInfo _)
+  let retyped := new.added.any fun c => match old.added.find? (·.name == c.name) with
+    | none => Meta.isInstanceCore new.after.env c.name
+    | some o => (o.type != c.type && (Meta.isInstanceCore new.after.env c.name || (!shapes && c matches .thmInfo _))) || (aboutLean c && o.value? != c.value?)
+  if a != b || isLocal old.stx || isLocal new.stx || (offers && (retyped || new.added.isEmpty || modifiers old.stx != modifiers new.stx)) then .all
+  else if scopeOf old.before != scopeOf old.after || scopeOf new.before != scopeOf new.after then .file
+  else .named
+
 unsafe def update (st : State) : IO (State × Json) := do
   let clock ← IO.mkRef (#[] : Array (String × Nat))
   let t0 ← IO.monoNanosNow
@@ -379,6 +421,8 @@ unsafe def update (st : State) : IO (State × Json) := do
   let mut checked := 0
   let mut verify : Array Nat := #[]
   let mut bodies : NameSet := {}
+  let mut broad : Option Nat := none
+  let mut shaken : Std.HashSet Nat := {}
   let mut todo : Std.TreeSet Nat compare := must.fold (fun t i => t.insert i) Std.TreeSet.empty
   repeat
     while !todo.isEmpty do
@@ -390,16 +434,36 @@ unsafe def update (st : State) : IO (State × Json) := do
         if let some n := node.uses.find? marks.typed.contains then reason := some s!"型 {n}"
         else if let some n := node.uses.find? marks.code.contains then reason := some s!"展開 {n}"
         else if !marks.words.isEmpty then if let some w := (wordsOf node.text).find? marks.words.contains then reason := some s!"名前 {w}"
+      if broad.any (· < i) then reason := some "前の宣言が広く効く"
+      else if reason.isNone && shaken.contains i then reason := some "ファイルの文脈"
       if let some r := reason then
         why := why.push s!"{node.file}: {((node.text.splitOn "\n").find? (fun l => !l.trimAscii.toString.startsWith "/--" && !l.isEmpty)).getD "" |>.take 40} ← {r}"
-        let env ← timed clock "rebase" (IO.lazyPure fun _ => rebase st i node.epoch node.before.env)
+        let anew := broad.any (· < i) || shaken.contains i
+        let env ← if broad.any (· < i) then pure st.nodes[i-1]!.after.env else timed clock "rebase" (IO.lazyPure fun _ => rebase st i node.epoch node.before.env)
         let before := { node.before with env }
+        let before := if anew && i > 0 && st.nodes[i-1]!.file == node.file then { before with scopes := st.nodes[i-1]!.after.scopes } else before
+        if anew then
+          let ictx := Parser.mkInputContext (st.texts.find? node.file).get! node.file.toString
+          let start := st.nodes[i]!.start
+          let text := (edited[i]?.map (·.2.2.1)).getD node.text
+          let (stx, stop, msgs) ← timed clock "parse" (do return parseOne ictx { before with env := before.env.setMainModule node.file } start)
+          if msgs.hasErrors || stop != start + text.utf8ByteSize then return (intact, Json.mkObj [("ok", false), ("text", "構文か区切りが変わった"), ("why", toJson why)])
+          edited := edited.insert i (stx, ictx, text, start)
         let (stx, ictx, text, pos) := edited.getD i (node.stx, Parser.mkInputContext "" "", node.text, node.start)
         match ← elabNode clock node.file ictx stx pos text before node.id with
         | .error e => return (intact, Json.mkObj [("ok", false), ("text", e), ("why", toJson why)])
         | .ok new =>
           let new := { new with epoch := st.epoch }
           marks ← timed clock "compare" (differ node new marks)
+          if must.contains i || anew then
+            if modifiers node.stx != modifiers new.stx then marks := { marks with typed := new.added.foldl (·.insert ·.name) marks.typed }
+            let gone := aliasesOf st.plan node; let come := aliasesOf st.plan new
+            for (short, _) in gone.filter (!come.contains ·) ++ come.filter (!gone.contains ·) do
+              if let .str _ w := short then marks := { marks with words := marks.words.insert w }
+            match if broad.any (· < i) then .named else reachOf st.plan node new with
+            | .all => broad := some i; for j in [i+1:st.nodes.size] do todo := todo.insert j
+            | .file => for j in st.byFile[node.file]! do if j > i then shaken := shaken.insert j; todo := todo.insert j
+            | .named => pure ()
           st := { st with nodes := st.nodes.set! i new, patches := (st.patches.filter (·.1 != i)).push (i, st.epoch, deltaOf st.plan new.before.env new.after.env new.added) }
           st := { st with patches := st.patches.qsort (·.1 < ·.1) }
           touched := touched.push i
@@ -446,6 +510,7 @@ unsafe def update (st : State) : IO (State × Json) := do
       if ran.contains d then continue
       ran := ran.insert d; wave := wave.push d
       if constant && !touched.contains i && !again.contains i then again := again.push i
+  if let some b := broad then st := { st with patches := st.patches.filter (·.1 ≤ b) }
   let hiddenAll := touched.foldl (fun k i => st.nodes[i]!.added.foldl (fun k c => (hidden% Lean.Environment Lean.Kernel.Environment.add) k (opaqueOf c)) k) st.hiddenAll
   st := { st with hiddenAll }
   for i in touched do
