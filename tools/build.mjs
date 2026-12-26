@@ -20,8 +20,11 @@ const lean = findLean();
 const tool = n => path.join(lean, 'bin', n + exe);
 const leanEnv = { ...process.env, LEAN_PATH: lib };
 
-const run = (cmd, args, opt = {}) => new Promise((ok, no) => execFile(cmd, args, { cwd: root, maxBuffer: 1 << 26, ...opt },
-  (e, out, err) => e ? no(new Error((err || '') + (out || '') || String(e))) : ok(out)));
+const afterExit = (child, use) => child.pid === undefined || child.exitCode !== null || child.signalCode !== null ? use() : child.once('exit', use);
+const run = (cmd, args, opt = {}) => new Promise((ok, no) => {
+  const child = execFile(cmd, args, { cwd: root, maxBuffer: 1 << 26, ...opt }, (e, out, err) =>
+    afterExit(child, () => e ? no(new Error((err || '') + (out || '') || String(e))) : ok(out)));
+});
 const mtime = f => { try { return fs.statSync(f).mtimeMs; } catch { return 0; } };
 
 // どのブラウザでも同じ結果にするため、-msimd128 などは付けない
@@ -30,7 +33,11 @@ const flags = ['--target=wasm32-unknown-emscripten', '-fPIC', '-DNDEBUG', '-w', 
 const levels = { quick: '-O0', good: '-O1' };
 const objects = level => path.join(obj, level), header = level => path.join(objects(level), 'lean.pch');
 const compile = (name, level, { dir = obj, c = path.join(gen, name + '.c'), signal } = {}) => run(tool('clang'), [...flags, levels[level], '-include-pch', header(level), '-c', c, '-o', path.join(dir, level, name + '.o')], { signal });
-const compileGame = (name, level, signal) => compile(name, level, { dir: mine, c: path.join(mine, name + '.c'), signal });
+const compiling = new Set();
+function compileGame(name, level, signal) {
+  const job = compile(name, level, { dir: mine, c: path.join(mine, name + '.c'), signal }), done = () => compiling.delete(job);
+  compiling.add(job); job.then(done, done); return job;
+}
 
 // Leanは 0.0001 のような小数を、使うたびに計算し直すことがある
 function inlineFloatLiterals(dir, name) {
@@ -79,7 +86,7 @@ async function buildParts(log) {
 
 export class Compiler {
   constructor(game, extra = []) { this.game = game; this.extra = extra; }
-  #lean; #replies = []; #stale = new Set(); #builds = 0; #order = ''; #dead = null; #serial = 0; #names = []; #rough = new Set(); #refining = Promise.resolve(); #stop = null;
+  #lean; #replies = []; #stale = new Set(); #builds = 0; #order = ''; #dead = null; #serial = 0; #names = []; #rough = new Set(); #refining = Promise.resolve(); #stop = null; #building = false;
   async start() {
     for (const l of Object.keys(levels)) fs.mkdirSync(path.join(mine, l), { recursive: true });
     for (const d of fs.readdirSync(runs)) if (!alive(+d)) fs.rmSync(path.join(runs, d), { recursive: true, force: true });
@@ -103,9 +110,10 @@ export class Compiler {
     return r;
   }
 
-  async build() {
+  async build() { this.#building = true; try { return await this.#rebuild(); } finally { this.#building = false; } }
+  async #rebuild() {
     this.#stop?.abort(); this.#builds++;
-    const t0 = performance.now();
+    const t0 = performance.now(); await Promise.allSettled(compiling);
     const r = await this.#check('build');
     const t1 = performance.now();
     if (!r.ok) return { ...r, times: { check: t1 - t0 } };
@@ -123,11 +131,14 @@ export class Compiler {
   }
 
   async settle() {
+    if (this.#building) return null;
     const at = this.#builds, r = await this.#check('settle');
     if (r.stopped || at !== this.#builds || !r.ok) return r.ok === false && at === this.#builds ? r : null;
     if (!this.#stale.size) return r;
-    const todo = [...this.#stale]; await Promise.all(todo.map(m => compileGame(m, 'good')));
-    if (at !== this.#builds) return null;
+    const { signal } = this.#stop = new AbortController(), todo = [...this.#stale];
+    const done = await Promise.allSettled(todo.map(m => compileGame(m, 'good', signal)));
+    if (signal.aborted || at !== this.#builds) return null;
+    const bad = done.find(d => d.status === 'rejected'); if (bad) throw bad.reason;
     for (const m of todo) { this.#stale.delete(m); this.#rough.delete(m); }
     return { ...r, wasm: await this.#link(this.#rough) };
   }
