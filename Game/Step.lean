@@ -13,6 +13,8 @@ def moveFoe (t : Tuning) (hero : Vec2) (g : @& Grid names) (r : Ref names) (e : 
     | .brute (.windup w) => w.aim * (-0.3 : Float)
     | .brute (.dash d) => d.dir * (6.0 : Float)
     | .brute (.rest _) => .zero
+    | .spitter (.prowl _) => to * ((if Vec2.dist hero e.pos > 240 then 1.0 else -0.5) * speed)
+    | .spitter (.swell _) => .zero
   let shove := g.awayFromCrowd r e.pos 20
   e.moveTo (e.pos + v + shove * t.push.val)
 
@@ -49,7 +51,8 @@ def randomFoe (clock : Nat) (hero : Vec2) : Rand Enemy.Alive := do
   let roll ← Rand.unit
   let wave := clock / 1200
   return if roll < 0.1 && clock > 900 then .spawn pos (.brute (.approach .start)) (Pos.add 14 (wave * 6))
-  else if roll < 0.35 && clock > 400 then .spawn pos .swift (Pos.add 2 wave)
+  else if roll < 0.2 && clock > 600 then .spawn pos (.spitter (.prowl .hatch)) (Pos.add 6 (wave * 2))
+  else if roll < 0.4 && clock > 400 then .spawn pos .swift (Pos.add 2 wave)
   else .spawn pos .grunt (Pos.add 4 (wave * 2))
 
 def gatherGems (hero : Vec2) (gems : Array Gem) : Array Gem × Nat :=
@@ -58,31 +61,44 @@ def gatherGems (hero : Vec2) (gems : Array Gem) : Array Gem × Nat :=
     if d < 18 then (keep, xp + g.worth.val)
     else (keep.push (if d < 90 then Located.approach g hero 6 else g), xp)
 
-def Hero.suffer (h : Hero) (hit : Hit) : Option Hero :=
-  if h.guard.isSome || hit.power = 0 then some { h with guard := h.guard.bind (·.pred?) }
-  else (h.health.hurt hit.power).map fun health => { h with health, guard := some 40 }
+def Hero.suffer (h : Hero) (hit : Hit) (clock : Nat) : Option Hero :=
+  let felt := if h.guard.isSome then Hit.none else hit
+  (h.health.hurt (pain h felt clock)).map fun health =>
+    { afflict h felt with health, guard := if felt.power > 0 then some 40 else h.guard.bind (·.pred?) }
 
 def Hero.steer (h : Hero) (t : Tuning) (dir : Vec2) : Hero :=
-  { h.moveBy (dir * t.heroSpeed.val) with facing := if dir.len2 > 0 then dir else h.facing }
+  { h.moveBy (dir * h.slowed t.heroSpeed.val) with facing := if dir.len2 > 0 then dir else h.facing }
 
 def moveShots (t : Tuning) (foes : @& Crowd names Enemy.Alive) (g : @& Grid names) (shots : Array (Shot names)) : Array (Shot names) × Array (Target names × Hit) :=
   shots.foldl (init := (Array.emptyWithCapacity shots.size, #[])) fun (keep, landed) s =>
     let (s', struck) := moveShot t foes g s
     (match s' with | some s => keep.push s | none => keep, match struck with | some r => landed.push (.foe r, s.hit) | none => landed)
 
+def moveGlobs (hero : Vec2) (globs : Array Glob) : Array Glob × Array (Target names × Hit) :=
+  (Timed.advance globs).foldl (init := (#[], #[])) fun (keep, landed) g =>
+    let g := g.moveBy (g.dir * (3.2 : Float))
+    if Vec2.dist g.pos hero < 18 then (keep, landed.push (.hero, ⟨1, 40, false⟩)) else (keep.push g, landed)
+
+def spew (foes : @& Crowd names Enemy.Alive) : Array Glob :=
+  foes.items.filterMap fun e => e.spewing.map fun dir => { pos := e.pos, dir, left := 150 }
+
 /-- 動く -/
-def move (t : Tuning) (b : Battle) (i : Input) : Scene b.names :=
-  let hero := b.hero.steer t i.direction
-  let near := Grid.build 20 b.foes
-  let foes := b.foes.mapRef (moveFoe t hero.pos near)
-  let ready := b.cooldown = 0 && b.names.size > 0
-  let aimed := if ready then fireAtNearest hero foes near b.shots else b.shots
-  let fired := aimed.size > b.shots.size
-  let (shots, landed) := moveShots t foes near aimed
-  { clock := b.clock + 1, hero, foes, near, shots, landed, fired
-    cooldown := if fired then t.fireEvery.nat * 8 / (8 + 2 * hero.arsenal.haste.val) else b.cooldown - 1
-    dying := b.dying.filterMap fun d => match d.fade with | .dying d => some d | .gone => none
-    pops := (Timed.advance b.pops).map (·.moveBy ⟨0, -0.6⟩) }
+def move (t : Tuning) (i : Input) : (b : Battle) → Scene b.names
+  | { clock, hero, names, foes, shots, globs, pools, bolts, dying, gems, pops, nextName, cooldown, kills } =>
+    let hero := hero.steer t i.direction
+    let near := Grid.build 20 foes
+    let foes := foes.mapRef (moveFoe t hero.pos near)
+    let before := shots.size
+    let shots := if cooldown = 0 && names.size > 0 then fireAtNearest hero foes near shots else shots
+    let fired := shots.size > before
+    let (shots, struck) := moveShots t foes near shots
+    let (globs, splashed) := moveGlobs hero.pos globs
+    let globs := globs ++ spew foes
+    { clock := clock + 1, hero, foes, near, shots, landed := struck ++ splashed, fired, globs, gems, nextName, kills
+      cooldown := if fired then t.fireEvery.nat * 8 / (8 + 2 * hero.arsenal.haste.val) else cooldown - 1
+      pools := Timed.advance pools, bolts := Timed.advance bolts
+      dying := dying.filterMap fun d => match d.fade with | .dying d => some d | .gone => none
+      pops := (Timed.advance pops).map (·.moveBy ⟨0, -0.6⟩) }
 
 /-- 着弾 -/
 def land : Attack names := fun s ledger => s.landed.foldl (fun l (target, hit) => l.hit target hit) ledger
@@ -91,14 +107,39 @@ def land : Attack names := fun s ledger => s.landed.foldl (fun l (target, hit) =
 def swingBlades : Attack names := fun s ledger =>
   if s.clock % 8 != 0 then ledger else
     (List.range s.hero.arsenal.blades.val).foldl (init := ledger) fun ledger k =>
-      s.near.foldNear (bladePosition s.hero s.clock k) 26 ledger fun l r _ => l.hit (.foe r) ⟨2 + s.hero.arsenal.power.val, false, false⟩
+      s.near.foldNear (bladePosition s.hero s.clock k) 26 ledger fun l r _ => l.hit (.foe r) ⟨2 + s.hero.arsenal.power.val, 0, false⟩
 
 /-- 体当たり -/
 def bump : Attack names := fun s ledger =>
-  if s.near.foldNear s.hero.pos 20 false fun _ _ _ => true then ledger.hit .hero ⟨1, false, false⟩ else ledger
+  if s.near.foldNear s.hero.pos 20 false fun _ _ _ => true then ledger.hit .hero ⟨1, 0, false⟩ else ledger
+
+def nearestFrom (s : @& Scene names) (p : Vec2) (reach : Float) (struck : Array (Ref names)) : Option (Ref names) :=
+  (s.near.foldNear p reach (none : Option (Float × Ref names)) fun best r q =>
+    let d := Vec2.dist2 p q
+    if struck.any (·.index == r.index) || best.any (fun b => b.1 < d || (b.1 == d && b.2.index < r.index)) then best else some (d, r)).map (·.2)
+
+def thunderPath (s : @& Scene names) : Array (Ref names) :=
+  if s.clock % 90 != 0 then #[] else
+    (List.range (3 * s.hero.arsenal.thunder.val)).foldl (init := #[]) fun struck _ =>
+      let (start, reach) : Vec2 × Float := match struck.back? with
+        | some r => ((s.foes.get r).pos, 130)
+        | none => (s.hero.pos, 260)
+      match nearestFrom s start reach struck with
+      | some r => struck.push r
+      | none => struck
+
+/-- 雷 -/
+def thunder : Attack names := fun s ledger =>
+  (thunderPath s).foldl (fun l r => l.hit (.foe r) ⟨5 + s.hero.arsenal.power.val, 0, false⟩) ledger
+
+/-- 毒の沼 -/
+def soak : Attack names := fun s ledger =>
+  s.pools.foldl (init := ledger) fun ledger pool =>
+    let ledger := s.near.foldNear pool.pos poolRadius ledger fun l r _ => l.hit (.foe r) ⟨0, 20, false⟩
+    if Located.dist pool s.hero < poolRadius then ledger.hit .hero ⟨0, 20, false⟩ else ledger
 
 /-- 当てる -/
-def strike (s : @& Scene names) : Blows names := .gather s [land, swingBlades, bump]
+def strike (s : @& Scene names) : Blows names := .gather s [land, swingBlades, bump, thunder, soak]
 
 def popHits (room : Nat) (foes : @& Crowd names Enemy.Alive) (hits : @& Crowd names Hit) : Array Pop :=
   (Array.range names.size).foldl (init := #[]) fun pops k =>
@@ -112,12 +153,12 @@ def suffer (s : @& Scene names) (blows : @& Blows names) : Toll names where
   foes := s.foes.sift fun r e => match e.suffer (blows.foes.get r) s.clock with
     | .alive e => .stay e
     | .dying d => .leave d
-  hero := s.hero.suffer blows.hero
+  hero := s.hero.suffer blows.hero s.clock
   pops := popHits (80 - s.pops.size) s.foes blows.foes
 
 def dropGems (fallen : @& Array Enemy.Dying) (gems : Array Gem) : Array Gem :=
   fallen.foldl (init := gems) fun gems d =>
-    if gems.size < 600 then gems.push { pos := d.pos, worth := if d.big then 5 else 1 } else gems
+    if gems.size < 600 then gems.push { pos := d.pos, worth := match d.was with | .brute _ => 5 | .spitter _ => 2 | _ => 1 } else gems
 
 def Shot.retarget (remap : @& Crowd.Remap old new) (s : Shot old) : Shot new :=
   { s with aim := match s.aim with
@@ -127,19 +168,27 @@ def Shot.retarget (remap : @& Crowd.Remap old new) (s : Shot old) : Shot new :=
 def spawnCount (t : Tuning) (clock alive : Nat) : Nat :=
   if clock % (max 1 t.spawnEvery.nat) = 0 then min (t.maxFoes.nat - alive) (t.spawnCount.nat + clock / 1800) else 0
 
+def spill (fallen : @& Array Enemy.Dying) : Array Pool :=
+  fallen.filterMap fun d => match d.was with | .spitter _ => some { pos := d.pos, left := 300 } | _ => none
+
+def flashOf (s : @& Scene names) : Array Bolt :=
+  let path := (thunderPath s).map fun r => (s.foes.get r).pos
+  if path.isEmpty then #[] else #[{ path := #[s.hero.pos] ++ path, left := 14 }]
+
 /-- 入れ替わる -/
-def turnOver (t : Tuning) (b : Battle) (s : Scene b.names) (toll : Toll b.names) : Rand Battle := do
+def turnOver (t : Tuning) (s : @& Scene names) (toll : Toll names) : Rand Battle := do
   let fallen := toll.foes.left
   let born := spawnCount t s.clock toll.foes.names.size
   let mut foes := toll.foes
-  for k in [0:born] do foes := foes.join (b.nextName + k) (← randomFoe s.clock s.hero.pos)
-  let (gems, gained) := gatherGems s.hero.pos (dropGems fallen b.gems)
+  for k in [0:born] do foes := foes.join (s.nextName + k) (← randomFoe s.clock s.hero.pos)
+  let (gems, gained) := gatherGems s.hero.pos (dropGems fallen s.gems)
   let hero := toll.hero.getD s.hero
   let { names, kept, remap, .. } := foes
   return {
     clock := s.clock, hero := { hero with xp := hero.xp + gained }, names, foes := kept
-    shots := s.shots.map (·.retarget remap), dying := s.dying ++ fallen, gems, pops := s.pops ++ toll.pops
-    nextName := b.nextName + born, cooldown := s.cooldown, kills := b.kills + fallen.size }
+    shots := s.shots.map (·.retarget remap)
+    globs := s.globs, pools := s.pools ++ spill fallen, bolts := s.bolts ++ flashOf s, dying := s.dying ++ fallen, gems, pops := s.pops ++ toll.pops
+    nextName := s.nextName + born, cooldown := s.cooldown, kills := s.kills + fallen.size }
 
 /-- 決まる -/
 def judge (toll : @& Toll names) (b : Battle) : Rand Outcome := do
@@ -151,15 +200,15 @@ def judge (toll : @& Toll names) (b : Battle) : Rand Outcome := do
 def cuesOf (s : @& Scene names) (toll : @& Toll names) (gained : Bool) (o : @& Outcome) : Array Cue :=
   let hurt := toll.hero.any fun h => h.health.now.val < s.hero.health.now.val
   let when (b : Bool) (c : Cue) : Array Cue := if b then #[c] else #[]
-  when s.fired .shoot ++ when (toll.pops.size > 0) .hit ++ when (toll.foes.left.size > 0) .kill ++ when gained .pickup ++ when hurt .hurt
+  when s.fired .shoot ++ when (s.globs.any (·.left.val == 150)) .spit ++ when ((thunderPath s).size > 0) .thunder ++ when (toll.pops.size > 0) .hit ++ when (toll.foes.left.size > 0) .kill ++ when gained .pickup ++ when hurt .hurt
     ++ match o with | .ongoing _ => #[] | .levelUp .. => #[.levelUp] | .dead _ => #[.dead]
 
 /-- 1ステップ -/
 def stepBattle (t : Tuning) (b : Battle) (i : Input) : Rand (Outcome × Array Cue) := do
-  let scene := move t b i
+  let scene := move t i b
   let blows := strike scene
   let toll := suffer scene blows
-  let next ← turnOver t b scene toll
+  let next ← turnOver t scene toll
   let gained := next.hero.xp > scene.hero.xp
   let outcome ← judge toll next
   return (outcome, cuesOf scene toll gained outcome)

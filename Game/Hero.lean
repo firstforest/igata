@@ -35,12 +35,14 @@ inductive Upgrade
   | blade
   /-- 傷を治す -/
   | heal
+  /-- 雷を落とす -/
+  | thunder
 deriving DecidableEq, Inhabited
 
-def Upgrade.all : Array Upgrade := #[.more, .power, .haste, .venom, .chill, .blade, .heal]
+def Upgrade.all : Array Upgrade := #[.more, .power, .haste, .venom, .chill, .blade, .heal, .thunder]
 def Upgrade.label : Upgrade → String
   | .more => "弾をふやす" | .power => "威力アップ" | .haste => "連射アップ" | .venom => "毒の弾"
-  | .chill => "氷の弾" | .blade => "回る刃" | .heal => "傷を治す"
+  | .chill => "氷の弾" | .blade => "回る刃" | .heal => "傷を治す" | .thunder => "雷"
 
 /-- 強化の選択肢 -/
 structure Offers where
@@ -54,8 +56,8 @@ structure Offers where
   distinct : a ≠ b ∧ b ≠ c ∧ a ≠ c
 
 def Offers.draw : Rand Offers := do
-  let i := (← Rand.below 7).val; let j := i + 1 + (← Rand.below 3).val; let k := i + 4 + (← Rand.below 3).val
-  let pick (n : Nat) : Upgrade := Upgrade.all[n % 7]'(Nat.mod_lt n (by decide))
+  let i := (← Rand.below 8).val; let j := i + 1 + (← Rand.below 3).val; let k := i + 4 + (← Rand.below 3).val
+  let pick (n : Nat) : Upgrade := Upgrade.all[n % 8]'(Nat.mod_lt n (by decide))
   let (a, b, c) := (pick i, pick j, pick k)
   return if h : a ≠ b ∧ b ≠ c ∧ a ≠ c then ⟨a, b, c, h⟩ else ⟨.more, .power, .haste, by decide⟩
 
@@ -73,12 +75,14 @@ structure Arsenal where
   chill : Bool
   /-- 刃の数 -/
   blades : Fin 9
+  /-- 雷の渡る数 -/
+  thunder : Fin 9
 deriving Inhabited
 
 def raise (n : Fin 9) : Fin 9 := ⟨min (n.val + 1) 8, by omega⟩
 
 /-- 主人公 -/
-structure Hero has Located where
+structure Hero has Located, Poisonable, Freezable where
   /-- 向き -/
   facing : Vec2
   /-- 体力 -/
@@ -94,7 +98,7 @@ structure Hero has Located where
 
 namespace Hero
 def fresh : Hero :=
-  { pos := .zero, facing := ⟨1, 0⟩, health := .full 12, guard := none, level := 1, xp := 0, arsenal := ⟨0, 0, 0, false, false, 0⟩ }
+  { pos := .zero, poison := none, frost := none, facing := ⟨1, 0⟩, health := .full 12, guard := none, level := 1, xp := 0, arsenal := ⟨0, 0, 0, false, false, 0, 0⟩ }
 def xpToNext (h : Hero) : Nat := 4 + h.level.val * 4
 def improve (h : Hero) (u : Upgrade) : Hero :=
   let a := h.arsenal
@@ -106,6 +110,7 @@ def improve (h : Hero) (u : Upgrade) : Hero :=
   | .chill => { h with arsenal := { a with chill := true } }
   | .blade => { h with arsenal := { a with blades := raise a.blades } }
   | .heal => { h with health := h.health.heal 6 }
-def shotHit (h : Hero) : Hit := ⟨2 + h.arsenal.power.val, h.arsenal.venom, h.arsenal.chill⟩
+  | .thunder => { h with arsenal := { a with thunder := raise a.thunder } }
+def shotHit (h : Hero) : Hit := ⟨2 + h.arsenal.power.val, if h.arsenal.venom then 180 else 0, h.arsenal.chill⟩
 end Hero
 end Game

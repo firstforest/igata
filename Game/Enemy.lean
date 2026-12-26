@@ -41,6 +41,28 @@ machine Act where
     | some r => .rest r
     | none => .approach { calm := 40 }
 
+/-- 毒吐きの行動 -/
+machine Spit where
+  /-- 間合い取り -/
+  state Prowl where
+    /-- 次に吐けるまで -/
+    calm : Nat
+  /-- ふくらみ -/
+  state Swell has Timed where
+    /-- 狙う向き -/
+    aim : Vec2
+  /-- 現れる -/
+  entry hatch : Prowl := { calm := 90 }
+  /-- 間合いを取る -/
+  transition wait (p : Prowl) : Prowl := { calm := p.calm - 1 }
+  /-- 狙いを定める -/
+  transition target (_p : Prowl) (aim : Vec2) : Swell := { left := 30, aim }
+  /-- 吐く -/
+  transition spew (s : Swell) : Swell | Prowl :=
+    match s.tick with
+    | some s => .swell s
+    | none => .prowl { calm := 120 }
+
 /-- 敵の種類 -/
 inductive Body
   /-- ザコ -/
@@ -49,6 +71,8 @@ inductive Body
   | swift
   /-- 突進型 -/
   | brute (act : Act)
+  /-- 毒吐き -/
+  | spitter (spit : Spit)
 
 /-- 敵 -/
 machine Enemy where
@@ -62,12 +86,12 @@ machine Enemy where
     flash : Nat
   /-- 死亡演出 -/
   state Dying has Located, Timed where
-    /-- 大きかったか -/
-    big : Bool
+    /-- 倒れた種類 -/
+    was : Body
   /-- 現れる -/
   entry spawn (pos : Vec2) (body : Body) (hp : Pos) : Alive :=
     { pos, body, hp, poison := none, frost := none, flash := 0 }
-  /-- 突進型が考える -/
+  /-- 考える -/
   transition think (e : Alive) (hero : Vec2) : Alive :=
     if e.frozen then e else
     match e.body with
@@ -79,15 +103,25 @@ machine Enemy where
         | .dash d => d.run.any
         | .rest r => r.recover.any
       { e with body := .brute act }
+    | .spitter spit =>
+      let spit : Spit := match spit with
+        | .prowl p => if p.calm = 0 && Vec2.dist e.pos hero < 300 then .swell (p.target (hero - e.pos).unit) else .prowl p.wait
+        | .swell s => s.spew.any
+      { e with body := .spitter spit }
     | _ => e
   /-- 傷と毒を受ける -/
   transition suffer (e : Alive) (hit : Hit) (clock : Nat) : Alive | Dying :=
     match e.hp.sub? (pain e hit clock) with
-    | none => .dying { pos := e.pos, left := 16, big := match e.body with | .brute _ => true | _ => false }
+    | none => .dying { pos := e.pos, left := 16, was := e.body }
     | some hp => .alive { afflict e hit with hp, flash := if hit.power > 0 then 5 else e.flash - 1 }
   /-- 消えていく -/
   transition fade (d : Dying) : Dying | gone :=
     match d.tick with
     | some d => .dying d
     | none => .gone
+
+def Enemy.Alive.spewing (e : Enemy.Alive) : Option Vec2 :=
+  match e.body with
+  | .spitter (.swell s) => if s.left.val = 1 && !e.frozen then some s.aim else none
+  | _ => none
 end Game

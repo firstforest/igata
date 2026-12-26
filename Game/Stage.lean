@@ -21,6 +21,12 @@ structure Scene (names : Array Nat) where
   near : Grid names
   /-- 飛び続ける弾 -/
   shots : Array (Shot names)
+  /-- 毒の玉 -/
+  globs : Array Glob
+  /-- 毒の沼 -/
+  pools : Array Pool
+  /-- 残る稲妻 -/
+  bolts : Array Bolt
   /-- 着弾 -/
   landed : Array (Target names × Hit)
   /-- いま撃ったか -/
@@ -29,8 +35,14 @@ structure Scene (names : Array Nat) where
   cooldown : Nat
   /-- 倒れていく敵 -/
   dying : Array Enemy.Dying
+  /-- 経験値の石 -/
+  gems : Array Gem
   /-- 浮かぶ数字 -/
   pops : Array Pop
+  /-- 次の通し番号 -/
+  nextName : Nat
+  /-- 倒した数 -/
+  kills : Nat
 
 /-- 締めた一撃 -/
 structure Blows (names : Array Nat) where

@@ -62,6 +62,7 @@ host/(ブラウザ)     描画、音、記録と巻き戻し
 | `Game/Enemy.lean`、`Game/Hero.lean` | 敵と主人公の状態と遷移 |
 | `Game/World.lean` | 全体が何を持つか |
 | `Game/Tuning.lean` | つまみで動かす値 |
+| `Game/Stage.lean` | 1ステップの中で受け渡す物 |
 | `Game/Step.lean` | 1ステップの進め方 |
 | `Game/Look.lean`、`Game/Hear.lean` | 見た目と音 |
 | `Igata/` | エンジンのLean側 |

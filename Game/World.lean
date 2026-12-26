@@ -21,6 +21,21 @@ structure Shot (names : Array Nat) has Located, Timed where
   /-- 当たった時の一撃 -/
   hit : Hit
 
+/-- 毒の玉 -/
+structure Glob has Located, Timed where
+  /-- 向き -/
+  dir : Vec2
+
+/-- 毒の沼 -/
+structure Pool has Located, Timed
+
+def poolRadius : Float := 48
+
+/-- 稲妻 -/
+structure Bolt has Timed where
+  /-- 通り道 -/
+  path : Array Vec2
+
 /-- 経験値の石 -/
 structure Gem has Located where
   /-- 経験値 -/
@@ -43,6 +58,12 @@ structure Battle where
   foes : Crowd names Enemy.Alive
   /-- 弾 -/
   shots : Array (Shot names)
+  /-- 毒の玉 -/
+  globs : Array Glob
+  /-- 毒の沼 -/
+  pools : Array Pool
+  /-- 稲妻 -/
+  bolts : Array Bolt
   /-- 倒れていく敵 -/
   dying : Array Enemy.Dying
   /-- 経験値の石 -/
@@ -57,7 +78,7 @@ structure Battle where
   kills : Nat
 
 def Battle.fresh : Battle :=
-  { clock := 0, hero := .fresh, names := #[], foes := .empty, shots := #[], dying := #[], gems := #[], pops := #[], nextName := 1, cooldown := 30, kills := 0 }
+  { clock := 0, hero := .fresh, names := #[], foes := .empty, shots := #[], globs := #[], pools := #[], bolts := #[], dying := #[], gems := #[], pops := #[], nextName := 1, cooldown := 30, kills := 0 }
 
 /-- 1ステップ戦った結果 -/
 inductive Outcome
@@ -108,6 +129,6 @@ structure World where
 
 /-- 音や画面への合図 -/
 inductive Cue
-  | start | shoot | hit | kill | hurt | pickup | levelUp | choose | dead
+  | start | shoot | spit | thunder | hit | kill | hurt | pickup | levelUp | choose | dead
 deriving BEq
 end Game

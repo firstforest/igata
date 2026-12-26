@@ -6,14 +6,19 @@ open Igata
 structure Hit where
   /-- 威力 -/
   power : Nat
-  /-- 毒を与える -/
-  venom : Bool
+  /-- 毒の長さ(0は毒なし) -/
+  venom : Nat
   /-- 凍らせる -/
   chill : Bool
 deriving Inhabited
 
-def Hit.none : Hit := ⟨0, false, false⟩
-def Hit.join (a b : Hit) : Hit := ⟨a.power + b.power, a.venom || b.venom, a.chill || b.chill⟩
+def Hit.none : Hit := ⟨0, 0, false⟩
+def Hit.join (a b : Hit) : Hit := ⟨a.power + b.power, max a.venom b.venom, a.chill || b.chill⟩
+
+theorem Hit.join_comm (a b : Hit) : a.join b = b.join a := by
+  simp [join, Nat.add_comm, Nat.max_comm, Bool.or_comm]
+theorem Hit.join_assoc (a b c : Hit) : (a.join b).join c = a.join (b.join c) := by
+  simp [join, Nat.add_assoc, Nat.max_assoc, Bool.or_assoc]
 
 /-- 毒を受ける -/
 trait Poisonable where
@@ -24,7 +29,7 @@ trait Poisonable where
   /-- いまの毒から受ける傷 -/
   action sting (s : Self) (clock : Nat) : Nat := if s.poison.isSome && clock % 20 == 0 then 1 else 0
   /-- 毒を1ステップ進める -/
-  action sicken (s : Self) (venom : Bool) : Self := { poison := if venom then some 180 else s.poison.bind (·.pred?) }
+  action sicken (s : Self) (venom : Nat) : Self := { poison := Pos.of? (max venom ((s.poison.map (·.val - 1)).getD 0)) }
 
 /-- 凍る -/
 trait Freezable where

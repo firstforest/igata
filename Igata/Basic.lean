@@ -8,6 +8,7 @@ abbrev Pos := { n : Nat // 0 < n }
 namespace Pos
 @[inline] def sub? (p : Pos) (d : Nat) : Option Pos :=
   if h : d < p.val then some ⟨p.val - d, by omega⟩ else none
+@[inline] def of? (n : Nat) : Option Pos := if h : 0 < n then some ⟨n, h⟩ else none
 @[inline] def pred? (p : Pos) : Option Pos := p.sub? 1
 @[inline] def add (p : Pos) (d : Nat) : Pos := ⟨p.val + d, Nat.lt_of_lt_of_le p.property (Nat.le_add_right ..)⟩
 @[inline] def heal (p : Pos) (d : Nat) (cap : Pos) : Pos :=
