@@ -22,7 +22,7 @@ node igata.mjs test games/mure/replays/broken-3.json
 | 書き方 | すること |
 |---|---|
 | `wait n`、`hold [.right] n` | 何も押さず、または押したまま、nステップ進める |
-| `waitFor "倒す" n fun world cues => …` | 起こるまで、長くてnステップ待つ |
+| `waitFor "倒す" n fun world cues => …` | 1ステップ以上進め、起こるまで長くてnステップ待つ |
 | `expect a < b` | 成り立つか確かめる。破れたら両辺の値が出る |
 
 最初の状態も、`entry` と `transition` と公開された関数だけで作る。

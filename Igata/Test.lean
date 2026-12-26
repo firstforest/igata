@@ -55,14 +55,13 @@ def hold (buttons : List Button) (steps : Nat) : Script World Cue Unit := do
 
 def wait (steps : Nat) : Script World Cue Unit := hold [] steps
 
-/-- 起こるまで待つ。`steps` のうちに起こらなければ破れ -/
+/-- 少なくとも1ステップ進め、起こるまで待つ。`steps` のうちに起こらなければ破れ -/
 def waitFor (what : String) (steps : Nat) (happens : World → Array Cue → Bool) : Script World Cue Unit := do
   for _ in [0:steps] do
+    press 0
     let p ← get
     if happens p.world p.cues then return
-    press 0
-  let p ← get
-  unless happens p.world p.cues do throw s!"{steps}ステップ待っても「{what}」が起こらない"
+  throw s!"{steps}ステップ待っても「{what}」が起こらない"
 
 def world : Script World Cue World := return (← get).world
 end Script
@@ -76,11 +75,11 @@ structure Scenario (World Cue : Type) where
 structure Suite (World Cue : Type) extends Rules World Cue where
   scenarios : Array (Scenario World Cue)
 
-/-- `k` 番目の筋書きの名前と、破れたステップと、破れ方。`k` が終わりを過ぎたら空 -/
+/-- `k` 番目の筋書きの成否、名前、終わったステップ、破れ方。`k` が終わりを過ぎたら空 -/
 def Suite.run (s : Suite World Cue) (k : UInt32) : String :=
   match s.scenarios[k.toNat]? with
   | none => ""
   | some c => match (((c.script.run s.toRules).run { world := c.start }).run.run 0) with
-    | (.ok _, tick) => s!"{c.name}\t{tick}\t"
-    | (.error e, tick) => s!"{c.name}\t{tick}\t{e}"
+    | (.ok _, tick) => s!"ok\t{c.name}\t{tick}\t"
+    | (.error e, tick) => s!"broken\t{c.name}\t{tick}\t{e}"
 end Igata

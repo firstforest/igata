@@ -52,18 +52,23 @@ def emit (n : Name) (env : Environment) : IO String := do
   let ctx : Core.Context := { fileName := "<emit>", fileMap := default }
   return (← (emitC n).toIO ctx { env }).1
 
--- ファイルをつないで検査するので、`private` な作り方をよそから使っても、Leanは止めない
+def placeOf (env : Environment) : Name → Position
+  | .anonymous => ⟨0, 0⟩
+  | n@(.str p _) | n@(.num p _) => ((declRangeExt.find? env n).map (·.range.pos)).getD (placeOf env p)
+
+-- ファイルをつないで検査するので、よそのファイルの `private` な物を使っても、Leanは止めない
 def trespasses (path : String) (module : Name) (start env : Environment) : Array Json := Id.run do
   let mut out := #[]
   for (n, c) in env.constants.map₂.toList do
-    if start.constants.map₂.contains n || n.isInternalDetail then continue
+    if start.constants.map₂.contains n || c.isTheorem || Meta.isMatcherCore env n then continue
     let some v := c.value? (allowOpaque := true) | continue
     for used in v.getUsedConstants do
-      if !isPrivateName used || (mkPrivateNameCore module (privateToUserName used)) == used then continue
-      let some (.ctorInfo i) := env.find? used | continue
-      let place := ((declRangeExt.find? env n).map (·.range.pos)).getD ⟨0, 0⟩
-      out := out.push (Json.mkObj [("file", path), ("line", place.line), ("column", place.column), ("severity", "error"),
-        ("text", s!"{n} が {i.induct} をじかに作っています。{i.induct} のあるファイルの関数か遷移を使います。")])
+      if !isPrivateName used || !start.constants.map₂.contains used || mkPrivateNameCore module (privateToUserName used) == used then continue
+      let place := placeOf env n
+      let what := match env.find? used with
+        | some (.ctorInfo i) => s!"{i.induct} をじかに作るか、分解しています。{i.induct} のあるファイルの関数か遷移を使います。"
+        | _ => s!"よそのファイルの private な {privateToUserName used} を使っています。"
+      out := out.push (Json.mkObj [("file", path), ("line", place.line), ("column", place.column), ("severity", "error"), ("text", s!"{privateToUserName n} が、{what}")])
   return out
 
 def check (src : Source) (start : Environment) (startStamp : Nat) (old : Option Piece) (stamp : Nat) : IO Piece := do

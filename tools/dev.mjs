@@ -25,7 +25,7 @@ export class Project {
   }
   #show(model) {
     const md = modelMarkdown(model), file = inGame(this.game, 'model.md'), moved = JSON.stringify(model) !== JSON.stringify(this.model); this.model = model;
-    if (!fs.existsSync(file) || fs.readFileSync(file, 'utf8') !== md) fs.writeFileSync(file, md);
+    if (!this.extra && (!fs.existsSync(file) || fs.readFileSync(file, 'utf8') !== md)) fs.writeFileSync(file, md);
     return moved;
   }
   async refine() { const r = await this.compiler.refine(); return r && this.#publish({ ...this.last, wasm: r.wasm }, { quiet: true }); }

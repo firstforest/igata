@@ -107,7 +107,7 @@ host/(ブラウザ)                 描画、音、記録と巻き戻し
 | `node igata.mjs test` | 筋書きと、いつでも成り立つことを、画面なしで確かめる |
 | `node igata.mjs run 記録.json --tick 600` | 画面なしで進め、状態を文字で出す |
 | `node igata.mjs shot 記録.json --tick 600 --out 絵.png` | その時点の画像を作る |
-| `node igata.mjs page "tap enter; hold right 60; film 3 10"` | 実際の画面を裏で操作し、ページ全体を撮る |
+| `node igata.mjs page "tap enter; hold right 60; film 3 10"` | 実際の画面を裏で操作し、撮る |
 | `node igata.mjs same 記録.json` | 再生が完全に一致するか確かめる |
 | `node igata.mjs bench --set maxFoes=10000,spawnCount=200,spawnEvery=1` | 計算時間を測る |
 | `node igata.mjs dist` | 公開できる形を `dist/` に作る |
@@ -116,7 +116,7 @@ host/(ブラウザ)                 描画、音、記録と巻き戻し
 
 `page` は、画面なしのEdgeかChromeで開発用の画面を開きます。つまみ、エラー表示、モデルの図(`open /model.html`)も撮れます。書ける操作は `node igata.mjs` で出ます。
 
-- 絵は `.igata/page/` に入ります。`--out` で変えられます。
+- 絵は `.igata/page/` に入り、次に動かすと消えます。残すなら `--out` で場所を変えます。
 - ブラウザのエラーと、コンソールへの出力も出します。エラーがあれば失敗で終わります。
 - 1ステップずつ進めるので、同じ操作なら同じ絵になります。そのため、画面の計算時間は0のままです。
 
