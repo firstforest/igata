@@ -70,7 +70,7 @@ host/(ブラウザ)     描画、音、記録と巻き戻し
 | `host/` | ブラウザ側 |
 | `tools/`、`runtime/` | コンパイルとwasm |
 
-詳しくは、[モデルの書き方](docs/model.md)、[反映の仕組みと時間](docs/reload.md)、[Leanの版の上げ方](docs/lean-upgrade.md)にあります。
+詳しくは、[モデルの書き方](docs/model.md)、[1ステップの書き方](docs/step.md)、[反映の仕組みと時間](docs/reload.md)、[Leanの版の上げ方](docs/lean-upgrade.md)にあります。
 
 ## 命令
 
