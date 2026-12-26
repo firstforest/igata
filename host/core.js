@@ -69,6 +69,8 @@ export class Session {
     const ok = !!this.game.tune(); if (ok) this.values = [...values]; return ok;
   }
 
+  mustTune(values) { if (!this.tune(values)) throw new Error('調整値が範囲の外にあります'); }
+
   async load(bytes, fingerprint, values) {
     const old = this.game, had = this.values; this.game = await this.rt.add(bytes);
     if (!this.tune(values ?? had)) { this.game = old; throw new Error('調整値が範囲の外にあります'); }
@@ -126,8 +128,9 @@ export class Session {
     return { seed: this.seed, ticks: this.log.length, tuning: this.values, runs };
   }
   open(data) {
-    if (data.tuning && (data.tuning.length !== this.values.length || !this.tune(data.tuning))) throw new Error('記録のつまみの値が、いまのゲームに合いません');
-    this.seed = data.seed >>> 0; this.log = data.runs.flatMap(([n, ...e]) => Array.from({ length: n }, () => e)); this.restart();
+    const log = data.runs.flatMap(([n, ...e]) => Array.from({ length: n }, () => e));
+    if (data.tuning) { if (data.tuning.length !== this.values.length) throw new Error('記録のつまみの数が、いまのゲームと違います'); this.mustTune(data.tuning); }
+    this.seed = data.seed >>> 0; this.log = log; this.restart();
   }
 }
 

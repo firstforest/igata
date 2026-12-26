@@ -49,7 +49,7 @@ export async function test(p, { replay, seed, plays, ticks, log = console.log })
     if (mark === 'ok') log(`✓ ${name}`); else { bad++; log(`✗ ${name}\n    ${tick}ステップ目: ${how.join(' ')}`); }
   }
 
-  s.tune(values);
+  s.mustTune(values);
   const first = new Map(); let total = 0;
   // 止まった後の状態は壊れているので、そこから先は遊ばない
   for (let k = 0; k < plays && !crashed; k++) {
