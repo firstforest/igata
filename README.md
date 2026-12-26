@@ -38,8 +38,8 @@ elanを使わないなら、[Leanのzip](https://github.com/leanprover/lean4/rel
 |---|---|
 | 画面右のつまみ | その場で変わる |
 | `Game/Look.lean` の `"ちからつきた"` | 見た目だけ変わる |
-| `Game/Step.lean` の `d < 18` を `d < 60` に | 石を遠くで拾える |
-| `Game/Step.lean` の `.leave d` を `.stay d` に | 倒れた敵を群れに残せず、型エラーになる |
+| `Game/Settle.lean` の `d < 18` を `d < 60` に | 石を遠くで拾える |
+| `Game/Settle.lean` の `.leave d` を `.stay d` に | 倒れた敵を群れに残せず、型エラーになる |
 
 「くり返す」は、直近3秒の操作を新しいコードで再生し続けます。
 
@@ -72,7 +72,9 @@ host/(ブラウザ)                 描画、音、記録と巻き戻し
 | `Game/Enemy.lean`、`Game/Hero.lean` | 敵と主人公の状態と遷移 |
 | `Game/World.lean` | 全体が何を持つか |
 | `Game/Tuning.lean` | つまみで動かす値 |
-| `Game/Step.lean` | 1ステップの進め方 |
+| `Game/Stage.lean` | 1ステップの中で受け渡す物 |
+| `Game/Move.lean`、`Game/Strike.lean`、`Game/Settle.lean` | 動く、当てる、受けて入れ替わる |
+| `Game/Step.lean` | 段をつなぐ |
 | `Game/Look.lean`、`Game/Hear.lean` | 見た目と音 |
 
 エディタでは、エンジンはこのフォルダを、ゲームは `games/mure/` を開きます。
@@ -93,7 +95,7 @@ host/(ブラウザ)                 描画、音、記録と巻き戻し
 
 関数には、`games/mure/` と同じ `@[export …]` を付けます。
 
-詳しくは、[モデルの書き方](docs/model.md)、[反映の仕組みと時間](docs/reload.md)、[Leanの版の上げ方](docs/lean-upgrade.md)にあります。
+詳しくは、[モデルの書き方](docs/model.md)、[1ステップの書き方](docs/step.md)、[反映の仕組みと時間](docs/reload.md)、[Leanの版の上げ方](docs/lean-upgrade.md)にあります。
 
 ## 命令
 

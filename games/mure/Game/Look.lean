@@ -23,8 +23,9 @@ def drawGround (t : Tuning) (eye : Vec2) : Draw Unit := do
       let p : Vec2 := ⟨x0 + (i.float - n.float) * gap, y0 + (j.float - (n.float + 1) / 2) * gap⟩
       box p ⟨3, 3⟩ 0x2a3654 1
 
-def ailmentTint [Poisonable α] [Freezable α] (a : α) (base : Color) : Color :=
-  if Freezable.frozen a then base.mix ice 0.6
+def ailmentTint [Victim α] (a : α) (base : Color) : Color :=
+  if Burnable.burning a then base.mix 0xff7b00 0.6
+  else if Freezable.frozen a then base.mix ice 0.6
   else if Poisonable.poisoned a then base.mix toxic 0.55
   else base
 
@@ -48,26 +49,63 @@ def drawFoe (t : Tuning) (hero : Vec2) (e : Enemy.Alive) : Draw Unit := do
     | .rest _ => box e.pos ⟨32, 32⟩ (foeTint e 0x7b3b52) 6 face
     | .approach _ => box e.pos ⟨34, 34⟩ (foeTint e 0xa4243b) 6 face
     circle (e.pos + Vec2.polar 7 face) 5 ink
+  | .spitter spit =>
+    let swell := match spit with | .swell s => 1 - s.left.val.float / 30 | .prowl _ => 0
+    circle e.pos (13 + 7 * swell) (foeTint e 0x6a994e)
+    circle (e.pos + Vec2.polar (8 + 5 * swell) face) (4 + 3 * swell) ink
+  | .mender =>
+    circle e.pos 13 (foeTint e 0xe8f1f2)
+    box e.pos ⟨14, 4⟩ rose
+    box e.pos ⟨4, 14⟩ rose
+  | .bomb =>
+    circle e.pos 13 (foeTint e 0x3d405b)
+    circle (e.pos + ⟨0, -13⟩) 4 gold
+
+def drawFuse (f : Fuse) : Draw Unit := circle f.pos (12 + f.left.val.float) (gold.fade 0.7)
+
+def drawSpear (s : Spear names) : Draw Unit := segment (s.pos - s.dir * (22 : Float)) (s.pos + s.dir * (22 : Float)) 6 paper
 
 def drawDying (d : Enemy.Dying) : Draw Unit := do
   let k := d.left.val.float / 16
-  let r := if d.big then 34 else 18
+  let r := match d.was with | .brute _ => 34 | .spitter _ => 24 | .bomb => 26 | _ => 18
   circle d.pos (r * (1.3 - k)) (paper.fade k) (5 * k)
   for i in [0:5] do
     let a := i.float * 1.2566 + d.pos.x
     circle (d.pos + Vec2.polar (r * 1.6 * (1 - k)) a) (4 * k) (rose.fade k)
 
 def drawShot (s : Shot names) : Draw Unit := do
-  let c := if s.hit.chill then ice else if s.hit.venom then toxic else gold
+  let c := if s.hit.chill then ice else if s.hit.venom > 0 then toxic else gold
   segment (s.pos - s.dir * (14 : Float)) s.pos 4 (c.fade 0.35)
   circle s.pos 5 c
+
+def drawPool (p : Pool) : Draw Unit := do
+  let k := min 1 (p.left.val.float / 60)
+  circle p.pos poolRadius (toxic.fade (0.22 * k))
+  circle p.pos (poolRadius * 0.7) (toxic.fade (0.18 * k))
+
+def drawGlob (g : Glob) : Draw Unit := do
+  segment (g.pos - g.dir * (12 : Float)) g.pos 8 (toxic.fade 0.3)
+  circle g.pos 7 toxic
+
+def drawGlow (a : Afterglow) : Draw Unit := do
+  let k := a.left.val.float / 14
+  match a.glow with
+  | .bolt path =>
+    for (p, q) in path.zip (path.extract 1 path.size) do
+      segment p q (8 * k) (ice.fade (0.4 * k))
+      segment p q 2 (paper.fade k)
+  | .wave p reach => circle p (reach * (1.1 - k)) (ice.fade k) (8 * k)
+  | .burst p =>
+    circle p (burstRadius * (1.1 - 0.5 * k)) (gold.fade (0.6 * k))
+    circle p (burstRadius * 0.5) (rose.fade k)
+  | .mend p => circle p (mendRadius * (1 - 0.3 * k)) (mint.fade (0.6 * k)) 3
 
 def drawHero (t : Tuning) (b : Battle) : Draw Unit := do
   let h := b.hero
   let blink := match h.guard with | some g => g.val / 4 % 2 == 1 | none => false
   circle (h.pos + ⟨0, 13⟩) 10 (ink.fade 0.5)
   unless blink do
-    circle h.pos 13 t.heroColor
+    circle h.pos 13 (ailmentTint h t.heroColor)
     circle (h.pos + h.facing * (5 : Float) + ⟨0, -2⟩) 4 ink
   let n := h.arsenal.blades.val
   for i in [0:n] do
@@ -79,15 +117,20 @@ def drawBattle (t : Tuning) (b : Battle) : Draw Unit := do
   let eye := b.hero.pos
   camera eye t.zoom
   drawGround t eye
-  for g in b.gems do
+  for p in b.props.pools do drawPool p
+  for g in b.props.gems do
     if onScreen t eye g then polygon 4 g.pos (if g.worth.val > 1 then 9 else 5) (if g.worth.val > 1 then gold else mint) (b.clock.float * 0.04)
-  for d in b.dying do
+  for d in b.props.dying do
     if onScreen t eye d then drawDying d
   for e in b.foes.items do
     if onScreen t eye e then drawFoe t eye e
   drawHero t b
-  for s in b.shots do drawShot s
-  for p in b.pops do
+  for s in b.props.shots do drawShot s
+  for g in b.props.globs do drawGlob g
+  for s in b.props.spears do drawSpear s
+  for f in b.props.fuses do drawFuse f
+  for z in b.props.glows do drawGlow z
+  for p in b.props.pops do
     text (toString p.amount) p.pos 15 (paper.fade (p.left.val.float / 20))
 
 def drawBar (p : Vec2) (w k : Float) (c : Color) : Draw Unit := do
@@ -105,7 +148,7 @@ def drawHud (b : Battle) : Draw Unit := do
   let s := b.clock / 60
   text s!"{s / 60}:{twoDigits (s % 60)}" ⟨480, 28⟩ 26 paper
   text s!"たおした数 {b.kills}" ⟨940, 24⟩ 16 paper .right
-  text s!"敵 {b.names.size}  弾 {b.shots.size}" ⟨940, 46⟩ 13 (paper.fade 0.6) .right
+  text s!"敵 {b.names.size}  弾 {b.props.shots.size}" ⟨940, 46⟩ 13 (paper.fade 0.6) .right
 
 def drawOffers (o : Offers) : Draw Unit := do
   rect .zero ⟨960, 540⟩ (ink.fade 0.7)
