@@ -16,9 +16,14 @@ def Phase.battle? : Phase → Option Battle
 
 def finite (v : Vec2) : Bool := v.x.isFinite && v.y.isFinite
 
+def spots : Glow → Array Vec2
+  | .bolt path => path
+  | .wave center _ | .burst center | .mend center => #[center]
+
 def positions (b : Battle) : Array Vec2 :=
   let p := b.props
   #[b.hero.pos] ++ b.foes.items.map (·.pos) ++ p.shots.map (·.pos) ++ p.globs.map (·.pos) ++ p.spears.map (·.pos) ++ p.gems.map (·.pos)
+    ++ p.pools.map (·.pos) ++ p.fuses.map (·.pos) ++ p.dying.map (·.pos) ++ p.pops.map (·.pos) ++ p.glows.flatMap (spots ·.glow)
 
 /-- いつでも成り立つこと -/
 def laws : Array Law := #[
