@@ -2,9 +2,11 @@ import Game.Stage
 namespace Game
 open Igata
 
-def moveFoe (t : Tuning) (hero : Vec2) (g : @& Grid names) (r : Ref names) (e : Enemy.Alive) : Enemy.Alive :=
+variable [Tuning]
+
+def moveFoe (hero : Vec2) (g : @& Grid names) (r : Ref names) (e : Enemy.Alive) : Enemy.Alive :=
   let e := e.think hero
-  let speed := e.slowed t.foeSpeed.val
+  let speed := e.slowed foeSpeed.val
   let to := (hero - e.pos).unit
   let v : Vec2 := match e.body with
     | .grunt => to * (0.9 * speed)
@@ -18,9 +20,9 @@ def moveFoe (t : Tuning) (hero : Vec2) (g : @& Grid names) (r : Ref names) (e : 
     | .mender => to * ((if Vec2.dist hero e.pos > 260 then 1.0 else -0.6) * speed)
     | .bomb => to * (1.2 * speed)
   let shove := g.awayFromCrowd r e.pos 20
-  e.moveTo (e.pos + v + e.carried + shove * t.push.val)
+  e.moveTo (e.pos + v + e.carried + shove * push.val)
 
-def moveShot (t : Tuning) (foes : @& Crowd names Enemy.Alive) (g : @& Grid names) (s : Shot names) : Option (Shot names) × Option (Ref names) :=
+def moveShot (foes : @& Crowd names Enemy.Alive) (g : @& Grid names) (s : Shot names) : Option (Shot names) × Option (Ref names) :=
   match s.tick with
   | none => (none, none)
   | some s =>
@@ -28,10 +30,10 @@ def moveShot (t : Tuning) (foes : @& Crowd names Enemy.Alive) (g : @& Grid names
     | .homing target =>
       let goal := (foes.get target).pos
       let dir := (s.dir + (goal - s.pos).unit * (0.35 : Float)).unit
-      let pos := s.pos + dir * t.shotSpeed.val
-      if Vec2.dist pos goal < 14 + t.shotSpeed.val / 2 then (none, some target) else (some { s.moveTo pos with dir }, none)
+      let pos := s.pos + dir * shotSpeed.val
+      if Vec2.dist pos goal < 14 + shotSpeed.val / 2 then (none, some target) else (some { s.moveTo pos with dir }, none)
     | .stray =>
-      let pos := s.pos + s.dir * t.shotSpeed.val
+      let pos := s.pos + s.dir * shotSpeed.val
       match g.foldNear pos 16 none fun acc r _ => acc.or (some r) with
       | some r => (none, some r)
       | none => (some (s.moveTo pos), none)
@@ -45,12 +47,12 @@ def fireAtNearest (hero : Hero) (foes : @& Crowd names Enemy.Alive) (g : @& Grid
     let dir := ((foes.get r).pos - hero.pos).unit
     shots.push { pos := hero.pos, dir, left := 90, aim := .homing r, hit := hero.shotHit }
 
-def Hero.steer (h : Hero) (t : Tuning) (dir : Vec2) : Hero :=
-  { h.moveBy (dir * h.slowed t.heroSpeed.val + h.carried) with facing := if dir.len2 > 0 then dir else h.facing }
+def Hero.steer (h : Hero) (dir : Vec2) : Hero :=
+  { h.moveBy (dir * h.slowed heroSpeed.val + h.carried) with facing := if dir.len2 > 0 then dir else h.facing }
 
-def moveShots (t : Tuning) (foes : @& Crowd names Enemy.Alive) (g : @& Grid names) (shots : Array (Shot names)) : Array (Shot names) × Array (Target names × Hit) :=
+def moveShots (foes : @& Crowd names Enemy.Alive) (g : @& Grid names) (shots : Array (Shot names)) : Array (Shot names) × Array (Target names × Hit) :=
   shots.foldl (init := (Array.emptyWithCapacity shots.size, #[])) fun (keep, landed) s =>
-    let (s', struck) := moveShot t foes g s
+    let (s', struck) := moveShot foes g s
     (match s' with | some s => keep.push s | none => keep, match struck with | some r => landed.push (.foe r, s.hit) | none => landed)
 
 def moveGlobs (hero : Vec2) (globs : Array Glob) : Array Glob × Array (Target names × Hit) :=
@@ -75,22 +77,22 @@ def spew (foes : @& Crowd names Enemy.Alive) : Array Glob :=
   foes.items.filterMap fun e => e.spewing.map fun dir => { pos := e.pos, dir, left := 150 }
 
 /-- 動く -/
-def move (t : Tuning) (i : Input) : (b : Battle) → Scene b.names
+def move (i : Input) : (b : Battle) → Scene b.names
   | { clock, hero, names, foes, props, nextName, cooldown, kills } =>
     let { shots, globs, pools, spears, fuses, glows, dying, gems, pops } := props
     let clock := clock + 1
-    let hero := hero.steer t i.direction
+    let hero := hero.steer i.direction
     let near := Grid.build 20 foes
-    let foes := foes.mapRef (moveFoe t hero.pos near)
+    let foes := foes.mapRef (moveFoe hero.pos near)
     let before := shots.size
     let shots := if cooldown = 0 && names.size > 0 then fireAtNearest hero foes near shots else shots
     let fired := shots.size > before
-    let (shots, struck) := moveShots t foes near shots
+    let (shots, struck) := moveShots foes near shots
     let (globs, splashed) := moveGlobs hero.pos globs
     let (spears, pierced) := moveSpears (3 + 2 * hero.arsenal.spear.val) near (spears ++ throwSpear hero clock)
     let (fuses, bursts) := burnDown fuses
     { clock, hero, foes, near, landed := struck ++ splashed ++ pierced, bursts, fired, nextName, kills
-      cooldown := if fired then t.fireEvery.nat * 8 / (8 + 2 * hero.arsenal.haste.val) else cooldown - 1
+      cooldown := if fired then fireEvery.nat * 8 / (8 + 2 * hero.arsenal.haste.val) else cooldown - 1
       props := {
         shots, globs := globs ++ spew foes, spears, fuses, gems
         pools := Timed.advance pools, glows := Timed.advance glows
