@@ -119,8 +119,9 @@ function report(notes, title = '直前のコードのまま動いています') 
 
 const painted = () => new Promise(ok => requestAnimationFrame(() => { const c = new MessageChannel(); c.port1.onmessage = ok; c.port2.postMessage(0); }));
 const bytes = async url => { const r = await fetch(url); if (!r.ok) throw new Error(`${url} を読めません`); return r.arrayBuffer(); };
+const dropOutOfRange = () => { for (const { name, lo, hi } of knobs) if (changed[name] < lo || changed[name] > hi) delete changed[name]; };
 async function update(m) {
-  knobs = m.knobs; if (!session.values) changed = m.tuning ?? changed;
+  knobs = m.knobs; if (session.values) dropOutOfRange(); else changed = m.tuning ?? changed;
   const at = session.log.length ? session.tick : 0, code = await bytes(m.url);
   const kept = await session.load(code, m.fingerprint, tuningValues(knobs, changed));
   crashed = false; report([]); showKnobs();
