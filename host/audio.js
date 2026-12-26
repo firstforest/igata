@@ -1,8 +1,7 @@
 const shapes = ['sine', 'square', 'sawtooth', 'triangle'];
 export class Speaker {
   volume = 0.7;
-  // ブラウザは、最初の操作の前に音を出させない
-  wake() {
+  wakeOnUserGesture() {
     if (this.ac) return void this.ac.resume();
     const ac = this.ac = new AudioContext(); this.out = ac.createGain(); this.out.gain.value = this.volume;
     const limit = ac.createDynamicsCompressor(); this.out.connect(limit).connect(ac.destination);

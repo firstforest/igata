@@ -44,8 +44,7 @@ async function project(extra) {
 function record() {
   if (rest[0]) return JSON.parse(fs.readFileSync(rest[0], 'utf8'));
   const n = +(opt.tick ?? 600), held = +(opt.hold ?? 0);
-  // 題名や選択の場面で止まらないように、決定と「1」を押す
-  const runs = [[10, 0, 480, 270], [2, 32, 480, 270]]; for (let t = 12; t < n; t += 30) runs.push([28, held, 480, 270], [2, held | 64, 480, 270]);
+  const confirm = 32, chooseFirst = 64, runs = [[10, 0, 480, 270], [2, confirm, 480, 270]]; for (let t = 12; t < n; t += 30) runs.push([28, held, 480, 270], [2, held | chooseFirst, 480, 270]);
   return { seed: +(opt.seed ?? 1), ticks: n, runs };
 }
 async function session(p, tuning = {}) {
@@ -101,12 +100,12 @@ const commands = {
   },
   async page() {
     const size = (opt.size ?? '1280x960').match(/^(\d+)x(\d+)$/)?.slice(1).map(Number); if (!size) throw new Error('--size は 1280x960 のように書きます');
-    const exe = browser(), p = new Project(chooseGame(opt.game)), usual = path.join(root, '.igata/page'); let web, r;
-    if (!opt.out) fs.rmSync(usual, { recursive: true, force: true }); // 前の絵と取り違えない
+    const exe = browser(), p = new Project(chooseGame(opt.game)), shotsOfLastRun = path.join(root, '.igata/page'); let web, checked;
+    if (!opt.out) fs.rmSync(shotsOfLastRun, { recursive: true, force: true });
     try {
-      r = await p.start(() => { }); web = await serve(p, { port: 0 }); // 型エラーでも、画面でどう見えるかを撮る
-      if (!await drive({ exe, url: `http://localhost:${web.port}/`, script: rest.join(' ') || 'shot', out: path.resolve(opt.out ?? usual), size })) process.exitCode = 1;
-    } catch (e) { if (r && !r.ok) e.message += '\n' + typeErrors(p); throw e; } finally { web?.close(); p.compiler?.stop(); }
+      checked = await p.start(() => { }); web = await serve(p, { port: 0 });
+      if (!await drive({ exe, url: `http://localhost:${web.port}/`, script: rest.join(' ') || 'shot', out: path.resolve(opt.out ?? shotsOfLastRun), size })) process.exitCode = 1;
+    } catch (e) { if (checked && !checked.ok) e.message += '\n' + typeErrors(p); throw e; } finally { web?.close(); p.compiler?.stop(); }
   },
   async dist() {
     const p = await project(); await p.refine(); p.compiler.stop(); const dir = path.join(root, 'dist'); fs.mkdirSync(dir, { recursive: true });

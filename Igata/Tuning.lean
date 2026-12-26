@@ -35,8 +35,7 @@ private def value (s : Syntax) : CommandElabM Float := do
 
 elab_rules : command
   | `($[$doc:docComment]? tuning $m:ident where $fs:knobField*) => do
-    -- 1つだけの構造体は中身の小数そのものになり、runtime/glue.c から渡せない
-    if fs.size < 2 then throwErrorAt m "つまみは2つ以上書く"
+    if fs.size < 2 then throwErrorAt m "つまみは2つ以上書く。1つだけだと、画面から値を渡せない"
     let mut fields := #[]
     let mut names : Array Ident := #[]
     let mut reads : Array Term := #[]

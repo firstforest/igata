@@ -13,7 +13,6 @@ function keyOf(word) {
   return { code, key: code === 'Enter' ? 'Enter' : text ?? code, text, windowsVirtualKeyCode: numbers[code] ?? letter.charCodeAt(0) };
 }
 
-// 時計を止め、1ステップずつ進める。遅いPCでも、同じ操作なら同じ画面になる
 function holdClock() {
   let now = 0, id = 0; const queue = new Map(), channel = new MessageChannel(), waits = [];
   channel.port1.onmessage = () => waits.shift()();
@@ -67,8 +66,8 @@ class Tab {
     if (method === 'Runtime.exceptionThrown') { const d = params.exceptionDetails; this.heard.push({ bad: true, text: d.exception?.description ?? d.text }); }
     if (method === 'Page.windowOpen') this.opened = params.url;
     if (method === 'Runtime.consoleAPICalled') this.heard.push({ bad: ['error', 'assert'].includes(params.type), text: `${params.type}: ${params.args.map(a => a.value ?? a.description ?? a.type).join(' ')}` });
-    // 撮るたびに、ブラウザ自身が出す
-    if (method === 'Log.entryAdded' && !params.entry.text.includes('GL Driver Message')) this.heard.push({ bad: params.entry.level === 'error', text: `${params.entry.level}: ${params.entry.text} ${params.entry.url ?? ''}` });
+    const causedByShot = text => text.includes('GL Driver Message');
+    if (method === 'Log.entryAdded' && !causedByShot(params.entry.text)) this.heard.push({ bad: params.entry.level === 'error', text: `${params.entry.level}: ${params.entry.text} ${params.entry.url ?? ''}` });
   }
   send(method, params = {}) {
     const id = ++this.#serial;
@@ -95,8 +94,7 @@ async function portOf(child, dir) {
   }
   throw new Error('ブラウザが15秒で始まりませんでした');
 }
-// 本体が終わった後も、子のプロセスが少しの間書いている
-async function remove(dir) {
+async function removeOnceUnused(dir) {
   for (let i = 0; ; i++) try { return fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { if (i === 30) return console.error(`${dir} を消せませんでした(${e.code})`); await new Promise(ok => setTimeout(ok, 100)); }
 }
 
@@ -115,12 +113,10 @@ export async function drive({ exe, url, script, out, size: [width, height], log 
   let child, tab, count = 0;
   const key = (type, word) => { const { text, ...k } = keyOf(word); return tab.send('Input.dispatchKeyEvent', { type, ...k, ...(type === 'keyDown' && text ? { text } : {}) }); };
   const visit = async where => { const r = await tab.send('Page.navigate', { url: new URL(where, url).href }); if (r.errorText) throw new Error(`${where} を開けません(${r.errorText})`); await loaded(); };
-  // 移った直後は、前の画面が答えることがある
-  const loaded = async () => { for (; ;) try { await tab.call('ready'); return await tab.call('settle', 100); } catch (e) { if (!/navigated|context|igataPage/.test(e.message)) throw e; await new Promise(ok => setTimeout(ok, 20)); } };
-  // 長く進めても、応えが無いのと取り違えないように分ける
-  const advance = async n => { for (; n > 0; n -= 300) await tab.call('wait', Math.min(n, 300)); };
-  // 移ると消えるので、操作のたびに読む
-  let shown = ''; const watch = async () => { const { errors } = await tab.call('state'); if (errors && errors !== shown) tab.heard.push({ bad: true, text: `画面のエラー表示: ${errors}` }); shown = errors; };
+  const leavingOldPage = e => /navigated|context|igataPage/.test(e.message);
+  const loaded = async () => { for (; ;) try { await tab.call('ready'); return await tab.call('settle', 100); } catch (e) { if (!leavingOldPage(e)) throw e; await new Promise(ok => setTimeout(ok, 20)); } };
+  const stepsWithinTimeout = 300, advance = async n => { for (; n > 0; n -= stepsWithinTimeout) await tab.call('wait', Math.min(n, stepsWithinTimeout)); };
+  let shown = ''; const noteShownErrors = async () => { const { errors } = await tab.call('state'); if (errors && errors !== shown) tab.heard.push({ bad: true, text: `画面のエラー表示: ${errors}` }); shown = errors; };
   const natural = (word, what) => { if (!/^\d+$/.test(word ?? '')) throw new Error(`${what}を、0以上の整数で書きます`); return +word; };
   const shot = async name => {
     const file = path.join(out, `${name ?? String(++count).padStart(2, '0')}.png`), { cssContentSize: c } = await tab.send('Page.getLayoutMetrics');
@@ -149,22 +145,22 @@ export async function drive({ exe, url, script, out, size: [width, height], log 
   };
   for (const s of steps) if (!Object.hasOwn(acts, s.split(/\s+/)[0])) throw new Error(`「${s}」が分かりません。書けるのは次の物です。\n${verbs}`);
   fs.mkdirSync(out, { recursive: true }); const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'igata-'));
-  const quit = async () => { child?.kill('SIGKILL'); await child?.gone; await remove(dir); process.exit(130); };
+  const quit = async () => { child?.kill('SIGKILL'); await child?.gone; await removeOnceUnused(dir); process.exit(130); };
   for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, quit);
   try {
     child = launch(exe, dir); tab = await Tab.open(await portOf(child, dir));
     for (const area of ['Page', 'Runtime', 'Log', 'DOM']) await tab.send(area + '.enable');
     await tab.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
     await tab.send('Page.addScriptToEvaluateOnNewDocument', { source: `(${holdClock})()` });
-    await visit('/'); await watch();
+    await visit('/'); await noteShownErrors();
     for (const s of steps) {
       const [verb, ...words] = s.split(/\s+/);
-      try { await acts[verb](...words); await watch(); } catch (e) { e.message = `「${s}」で止まりました: ${e.message}`; await watch().catch(() => { }); await shot('failed').catch(() => { }); throw e; }
+      try { await acts[verb](...words); await noteShownErrors(); } catch (e) { e.message = `「${s}」で止まりました: ${e.message}`; await noteShownErrors().catch(() => { }); await shot('failed').catch(() => { }); throw e; }
     }
   } finally {
     for (const { text } of tab?.heard ?? []) log(text);
     await Promise.race([tab?.send('Browser.close').catch(() => { }), new Promise(ok => setTimeout(ok, 2000))]); child?.kill(); await child?.gone;
-    await remove(dir); for (const signal of ['SIGINT', 'SIGTERM']) process.off(signal, quit);
+    await removeOnceUnused(dir); for (const signal of ['SIGINT', 'SIGTERM']) process.off(signal, quit);
   }
   return !tab.heard.some(h => h.bad);
 }

@@ -22,10 +22,10 @@ def tone (w : Wave) (hz dur : Float) (vol : Float := 0.3) : Sound := slide w hz 
 def later (s : Sound) (sec : Float) : Sound := s.map fun v => { v with delay := v.delay + sec }
 def note (n : Float) : Float := 440 * Float.pow 2 ((n - 69) / 12)
 def arpeggio (w : Wave) (notes : List Float) (step dur : Float) (vol : Float := 0.25) : Sound :=
-  notes.zipIdx.flatMap fun (n, i) => (tone w (note n) dur vol).later (i.float * step)
+  notes.zipIdx.flatMap fun (n, i) => (tone w (note n) dur vol).later (i.fastFloat * step)
 
 private def curve (b : FloatArray) (c : Curve) : FloatArray :=
-  c.foldl (fun b (t, v) => (b.push t).push v) (b.push c.length.float)
+  c.foldl (fun b (t, v) => (b.push t).push v) (b.push c.length.fastFloat)
 def encode (sounds : List Sound) : FloatArray :=
   sounds.foldl (init := .empty) fun b s => s.foldl (init := b) fun b v =>
     let w : Float := match v.wave with | .sine => 0 | .square => 1 | .saw => 2 | .triangle => 3 | .noise => 4

@@ -6,7 +6,6 @@ import readline from 'node:readline';
 export const root = path.resolve(import.meta.dirname, '..');
 const at = (...p) => path.join(root, ...p);
 const work = at('.igata'), lib = path.join(work, 'lib'), gen = path.join(work, 'gen'), obj = path.join(work, 'obj');
-// 命令ごとに分け、dev と shot や same を同時に使えるようにする
 const runs = path.join(work, 'run'), mine = path.join(runs, String(process.pid));
 const alive = pid => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
 const exe = process.platform === 'win32' ? '.exe' : '';
@@ -27,20 +26,18 @@ const run = (cmd, args, opt = {}) => new Promise((ok, no) => {
 });
 const mtime = f => { try { return fs.statSync(f).mtimeMs; } catch { return 0; } };
 
-// どのブラウザでも同じ結果にするため、-msimd128 などは付けない
-const flags = ['--target=wasm32-unknown-emscripten', '-fPIC', '-DNDEBUG', '-w', '-mbulk-memory', '-nostdinc', '-fvisibility=default', '-ffp-contract=off',
+const portableFlags = ['--target=wasm32-unknown-emscripten', '-fPIC', '-DNDEBUG', '-w', '-mbulk-memory', '-nostdinc', '-fvisibility=default', '-ffp-contract=off',
   '-isystem', at('runtime/include'), '-isystem', at('runtime/include/libc'), '-isystem', path.join(lean, 'include', 'clang')];
 const levels = { quick: '-O0', good: '-O1' };
 const objects = level => path.join(obj, level), header = level => path.join(objects(level), 'lean.pch');
-const compile = (name, level, { dir = obj, c = path.join(gen, name + '.c'), signal } = {}) => run(tool('clang'), [...flags, levels[level], '-include-pch', header(level), '-c', c, '-o', path.join(dir, level, name + '.o')], { signal });
+const compile = (name, level, { dir = obj, c = path.join(gen, name + '.c'), signal } = {}) => run(tool('clang'), [...portableFlags, levels[level], '-include-pch', header(level), '-c', c, '-o', path.join(dir, level, name + '.o')], { signal });
 const compiling = new Set();
 function compileGame(name, level, signal) {
   const job = compile(name, level, { dir: mine, c: path.join(mine, name + '.c'), signal }), done = () => compiling.delete(job);
   compiling.add(job); job.then(done, done); return job;
 }
 
-// Leanは 0.0001 のような小数を、使うたびに計算し直すことがある
-function inlineFloatLiterals(dir, name) {
+function precomputeFloatLiterals(dir, name) {
   const f = path.join(dir, name + '.c'), src = fs.readFileSync(f, 'utf8'), known = new Map();
   for (const [, v, n, b] of src.matchAll(/^(v_\w+) = (?:lean_unsigned_to_nat\((\d+)u\)|([01]));$/gm)) known.set(v, known.has(v) && known.get(v) !== (n ?? b) ? null : n ?? b);
   const out = src.replace(/^(v_\w+ = )l_Float_ofScientific\((v_\w+), (v_\w+), (v_\w+)\);$/gm, (all, to, m, s, e) => {
@@ -67,7 +64,7 @@ async function buildParts(log) {
   const stampFile = path.join(work, 'toolchain.txt'), stamp = `${lean}\n${root}`;
   const fresh = fs.existsSync(stampFile) && fs.readFileSync(stampFile, 'utf8') === stamp;
   await Promise.all(Object.keys(levels).filter(l => !fresh || mtime(at('runtime/include/lean/lean.h')) > mtime(header(l)))
-    .map(l => run(tool('clang'), [...flags, levels[l], '-x', 'c-header', at('runtime/include/lean/lean.h'), '-o', header(l)])));
+    .map(l => run(tool('clang'), [...portableFlags, levels[l], '-x', 'c-header', at('runtime/include/lean/lean.h'), '-o', header(l)])));
   let dirty = !fresh;
   for (const m of engineParts) {
     const src = at(file(m) + '.lean'), olean = path.join(lib, file(m) + '.olean');
@@ -75,7 +72,7 @@ async function buildParts(log) {
       dirty = true; log(`エンジンを準備しています: ${m}`);
       const t = await run(tool('lean'), ['-o', olean, '-i', path.join(lib, file(m) + '.ilean'), '-c', path.join(gen, m + '.c'), src], { env: leanEnv });
       if (t.trim()) log(t.trim());
-      inlineFloatLiterals(gen, m);
+      precomputeFloatLiterals(gen, m);
     }
   }
   const stale = runtimeParts.filter(m => dirty || mtime(path.join(gen, m + '.c')) > mtime(path.join(objects('good'), m + '.o')));
@@ -106,7 +103,7 @@ export class Compiler {
   async #check(how) {
     const r = JSON.parse(await this.#ask(`${how} ${path.relative(this.game, mine).replaceAll('\\', '/')}`));
     for (const n of r.notes ?? []) if (n.file) n.file = path.relative(root, path.join(this.game, n.file)).replaceAll('\\', '/');
-    for (const m of r.changed ?? []) { inlineFloatLiterals(mine, m); this.#stale.add(m); }
+    for (const m of r.changed ?? []) { precomputeFloatLiterals(mine, m); this.#stale.add(m); }
     return r;
   }
 

@@ -16,7 +16,7 @@ const bits = { ArrowLeft: 1, KeyA: 1, ArrowRight: 2, KeyD: 2, ArrowUp: 4, KeyW: 
 const down = new Set(), tapped = new Set(); let pointer = { x: W / 2, y: H / 2 };
 const typing = e => e.target instanceof HTMLInputElement && e.target.type !== 'range';
 addEventListener('keydown', e => {
-  speaker.wake(); if (typing(e) || e.ctrlKey || e.metaKey) return;
+  speaker.wakeOnUserGesture(); if (typing(e) || e.ctrlKey || e.metaKey) return;
   if (e.code in bits) { down.add(e.code); tapped.add(e.code); if (e.target === document.body || e.target === canvas || e.code.startsWith('Arrow')) e.preventDefault(); return; }
   const act = { KeyP: 'toggle', Comma: 'prev', Period: 'next', KeyB: 'back', KeyL: 'loop' }[e.code]; if (act && !e.repeat || act === 'prev' || act === 'next') $(act).click();
 });
@@ -31,7 +31,7 @@ const lift = () => { touch = null; stick.clear(); down.delete('Space'); };
 canvas.addEventListener('pointermove', e => { aim(e); drag(e); });
 canvas.addEventListener('pointerdown', e => {
   if (e.pointerType === 'touch') { touch = { id: e.pointerId, x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); }
-  speaker.wake(); aim(e); canvas.focus(); down.add('Space'); tapped.add('Space'); });
+  speaker.wakeOnUserGesture(); aim(e); canvas.focus(); down.add('Space'); tapped.add('Space'); });
 addEventListener('pointerup', lift); addEventListener('pointercancel', lift);
 function read() { let held = 0; for (const k of [...down, ...stick, ...tapped]) held |= bits[k]; tapped.clear(); return { held, ...pointer }; }
 

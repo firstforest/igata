@@ -154,7 +154,6 @@ def giveTraits (s : Ident) (bs : Array (TSyntax ``bracketedBinder)) (ids : Array
       let vs ← t.fields.mapM fun f => `($(mkIdent (`_root_ ++ t.name ++ `Self ++ f)) r)
       `(let r := $r; { $it:ident with $[$fs:ident := $vs],* })
     let gets ← t.fields.mapM fun f => `(fun ($it : $ty) => $(dot `it f))
-    -- inline にすると、値をその場で書き換えられず、操作を直すたびに使う側も作り直しになる
     for a in t.actions do
       let xs ← (Array.range a.arity).mapM fun k => return mkIdent (.mkSimple s!"x{k}")
       let call ← `($(mkIdent (`_root_ ++ t.name ++ `Self ++ a.name)) $view $xs*)

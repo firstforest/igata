@@ -1,5 +1,4 @@
--- Nat.toFloat は大きな数も扱うので遅い
-@[inline] def Nat.float (n : Nat) : Float := n.toUInt32.toFloat
+@[inline] def Nat.fastFloat (n : Nat) : Float := n.toUInt32.toFloat
 
 namespace Igata
 
@@ -42,7 +41,6 @@ instance : HMul Vec2 Float Vec2 := ⟨Vec2.scale⟩
 @[inline] def mix (a b : Vec2) (t : Float) : Vec2 := ⟨a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t⟩
 end Vec2
 
-/-- 小数と違い、足す順番で結果が変わらない -/
 structure Nudge where
   x : Int32
   y : Int32
@@ -61,7 +59,6 @@ theorem add_assoc (a b c : Nudge) : a + b + c = a + (b + c) := by
   rw [Int32.add_assoc, Int32.add_assoc]
 end Nudge
 
-/-- 漏れのない一覧 -/
 class Listed (α : Type) where
   all : Array α
   complete : ∀ a, a ∈ all

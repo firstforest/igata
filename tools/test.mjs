@@ -5,16 +5,15 @@ import { inGame, inRoot } from './games.mjs';
 import { readTuning } from './dev.mjs';
 import { Runtime, Session, tuningValues } from '../host/core.js';
 
-const BUTTONS = 9;
+const DIRECTIONS = 4, BUTTONS = 9, HOLD_DIRECTION = 0.35, TAP_OTHERS = 0.03;
 
-// ゲームを知らずに押すので、向きは長く、ほかのボタンは短くまれに押す
 function* fumble(seed) {
   let s = Math.imul(seed, 0x9E3779B1) >>> 0;
   const random = () => { s = (s + 0x6D2B79F5) >>> 0; let t = Math.imul(s ^ s >>> 15, s | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   for (; ;) {
-    let held = 0; for (let b = 0; b < 4; b++) if (random() < 0.35) held |= 1 << b;
+    let held = 0; for (let b = 0; b < DIRECTIONS; b++) if (random() < HOLD_DIRECTION) held |= 1 << b;
     const x = Math.floor(random() * 961), y = Math.floor(random() * 541);
-    for (let n = 5 + Math.floor(random() * 60); n > 0; n--) { let tap = 0; for (let b = 4; b < BUTTONS; b++) if (random() < 0.03) tap |= 1 << b; yield { held: held | tap, x, y }; }
+    for (let n = 5 + Math.floor(random() * 60); n > 0; n--) { let tap = 0; for (let b = DIRECTIONS; b < BUTTONS; b++) if (random() < TAP_OTHERS) tap |= 1 << b; yield { held: held | tap, x, y }; }
   }
 }
 
@@ -28,8 +27,7 @@ export async function test(p, { replay, seed, plays, ticks, log = console.log })
     try { const r = f(); if (!said.length) return r; crashed = true; return `警告が出た\t${said[0]}`; } catch (e) { crashed = true; return `計算が止まった\t${said[0] ?? e.message ?? 'Leanの中の失敗(範囲の外の取り出しなど)'}`; }
   };
 
-  // 1ステップ進めて、破れた決まりを返す
-  const step = input => {
+  const stepAndFindBroken = input => {
     const before = s.state; at = s.tick + 1; s.game.retain(before);
     const broken = attempt(() => { s.step(input); return rt.string(s.game.broken(before, s.state)); });
     if (!crashed) s.game.release(before); return broken;
@@ -37,7 +35,7 @@ export async function test(p, { replay, seed, plays, ticks, log = console.log })
   const tell = (broken, tick) => { const [name, how] = broken.split('\t'); log(`✗ ${name}\n    ${tick}ステップ目: ${how}`); };
 
   if (replay) {
-    s.open(replay); while (!s.live) { const broken = step(); if (broken) { tell(broken, at); return false; } }
+    s.open(replay); while (!s.live) { const broken = stepAndFindBroken(); if (broken) { tell(broken, at); return false; } }
     log(`✓ 記録の${s.tick}ステップで、決まりは破れませんでした`); return true;
   }
 
@@ -51,11 +49,10 @@ export async function test(p, { replay, seed, plays, ticks, log = console.log })
 
   s.mustTune(values);
   const first = new Map(); let total = 0;
-  // 止まった後の状態は壊れているので、そこから先は遊ばない
   for (let k = 0; k < plays && !crashed; k++) {
     s.fresh(seed + k); const inputs = fumble(seed + k);
     while (s.tick < ticks) {
-      const broken = step(inputs.next().value); total++; if (!broken) continue;
+      const broken = stepAndFindBroken(inputs.next().value); total++; if (!broken) continue;
       const name = broken.split('\t')[0], known = first.get(name);
       if (!known || at < known.tick) first.set(name, { broken, tick: at, record: s.save() });
       break;

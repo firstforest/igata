@@ -19,7 +19,7 @@ def moveFoe (hero : Vec2) (g : @& Grid names) (r : Ref names) (e : Enemy.Alive) 
     | .spitter (.swell _) => .zero
     | .mender => to * ((if Vec2.dist hero e.pos > 260 then 1.0 else -0.6) * speed)
     | .bomb => to * (1.2 * speed)
-  let shove := g.awayFromCrowd r e.pos 20
+  let shove := g.awayFromCrowdUnboxed r e.pos 20
   e.moveTo (e.pos + v + e.carried + shove * push.val)
 
 def moveShot (foes : @& Crowd names Enemy.Alive) (g : @& Grid names) (s : Shot names) : Option (Shot names) × Option (Ref names) :=
@@ -76,22 +76,21 @@ def burnDown (fuses : Array Fuse) : Array Fuse × Array Vec2 :=
 def spew (foes : @& Crowd names Enemy.Alive) : Array Glob :=
   foes.items.filterMap fun e => e.spewing.map fun dir => { pos := e.pos, dir, left := 150 }
 
-/-- 動く -/
 def move (i : Input) : (b : Battle) → Scene b.names
   | { clock, hero, names, foes, props, nextName, cooldown, kills } =>
     let { shots, globs, pools, spears, fuses, glows, dying, gems, pops } := props
     let clock := clock + 1
     let hero := hero.steer i.direction
-    let near := Grid.build 20 foes
-    let foes := foes.mapRef (moveFoe hero.pos near)
+    let nearBeforeMove := Grid.build 20 foes
+    let foes := foes.mapRef (moveFoe hero.pos nearBeforeMove)
     let before := shots.size
-    let shots := if cooldown = 0 && names.size > 0 then fireAtNearest hero foes near shots else shots
+    let shots := if cooldown = 0 && names.size > 0 then fireAtNearest hero foes nearBeforeMove shots else shots
     let fired := shots.size > before
-    let (shots, struck) := moveShots foes near shots
+    let (shots, struck) := moveShots foes nearBeforeMove shots
     let (globs, splashed) := moveGlobs hero.pos globs
-    let (spears, pierced) := moveSpears (3 + 2 * hero.arsenal.spear.val) near (spears ++ throwSpear hero clock)
+    let (spears, pierced) := moveSpears (3 + 2 * hero.arsenal.spear.val) nearBeforeMove (spears ++ throwSpear hero clock)
     let (fuses, bursts) := burnDown fuses
-    { clock, hero, foes, near, landed := struck ++ splashed ++ pierced, bursts, fired, nextName, kills
+    { clock, hero, foes, nearBeforeMove, landed := struck ++ splashed ++ pierced, bursts, fired, nextName, kills
       cooldown := if fired then fireEvery.nat * 8 / (8 + 2 * hero.arsenal.haste.val) else cooldown - 1
       props := {
         shots, globs := globs ++ spew foes, spears, fuses, gems
