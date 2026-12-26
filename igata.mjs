@@ -6,14 +6,18 @@ import { spawn } from 'node:child_process';
 import { root } from './tools/build.mjs';
 import { Project, dev, serve, readTuning } from './tools/dev.mjs';
 import { chooseGame, inGame, inRoot, crossings } from './tools/games.mjs';
+import { drive, verbs } from './tools/page.mjs';
+import { test } from './tools/test.mjs';
 import { Runtime, Session, tuningValues } from './host/core.js';
 
 const help = `使い方: mise igata <命令>
 
   dev                       手元で動かす。出てくるアドレスをブラウザで開く。ゲームのコードを保存するとすぐ反映される
   check                     型と境目を検査し、図(model.md)を作り直す
+  test [記録] [--plays 回数] [--tick N]  筋書きと、いつでも成り立つことを確かめる(記録を渡すと、その記録だけ)
   run  [記録] [--tick N]     画面なしで進め、状態を文字で出す
   shot [記録] [--tick N] [--out 絵.png]  その時点の画面を画像にする
+  page [操作] [--out 場所] [--size 1280x960]  実際の画面を操作し、撮る(操作の書き方は下)
   same [記録] [--tick N]     2回再生して、結果が完全に一致するか確かめる
   bench [記録] [--set 名前=値,…]  つまみを変えて、1ステップの計算時間を測る
   dist                      そのまま公開できる形を dist/ に作る(--about で、公開先の検索用の説明を入れる)
@@ -22,15 +26,19 @@ const help = `使い方: mise igata <命令>
 
 記録は、画面の「記録を保存」でゲームの replays/ に入る。省くと、何も操作しないプレイになる。
   --hold ビット列  記録の代わりに、押し続けるボタンを数で指定する(左1 右2 上4 下8 発射16 決定32)
-  --seed N         乱数の種`;
+  --seed N         乱数の種
+
+page の操作は「;」で並べる。例: mise igata page "tap enter; hold right 60; film 3 10"
+${verbs}`;
 
 const args = process.argv.slice(2), command = args.shift(), opt = {}, rest = [];
 while (args.length) { const a = args.shift(); if (a.startsWith('--')) opt[a.slice(2)] = args.shift(); else rest.push(a); }
 const fail = e => { console.error(e.message ?? e); process.exitCode = 1; };
 
-async function project() {
-  const p = new Project(chooseGame(opt.game)), r = await p.start(() => { });
-  if (!r.ok) { p.compiler.stop(); throw new Error('型エラー\n' + p.state.notes.map(n => `${n.file}:${n.line}:${n.column} ${n.text}`).join('\n')); }
+const typeErrors = p => '型エラー\n' + p.state.notes.map(n => `${n.file}:${n.line}:${n.column} ${n.text}`).join('\n');
+async function project(extra) {
+  const p = new Project(chooseGame(opt.game), extra), r = await p.start(() => { });
+  if (!r.ok) { p.compiler.stop(); throw new Error(typeErrors(p)); }
   return p;
 }
 function record() {
@@ -58,6 +66,13 @@ const commands = {
   async dev() { const d = await dev({ game: chooseGame(opt.game), port: +(opt.port ?? 5180) }); process.on('SIGINT', () => { d.stop(); process.exit(); }); },
   async check() { const bad = crossings(); if (bad.length) throw new Error(bad.join('\n')); const p = await project(); p.compiler.stop(); for (const [f, s] of p.model.loopholes) console.log(`注意: ${f} が状態 ${s} をじかに作っています。図に載らない遷移です。`); console.log(`型の検査を通りました。図は ${inRoot(inGame(p.game, 'model.md'))} にあります。`); },
   run: () => headless(s => { const r = record(); s.open(r); s.seek(+(opt.tick ?? r.ticks)); console.log(s.dump().slice(0, +(opt.chars ?? 1e9))); console.error(`ステップ ${s.tick}  指紋 ${s.hash()}`); }),
+  async test() {
+    const count = (name, usual) => { const v = opt[name] ?? usual; if (!/^\d+$/.test(v) || +v < 1) throw new Error(`--${name} は、1以上の整数で書きます`); return +v; };
+    const seed = +(opt.seed ?? 1), plays = count('plays', 40), ticks = count('tick', 3000); if (!Number.isInteger(seed)) throw new Error('--seed は、整数で書きます');
+    if (!fs.existsSync(inGame(chooseGame(opt.game), 'Test'))) throw new Error('ゲームのフォルダに Test/ がありません');
+    const p = await project(['Test']);
+    try { await p.refine(); if (!await test(p, { replay: rest[0] && record(), seed, plays, ticks })) process.exitCode = 1; } finally { p.compiler.stop(); }
+  },
   same: () => headless(s => {
     const r = record(), n = +(opt.tick ?? r.ticks); s.open(r); s.seek(n); const a = s.hash(); s.seek(Math.max(0, n - 200)); s.seek(n); const b = s.hash(); s.restart(); s.seek(n); const c = s.hash();
     console.log(a === b && b === c ? `一致しました(${n}ステップ、指紋 ${a})` : `一致しません: 通し ${a} / 巻き戻し ${b} / 最初から ${c}`); if (a !== b || b !== c) process.exitCode = 1;
@@ -83,6 +98,15 @@ const commands = {
       });
       fs.writeFileSync(out, png); console.log(out);
     } finally { child?.kill(); web?.close(); p.compiler.stop(); setTimeout(() => { try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); } catch { } process.exit(); }, 500); }
+  },
+  async page() {
+    const size = (opt.size ?? '1280x960').match(/^(\d+)x(\d+)$/)?.slice(1).map(Number); if (!size) throw new Error('--size は 1280x960 のように書きます');
+    const exe = browser(), p = new Project(chooseGame(opt.game)), usual = path.join(root, '.igata/page'); let web, r;
+    if (!opt.out) fs.rmSync(usual, { recursive: true, force: true }); // 前の絵と取り違えない
+    try {
+      r = await p.start(() => { }); web = await serve(p, { port: 0 }); // 型エラーでも、画面でどう見えるかを撮る
+      if (!await drive({ exe, url: `http://localhost:${web.port}/`, script: rest.join(' ') || 'shot', out: path.resolve(opt.out ?? usual), size })) process.exitCode = 1;
+    } catch (e) { if (r && !r.ok) e.message += '\n' + typeErrors(p); throw e; } finally { web?.close(); p.compiler?.stop(); }
   },
   async dist() {
     const p = await project(); await p.refine(); p.compiler.stop(); const dir = path.join(root, 'dist'); fs.mkdirSync(dir, { recursive: true });

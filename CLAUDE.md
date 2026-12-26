@@ -20,6 +20,7 @@ Lean 4で書く、自分用の2Dブラウザゲームエンジン。始め方と
 - 状態は `machine`、種類をまたぐ性質は `trait` で書く。状態を作るのは `entry` と `transition` だけ。
 - 1ステップは `move → strike → suffer → turnOver → judge` の段で書き、段の間は `Stage` の型だけで渡す。前の段の物を直接読まない。
 - 当てる物は `Source` に、種類をまたいで受ける規則は `Victim` と `withstand` に足す。書き方は[docs/step.md](docs/step.md)。
+- 押せる画面は `Ui 操作` の値で書き、描画と判定を同じ値から作る。座標で判定しない。書き方は[docs/ui.md](docs/ui.md)。
 - 速さのための配列や番号は `Igata/` の中に隠し、`Crowd` と `Ref` の型を通して使う。
 - 型エラーを `sorry`、`partial` への逃げ、`!` 付きの取り出し、既定値で黙らせない。型かモデルを直す。
 
@@ -43,10 +44,12 @@ GUIエディタ、他人向けの汎用機能、通信対戦。
 
 ```
 mise igata check                       # 型と、図の作り直し
+mise igata test                        # 筋書きと、いつでも成り立つこと
 mise igata same --hold 1 --tick 2600   # 再生が一致するか
 ```
 
 - 規則を変えない整理では、`same` の指紋が前後で同じことを確かめる。
+- 規則を足したり直したりしたら、筋書きも足す。型で防げることは書かない。書き方は[docs/test.md](docs/test.md)。
 - モデルを変えたら、`model.md` の差分も見て、一緒にコミットする。
-- 見た目は `shot`、速さは `bench --set maxFoes=10000,spawnCount=200,spawnEvery=1` で確かめる。
+- 見た目は `shot`、`host/` と操作は `page`(出てきた絵を必ず見る)、速さは `bench --set maxFoes=10000,spawnCount=200,spawnEvery=1` で確かめる。
 - `tools/Serve.lean` を触る前に[docs/reload.md](docs/reload.md)、Leanの版を上げる前に[docs/lean-upgrade.md](docs/lean-upgrade.md)を読む。

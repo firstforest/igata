@@ -26,7 +26,7 @@ structure Source where
   imports : Array Name
 deriving Inhabited
 
-def pathOf (n : Name) : System.FilePath := s!"Game/{n.getString!}.lean"
+def pathOf (n : Name) : System.FilePath := s!"{n.getPrefix}/{n.getString!}.lean"
 
 def readSource (n : Name) : IO Source := do
   let text ← IO.FS.readFile (pathOf n)
@@ -52,6 +52,26 @@ def emit (n : Name) (env : Environment) : IO String := do
   let ctx : Core.Context := { fileName := "<emit>", fileMap := default }
   return (← (emitC n).toIO ctx { env }).1
 
+def placeOf (env : Environment) : Name → Position
+  | .anonymous => ⟨0, 0⟩
+  | n@(.str p _) | n@(.num p _) => ((declRangeExt.find? env n).map (·.range.pos)).getD (placeOf env p)
+
+-- ファイルをつないで検査するので、よそのファイルの `private` な作り方と欄を使っても、Leanは止めない。
+-- ほかの `private` はLeanが止め、補助の定義はLean自身が使い回すので、見ない
+def trespasses (path : String) (module : Name) (start env : Environment) : Array Json := Id.run do
+  let mut out := #[]
+  for (n, c) in env.constants.map₂.toList do
+    if start.constants.map₂.contains n || c.isTheorem || Meta.isMatcherCore env n then continue
+    let some v := c.value? (allowOpaque := true) | continue
+    for used in v.getUsedConstants do
+      if !(env.isConstructor used || env.isProjectionFn used) || !isPrivateName used || !start.constants.map₂.contains used || mkPrivateNameCore module (privateToUserName used) == used then continue
+      let place := placeOf env n
+      let what := match env.find? used with
+        | some (.ctorInfo i) => s!"{i.induct} をじかに作るか、分解しています。{i.induct} のあるファイルの関数か遷移を使います。"
+        | _ => s!"よそのファイルの private な欄 {privateToUserName used} を使っています。"
+      out := out.push (Json.mkObj [("file", path), ("line", place.line), ("column", place.column), ("severity", "error"), ("text", s!"{privateToUserName n} が、{what}")])
+  return out
+
 def check (src : Source) (start : Environment) (startStamp : Nat) (old : Option Piece) (stamp : Nat) : IO Piece := do
   let t0 ← IO.monoMsNow
   let path := (pathOf src.name).toString
@@ -64,7 +84,9 @@ def check (src : Source) (start : Environment) (startStamp : Nat) (old : Option 
   let msgs := snap.commandState.messages
   let notes ← msgs.toArray.mapM (message path)
   let env := snap.commandState.env
-  let ok := !msgs.hasErrors
+  let crossed := if msgs.hasErrors then #[] else trespasses path src.name start env
+  let notes := notes ++ crossed
+  let ok := !msgs.hasErrors && crossed.isEmpty
   return { name := src.name, source := src.text, start, snap, env, ok, notes, ms := (← IO.monoMsNow) - t0, stamp, startStamp, code := ← if ok then emit src.name env else pure "" }
 
 def isGame (env : Environment) (n : Name) : Bool := (env.getModuleIdxFor? n).isNone && (env.find? n).isSome
@@ -216,7 +238,12 @@ def contract : List (Name × String) := [
   (`Game.heard, "Array Game.Cue → FloatArray"),
   (`Game.dump, "Game.World → String")]
 
-def checkContract (us : Array Piece) : IO (Array Json) := do
+-- mise igata test の時だけ要る
+def testContract : List (Name × String) := [
+  (`Test.scenario, "Game.Tuning → UInt32 → String"),
+  (`Test.broken, "Game.Tuning → Game.World → Game.World → Array Game.Cue → String")]
+
+def checkContract (contract : List (Name × String)) (us : Array Piece) : IO (Array Json) := do
   let mut out := #[]
   for (n, ty) in contract do
     let found := us.find? fun u => (u.env.find? n).isSome
@@ -387,6 +414,8 @@ def staleReason (d : Diff) (p : Piece) : IO (Option String) := do
 
 structure State where
   base : Environment
+  /-- `Game` のほかに検査するフォルダ -/
+  extra : List String := []
   trunk : Array Piece := #[]
   leaves : Array Piece := #[]
   stamp : Nat := 0
@@ -422,8 +451,8 @@ partial def await (stop : IO Bool) (t : Task (Except IO.Error α)) : IO (Option 
 
 def build (st : State) (out : System.FilePath) (whole : Bool) (stop : IO Bool) : IO (State × Json) := do
   let before := st -- 途中までの結果を残すと、次の使い回しができなくなる
-  let files ← System.FilePath.readDir "Game"
-  let names := files.filterMap fun f => if f.fileName.endsWith ".lean" then some (`Game ++ .mkSimple (f.fileName.dropEnd 5).toString) else none
+  let names ← ("Game" :: st.extra).toArray.flatMapM fun (dir : String) => do
+    return (← System.FilePath.readDir ⟨dir⟩).filterMap fun f => if f.fileName.endsWith ".lean" then some (.str (.mkSimple dir) (f.fileName.dropEnd 5).toString) else none
   let all ← (names.qsort Name.lt).mapM readSource
   let isTrunk (s : Source) := all.any (·.imports.contains s.name)
   let trunkSrc ← match order all (all.filter isTrunk |>.map (·.name)).toList #[] with
@@ -505,7 +534,7 @@ def build (st : State) (out : System.FilePath) (whole : Bool) (stop : IO Bool) :
     if !bad.isEmpty then return (st, failure bad)
   st := { st with leaves := leafSrc.filterMap fun s => st.leaves.find? (·.name == s.name) }
   let us := st.trunk ++ st.leaves
-  let extra ← checkContract us
+  let extra ← checkContract (contract ++ if st.extra.contains "Test" then testContract else []) us
   if !extra.isEmpty then return (st, failure extra)
   let t0 ← IO.monoMsNow
   let (env, last) := endOf st trunkSrc.size
@@ -528,14 +557,14 @@ def build (st : State) (out : System.FilePath) (whole : Bool) (stop : IO Bool) :
     ("model", st.model), ("settled", settled), ("why", toJson why), ("ms", Json.mkObj (times.map fun (n, t) => (n, toJson t)).toList)])
 end Serve
 
-unsafe def main : IO Unit := do
+unsafe def main (extra : List String) : IO Unit := do
   let some home := (← IO.appPath).parent >>= (·.parent) | throw (.userError "Leanの場所が分からない")
   initSearchPath home
   enableInitializersExecution
   let stdin ← IO.getStdin
   let stdout ← IO.getStdout
   let base ← importModules (loadExts := true) #[{ module := `Init }, { module := `Igata }] {} (trustLevel := 0)
-  let mut st : Serve.State := { base := Serve.withoutLeanCode base }
+  let mut st : Serve.State := { base := Serve.withoutLeanCode base, extra }
   stdout.putStrLn "{\"ready\":true}"; stdout.flush
   -- settle の途中でも次の命令に気づけるよう、別の糸で読む
   let waiting ← IO.mkRef (#[] : Array String)

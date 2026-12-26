@@ -1,5 +1,6 @@
 import Game.Move
 import Game.Settle
+import Game.Screen
 namespace Game
 open Igata
 
@@ -27,22 +28,17 @@ def stepBattle (t : Tuning) (b : Battle) (i : Input) : Rand (Outcome × Array Cu
   return (outcome, cuesOf scene toll gained outcome)
 
 def stepPhase (t : Tuning) (p : Phase) (i : Input) : Rand (Phase × Array Cue) := do
-  let go := i.pressed .confirm || i.pressed .fire
   match p with
-  | .title s => return if go then (.playing s.begin, #[.start]) else (.title s, #[])
+  | .title s => return match s.screen.pressed i with
+    | some .start => (.playing s.begin, #[.start])
+    | none => (.title s, #[])
   | .playing s =>
     let (o, cues) ← stepBattle t s.battle i
     return ((s.advance o).any, cues)
-  | .choosing s =>
-    let pick : Option (Offers → Upgrade) :=
-      if i.pressed .one then some (·.a) else if i.pressed .two then some (·.b) else if i.pressed .three then some (·.c)
-      else if i.pressed .fire && i.pointer.y > 200 && i.pointer.y < 360 then
-        some (if i.pointer.x < 360 then (·.a) else if i.pointer.x < 600 then (·.b) else (·.c))
-      else none
-    match pick with
-    | some f => return (.playing (s.choose f), #[.choose])
-    | none => return (.choosing s, #[])
-  | .over s => return if go then (.title s.retry, #[]) else (.over s, #[])
+  | .choosing s => return match s.screen.pressed i with
+    | some pick => (.playing (s.choose pick), #[.choose])
+    | none => (.choosing s, #[])
+  | .over s => return if i.pressed .confirm || i.pressed .fire then (.title s.retry, #[]) else (.over s, #[])
 
 @[export game_init] def init (seed : UInt32) : World := { rng := ⟨seed⟩, phase := .title .boot }
 
