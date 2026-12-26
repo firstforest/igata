@@ -1,4 +1,5 @@
 @[inline] def Nat.fastFloat (n : Nat) : Float := n.toUInt32.toFloat
+@[inline] def Fin.next? {n : Nat} (i : Fin n) : Option (Fin n) := if h : i.val + 1 < n then some ⟨i.val + 1, h⟩ else none
 
 namespace Igata
 

@@ -25,47 +25,58 @@ def ailmentTint [Victim α] (a : α) (base : Color) : Color :=
 
 def foeTint (e : Enemy.Alive) (base : Color) : Color := if e.flash > 0 then paper else ailmentTint e base
 
-def drawFoe (hero : Vec2) (e : Enemy.Alive) : Draw Unit := do
-  let face := (hero - e.pos).angle
-  match e.body with
+def drawBody (pos : Vec2) (body : Body) (face : Float) (tint : Color → Color) : Draw Unit := do
+  match body with
   | .grunt =>
-    circle e.pos 11 (foeTint e foeColor)
-    circle (e.pos + Vec2.polar 4 face) 3.5 ink
+    circle pos 11 (tint foeColor)
+    circle (pos + Vec2.polar 4 face) 3.5 ink
   | .swift =>
-    polygon 3 e.pos 13 (foeTint e 0xff9f1c) face
+    polygon 3 pos 13 (tint 0xff9f1c) face
   | .brute act =>
     match act with
     | .windup w =>
       let k := 1 - w.left.val.fastFloat / 36
-      segment e.pos (e.pos + w.aim * (156 * k)) 22 (rose.fade 0.22)
-      box e.pos ⟨34 - 6 * k, 34 + 6 * k⟩ (foeTint e 0xd7263d) 6 face
-    | .dash d => box e.pos ⟨46, 26⟩ (foeTint e 0xff3b3b) 8 d.dir.angle
-    | .rest _ => box e.pos ⟨32, 32⟩ (foeTint e 0x7b3b52) 6 face
-    | .approach _ => box e.pos ⟨34, 34⟩ (foeTint e 0xa4243b) 6 face
-    circle (e.pos + Vec2.polar 7 face) 5 ink
+      box pos ⟨34 - 6 * k, 34 + 6 * k⟩ (tint 0xd7263d) 6 face
+    | .dash d => box pos ⟨46, 26⟩ (tint 0xff3b3b) 8 d.dir.angle
+    | .rest _ => box pos ⟨32, 32⟩ (tint 0x7b3b52) 6 face
+    | .approach _ => box pos ⟨34, 34⟩ (tint 0xa4243b) 6 face
+    circle (pos + Vec2.polar 7 face) 5 ink
   | .spitter spit =>
     let swell := match spit with | .swell s => 1 - s.left.val.fastFloat / 30 | .prowl _ => 0
-    circle e.pos (13 + 7 * swell) (foeTint e 0x6a994e)
-    circle (e.pos + Vec2.polar (8 + 5 * swell) face) (4 + 3 * swell) ink
+    circle pos (13 + 7 * swell) (tint 0x6a994e)
+    circle (pos + Vec2.polar (8 + 5 * swell) face) (4 + 3 * swell) ink
   | .mender =>
-    circle e.pos 13 (foeTint e 0xe8f1f2)
-    box e.pos ⟨14, 4⟩ rose
-    box e.pos ⟨4, 14⟩ rose
+    circle pos 13 (tint 0xe8f1f2)
+    box pos ⟨14, 4⟩ rose
+    box pos ⟨4, 14⟩ rose
   | .bomb =>
-    circle e.pos 13 (foeTint e 0x3d405b)
-    circle (e.pos + ⟨0, -13⟩) 4 gold
+    circle pos 13 (tint 0x3d405b)
+    circle (pos + ⟨0, -13⟩) 4 gold
+
+def drawOmen (e : Enemy.Alive) : Draw Unit :=
+  match e.body with
+  | .brute (.windup w) => segment e.pos (e.pos + w.aim * (156 * (1 - w.left.val.fastFloat / 36))) 22 (rose.fade 0.22)
+  | _ => pure ()
+
+def drawFoe (hero : Vec2) (e : Enemy.Alive) : Draw Unit := do
+  drawOmen e
+  drawBody e.pos e.body (hero - e.pos).angle (foeTint e)
 
 def drawFuse (f : Fuse) : Draw Unit := circle f.pos (12 + f.left.val.fastFloat) (gold.fade 0.7)
 
 def drawSpear (s : Spear names) : Draw Unit := segment (s.pos - s.dir * (22 : Float)) (s.pos + s.dir * (22 : Float)) 6 paper
 
-def drawDying (d : Enemy.Dying) : Draw Unit := do
-  let k := d.left.val.fastFloat / 16
+def collapse : Change := .grow 1.3 0.3 ++ .fade 1 0
+def ringOut : Change := .grow 0.3 1.3 ++ .fade 1 0
+def shardOut (goal : Vec2) : Change := .slide .zero goal ++ .grow 1 0
+
+def drawDying (hero : Vec2) (d : Enemy.Dying) : Draw Unit := do
   let r := match d.was with | .brute _ => 34 | .spitter _ => 24 | .bomb => 26 | _ => 18
-  circle d.pos (r * (1.3 - k)) (paper.fade k) (5 * k)
+  posed (collapse.during d.age .speedUp) d.pos do drawBody d.pos d.was (hero - d.pos).angle fun _ => paper
+  posed (ringOut.during d.age .slowDown) d.pos do circle d.pos r paper 4
   for i in [0:5] do
-    let a := i.fastFloat * 1.2566 + d.pos.x
-    circle (d.pos + Vec2.polar (r * 1.6 * (1 - k)) a) (4 * k) (rose.fade k)
+    let goal := Vec2.polar (r * 1.6) (i.fastFloat * 1.2566 + d.pos.x)
+    posed ((shardOut goal).during d.age .slowDown) d.pos do circle d.pos 4 rose
 
 def drawShot (s : Shot names) : Draw Unit := do
   let c := if s.hit.chill then ice else if s.hit.venom > 0 then toxic else gold
@@ -115,7 +126,7 @@ def drawBattle (b : Battle) : Draw Unit := do
   for g in b.props.gems do
     if onScreen eye g then polygon 4 g.pos (if g.worth.val > 1 then 9 else 5) (if g.worth.val > 1 then gold else mint) (b.clock.fastFloat * 0.04)
   for d in b.props.dying do
-    if onScreen eye d then drawDying d
+    if onScreen eye d then drawDying eye d
   for e in b.foes.items do
     if onScreen eye e then drawFoe eye e
   drawHero b
@@ -156,7 +167,7 @@ def drawWorld (w : World) : Draw Unit := do
   | .playing s => drawBattle s.battle; drawHud s.battle
   | .choosing s =>
     drawBattle s.battle; drawHud s.battle
-    rect .zero ⟨960, 540⟩ (ink.fade 0.7)
+    posed (dim.pose s.age) center do rect .zero ⟨960, 540⟩ (ink.fade 0.7)
     s.screen.draw
   | .over s =>
     drawBattle s.battle; drawHud s.battle

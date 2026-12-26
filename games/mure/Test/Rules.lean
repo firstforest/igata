@@ -59,6 +59,11 @@ def battle : Script World Cue Battle := do
   let some b := Phase.battle? (← world).phase | throw "戦いが始まっていない"
   return b
 
+def choosing : Script World Cue (Option Phase.Choosing) :=
+  return match (← world).phase with | .choosing c => some c | _ => none
+
+def press (b : Button) : Input := { held := b.mask, fresh := b.mask, pointer := .zero }
+
 def grunt (pos : Vec2) (hp : Pos := 4) : Enemy.Alive := .spawn pos .grunt hp
 
 def scenarios : Array Scenario := #[
@@ -105,9 +110,27 @@ def scenarios : Array Scenario := #[
       expect (← battle).hero.level.val = 2
       wait 30
       hold [.one] 1
+      expect (← choosing).isNone
       let clock := (← battle).clock
       wait 1
       expect (← battle).clock = clock + 1 },
+  { name := "強化は、カードが見えるまで押せず、見えたら動いている間も押せる"
+    start := arena (gems := #[{ pos := .zero, worth := 8 }])
+    script := do
+      waitFor "レベルが上がる" 2 fun _ cues => cues.contains .levelUp
+      wait 5
+      hold [.three] 1
+      expect (← choosing).isSome
+      wait 8
+      hold [.three] 1
+      expect (← choosing).isNone },
+  { name := "止まってから押せる形では、動いている間は押せない"
+    start := arena
+    script := do
+      let button : Ui Pick Unit := Ui.moving (Change.fade 0 1 |>.over 10 |>.after 5) 14 .onceSettled (card .a .more)
+      expect (button.pressed (press .one)).isNone
+      let button : Ui Pick Unit := Ui.moving (Change.fade 0 1 |>.over 10 |>.after 5) 15 .onceSettled (card .a .more)
+      expect (button.pressed (press .one)).isSome },
   { name := "体力が尽きると負け、決定で題名へ戻る"
     start := arena #[grunt ⟨10, 0⟩ 1000]
     script := do

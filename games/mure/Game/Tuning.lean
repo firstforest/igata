@@ -22,6 +22,8 @@ tuning Tuning where
   push : 0 .. 1 := 0.35
   /-- 画面の寄り -/
   zoom : 0.4 .. 2.5 := 1.0
+  /-- カードの登場の長さ(ステップ) -/
+  cardSteps : 1 .. 60 := 14
   /-- 地面の色 -/
   ground : color := 0x141c2f
   /-- 主人公の色 -/

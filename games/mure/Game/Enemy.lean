@@ -87,9 +87,11 @@ machine Enemy where
     /-- 被弾の光 -/
     flash : Nat
   /-- 死亡演出 -/
-  state Dying has Located, Timed where
+  state Dying has Located where
     /-- 倒れた種類 -/
     was : Body
+    /-- 倒れてから -/
+    age : Fin 16
   /-- 現れる -/
   entry spawn (pos : Vec2) (body : Body) (hp : Pos) : Alive :=
     { pos, body, health := .full hp, poison := none, frost := none, burn := none, drift := .zero, flash := 0 }
@@ -114,12 +116,12 @@ machine Enemy where
   /-- 傷と毒を受ける -/
   transition suffer (e : Alive) (hit : Hit) (clock : Nat) : Alive | Dying :=
     match withstand e hit clock with
-    | none => .dying { pos := e.pos, left := 16, was := e.body }
+    | none => .dying { pos := e.pos, was := e.body, age := 0 }
     | some e => .alive { e with flash := if hit.power > 0 then 5 else e.flash - 1 }
   /-- 消えていく -/
   transition fade (d : Dying) : Dying | gone :=
-    match d.tick with
-    | some d => .dying d
+    match d.age.next? with
+    | some age => .dying { d with age }
     | none => .gone
 
 def Enemy.Alive.spewing (e : Enemy.Alive) : Option Vec2 :=
