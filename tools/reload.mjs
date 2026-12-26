@@ -97,6 +97,18 @@ const changes = [
   { name: 'variable', change: swap('Use', '(extra : Nat)', '(extra : String)'), wrong: ['Use', ''] },
   { name: 'つまみ', change: swap('Tuning', '広さ -/\n  width : 0 .. 9 := 3', '広さ -/\n  width : 0 .. 9 := 3\n  /-- 重さ -/\n  weight : 0 .. 9 := 1') },
   { name: 'ファイルを足す', change: files => swap('Step', 'grow step1', 'grow more')(swap('Step', 'import Game.World', 'import Game.World\nimport Game.More')({ ...files, More: file(['Game.Base'], 'def more : Nat := 3') })) },
+  { name: 'ほかのファイルで使う記法', change: both(swap('Base', 'macro "seven"', 'infixl:65 " +++ " => Nat.add\n\nmacro "seven"'), swap('Use', ':= seven', ':= seven +++ 1')) },
+  { name: '記法の前にある型の間違い', change: both(swap('Base', 'spare : Nat := 4', 'spare : Nat := "x"'), swap('Use', 'def useSeven : Nat := seven', 'infixl:65 " +++ " => Nat.add\n\ndef useSeven : Nat := seven +++ 1')), wrong: ['Base', ''] },
+  { name: 'simpの付いた間違い', change: swap('Base', '@[simp] theorem', '@[simp] theorem bad : spare = 9 := rfl\n\n@[simp] theorem'), wrong: ['Base', ''] },
+  { name: 'インスタンスの間違い', change: swap('Use', 'section', 'instance odd : Inhabited Input := 3\n\nsection'), wrong: ['Use', ''] },
+  { name: '型の間違いと、広く効く変更', change: both(swap('Base', 'unused : Nat := 5', 'unused : Nat := "x"'), swap('Base', '`(7)', '`(8)')), wrong: ['Base', ''] },
+  { name: '前提の変更と、広く効く変更', before: swap('Base', '@[simp] theorem', 'theorem doubled : twice 1 = 2 := rfl\n\n@[simp] theorem'), change: both(swap('Base', 'n * 2', 'n * 3'), swap('Base', '`(7)', '`(8)')), wrong: ['Base', ''] },
+  { name: '広く効く変更を続ける', before: both(swap('Base', 'spare : Nat := 4', 'spare : Nat := 70'), swap('Base', '`(7)', '`(8)')), change: swap('Base', '`(8)', '`(9)') },
+  { name: '外へ出す名前', change: both(swap('Base', 'def step1', '@[noinline, export game_added] def added (n : Nat) : Nat := n + 1\n\ndef step1'), swap('Step', 'grow step1', 'grow (added 1)')) },
+  { name: '例の前提', before: swap('Use', 'section', 'example : limit < 9 := by decide\n\nsection'), change: swap('Base', 'limit : Nat := 8', 'limit : Nat := 20'), wrong: ['Use', ''] },
+  { name: '計算して確かめる前提', before: swap('Use', 'section', '#guard twice 1 == 2\n\nsection'), change: swap('Base', 'n * 2', 'n * 3'), wrong: ['Use', ''] },
+  { name: '後から付ける属性', before: swap('Use', 'section', 'theorem four : twice 2 = 4 := by rfl\n\nsection'), change: swap('Base', 'class Scored', 'attribute [irreducible] twice\n\nclass Scored'), wrong: ['Use', ''] },
+  { name: '途中で切れたimport', change: swap('Use', 'import Game.Base', 'import Game.Base\nimport'), wrong: ['Use', ''] },
 ];
 
 function write(dir, files) {
@@ -109,13 +121,15 @@ const mistake = r => r.notes.find(n => n.severity === 'error');
 const found = r => { const n = mistake(r); return n ? `${n.file}:${n.line} ${n.text}` : JSON.stringify(r); };
 
 async function through(wards, home) {
-  const dir = path.join(home, `wards${wards}`), files = fixture(wards), results = new Map(); write(dir, files);
+  const dir = path.join(home, `wards${wards}`), files = fixture(wards), results = new Map(); write(dir, swap('Look', 'def heard', 'def unheard')(files));
   const compiler = new Compiler(dir); await compiler.start();
-  const same = async () => { const whole = await compiler.whole(); return whole.ok && !whole.changed.length ? null : whole.ok ? `全体の検査と、${whole.changed.join('、')} の結果が違う` : `全体の検査だけが間違いを見つけた: ${found(whole)}`; };
+  const same = async () => { const quick = await compiler.settled(); if (!quick.ok) return `裏の検査だけが間違いを見つけた: ${found(quick)}`; const whole = await compiler.afresh(); return whole.ok && !whole.changed.length ? null : whole.ok ? `全体の検査と、${whole.changed.join('、')} の結果が違う` : `全体の検査だけが間違いを見つけた: ${found(whole)}`; };
   try {
-    const first = await compiler.check(); if (!first.ok) throw new Error(found(first));
-    for (const { name, change, wrong } of changes) {
-      write(dir, change(files)); const r = await compiler.check(); let problem;
+    if ((await compiler.check()).ok) throw new Error('約束の宣言が無いのに通った');
+    write(dir, files); const first = await compiler.check(); if (!first.ok) throw new Error(found(first));
+    for (const { name, before = x => x, change, wrong } of changes) {
+      const start = before(files); if (start !== files) { write(dir, start); const r = await compiler.check(), odd = r.ok ? await same() : found(r); if (odd) { results.set(name, { problem: `準備で、${odd}` }); continue; } }
+      write(dir, change(start)); const r = await compiler.check(); let problem;
       if (wrong) problem = r.ok ? '間違いを見落とした' : mistake(r).file.endsWith(`${wrong[0]}.lean`) && mistake(r).text.includes(wrong[1]) ? null : `違う間違いを知らせた: ${found(r)}`;
       else problem = r.ok ? await same() : `間違いは無いのに止まった: ${found(r)}`;
       results.set(name, { checked: r.checked, problem });

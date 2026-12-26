@@ -113,7 +113,8 @@ export class Compiler {
   }
 
   check() { return this.#check('build'); }
-  whole() { return this.#check('settle'); }
+  settled() { return this.#check('settle'); }
+  afresh() { return this.#check('afresh'); }
 
   async build() { this.#building = true; try { return await this.#rebuild(); } finally { this.#building = false; } }
   async #rebuild() {

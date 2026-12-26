@@ -9,6 +9,7 @@ structure Source where
   name : Name
   text : String
   imports : Array Name
+  mistakes : Array (Position × String) := #[]
 deriving Inhabited
 
 def pathOf (n : Name) : System.FilePath := s!"{n.getPrefix}/{n.getString!}.lean"
@@ -16,7 +17,9 @@ def pathOf (n : Name) : System.FilePath := s!"{n.getPrefix}/{n.getString!}.lean"
 def readSource (known : Std.HashMap Name Source) (n : Name) : IO Source := do
   let text := (← IO.FS.readFile (pathOf n)).crlfToLf
   if let some s := known[n]? then if s.text == text then return s
-  let (header, _, _) ← Parser.parseHeader (Parser.mkInputContext text (pathOf n).toString)
+  let (header, _, log) ← Parser.parseHeader (Parser.mkInputContext text (pathOf n).toString)
+  let mistakes ← (log.toArray.filter (·.severity matches .error)).mapM fun m => return (m.pos, (← m.data.toString).trimAscii.toString)
+  if !mistakes.isEmpty then return { name := n, text, imports := #[], mistakes }
   return { name := n, text, imports := (HeaderSyntax.imports header).map (·.module) }
 
 structure Note where
@@ -43,7 +46,7 @@ structure Part where
   aliases : Array (Name × Name) := #[]
   traits : String := ""
   modifiers : String := ""
-  isLocal : Bool := false
+  isAmbient : Bool := false
   scope : Option String := none
   bodyFree : Bool := false
 
@@ -86,7 +89,16 @@ def modifiers (stx : Syntax) : String :=
     let one (s : Syntax) := (s.reprint.getD "").trimAscii.toString
     one stx[0] ++ if stx[1].isOfKind ``Parser.Command.instance then one stx[1][0] ++ one stx[1][2] else ""
 
-def isLocal (stx : Syntax) : Bool := (stx.find? (·.isOfKind ``Parser.Term.local)).isSome
+def isAmbient (stx : Syntax) : Bool :=
+  stx.isOfKind ``Parser.Command.attribute || (stx.find? (·.isOfKind ``Parser.Term.local)).isSome
+
+partial def constantsWritten (st : Command.State) (stx : Syntax) : Array Name :=
+  let sc := st.scopes.head!
+  let rec go (stx : Syntax) (out : Array Name) : Array Name := match stx with
+    | .ident _ _ n _ => (ResolveName.resolveGlobalName st.env sc.opts sc.currNamespace sc.openDecls n).foldl (fun out (c, _) => out.push c) out
+    | .node _ _ args => args.foldl (fun out a => go a out) out
+    | _ => out
+  go stx #[]
 
 def options : Options := (Elab.async.set {} false).set `linter.all false
 
@@ -124,13 +136,13 @@ unsafe def elaborate (plan : Plan) (file : Name) (ictx : Parser.InputContext) (s
   let known := (Igata.Model.traits before.env).size
   return {
     id, file, start, text, tick, added, decls, notes, after := { after with messages := {} },
-    uses := (added.flatMap usesOf).foldl (fun (s : NameSet) n => s.insert n) {} |>.toArray,
+    uses := (if added.isEmpty then constantsWritten after stx else added.flatMap usesOf).foldl (fun (s : NameSet) n => s.insert n) {} |>.toArray,
     words := (wordsOf text).foldl (fun (s : Std.HashSet String) w => s.insert w) {} |>.toArray,
     code := ← if failed || decls.isEmpty then pure "" else emitPart (.str `Part s!"n{id}") after.env decls,
     knobs := (Igata.Model.knobs after.env).extract (Igata.Model.knobs before.env).size,
     offers := offers plan before.env after.env, aliases := newAliases before.env after.env,
     traits := toString (repr ((Igata.Model.traits after.env).extract known)),
-    modifiers := modifiers stx, isLocal := isLocal stx, scope := if scopeOf before == scopeOf after then none else some (scopeOf after) }
+    modifiers := modifiers stx, isAmbient := isAmbient stx || !(strangers plan before.env after.env).isEmpty, scope := if scopeOf before == scopeOf after then none else some (scopeOf after) }
 
 def isGame (env : Environment) (n : Name) : Bool := (env.getModuleIdxFor? n).isNone && (env.find? n).isSome
 
@@ -380,7 +392,7 @@ def mentionsLean (c : ConstantInfo) : Bool := c.type.getUsedConstants.any (·.ge
 
 def reachAlone (p : Part) : Reach :=
   let shapes := p.added.any (· matches .inductInfo _)
-  if p.isLocal || (p.offers.any (· > 0) && (!shapes || p.added.any mentionsLean)) then .all
+  if p.isAmbient || (p.offers.any (· > 0) && (!shapes || p.added.any mentionsLean)) then .all
   else if p.scope.isSome then .file else .named
 
 def reachOf (old new : Part) : Reach :=
@@ -389,7 +401,7 @@ def reachOf (old new : Part) : Reach :=
   let retyped := new.added.any fun c => match old.added.find? (·.name == c.name) with
     | none => Meta.isInstanceCore new.after.env c.name
     | some o => (o.type != c.type && (Meta.isInstanceCore new.after.env c.name || (!shapes && c matches .thmInfo _))) || (mentionsLean c && o.value? != c.value?)
-  if old.offers != new.offers || old.traits != new.traits || old.isLocal || new.isLocal || (offering && (retyped || new.added.isEmpty || old.modifiers != new.modifiers)) then .all
+  if old.offers != new.offers || old.traits != new.traits || old.isAmbient || new.isAmbient || (offering && (retyped || new.added.isEmpty || old.modifiers != new.modifiers)) then .all
   else if old.scope != new.scope then .file
   else .named
 
@@ -491,15 +503,15 @@ def note (file text : String) : Json := noteJson file 0 0 "error" text
 
 structure Files where
   sources : Std.HashMap Name Source
-  inputs : IO.Ref (Std.HashMap Name (Parser.InputContext × Parser.ModuleParserState × MessageLog))
+  inputs : IO.Ref (Std.HashMap Name (Parser.InputContext × Parser.ModuleParserState))
 
 def Files.source (fs : Files) (n : Name) : Source := fs.sources.getD n default
-def Files.input (fs : Files) (n : Name) : IO (Parser.InputContext × Parser.ModuleParserState × MessageLog) := do
+def Files.input (fs : Files) (n : Name) : IO (Parser.InputContext × Parser.ModuleParserState) := do
   if let some i := (← fs.inputs.get)[n]? then return i
   let ictx := Parser.mkInputContext (fs.source n).text (pathOf n).toString
-  let (_, ps, log) ← Parser.parseHeader ictx
-  fs.inputs.modify (·.insert n (ictx, ps, log))
-  return (ictx, ps, log)
+  let (_, ps, _) ← Parser.parseHeader ictx
+  fs.inputs.modify (·.insert n (ictx, ps))
+  return (ictx, ps)
 
 def notesOf (fs : Files) (ps : Array Part) : IO (Array Json) :=
   ps.flatMapM fun p => do
@@ -527,7 +539,7 @@ def title (p : Part) : String :=
 
 def heartbeats : Nat := 20000000
 
-def State.passes (st : State) (id : Nat) : Bool := (st.part id).any fun p => passesKernel (p.added.foldl withConstant st.opaques) heartbeats p.added
+def State.passes (st : State) (id : Nat) : Bool := (st.part id).any fun p => if p.added.isEmpty then p.uses.isEmpty else passesKernel (p.added.foldl withConstant st.opaques) heartbeats p.added
 
 def State.settleBodies (st : State) (touched : Array Nat) (gone : Array Name) : State := Id.run do
   let now := touched.filterMap st.part
@@ -553,11 +565,10 @@ unsafe def checkInOrder (st : State) (fs : Files) (order : Array Name) (rank : N
   let mut fresh : Array Nat := #[]
   let mut used : Std.HashSet Nat := {}
   for f in order.extract firstFile do
-    let (ictx, header, headerLog) ← fs.input f
+    let (ictx, header) ← fs.input f
     let mut cs := opening env f
     let mut at_ := header
-    let mut log := headerLog
-    if let some p := last then if p.file == f then cs := { p.after with env }; at_ := resumeAt p.stop; log := {}
+    if let some p := last then if p.file == f then cs := { p.after with env }; at_ := resumeAt p.stop
     let mut failed : Array Part := #[]
     repeat
       if ← stop then
@@ -575,7 +586,7 @@ unsafe def checkInOrder (st : State) (fs : Files) (order : Array Name) (rank : N
         waiting := waiting.insert f (queue.drop (k + 1))
       else moved := true
       st := { st with tick := st.tick + 1 }
-      let new ← elaborate st.plan f ictx stx (log ++ parsed) start next.pos.byteIdx cs id st.tick
+      let new ← elaborate st.plan f ictx stx parsed start next.pos.byteIdx cs id st.tick
       work := { work with checked := work.checked + 1 }
       if new.failed then failed := failed.push new
       match was.bind fun (id, _) => st.part id with
@@ -587,11 +598,11 @@ unsafe def checkInOrder (st : State) (fs : Files) (order : Array Name) (rank : N
           st := (st.put new).index (some p) (some new) id; fresh := fresh.push id
       | none => st := (st.put new).index none (some new) id; fresh := fresh.push id
       line := line.push id; used := used.insert id
-      cs := new.after; env := cs.env; at_ := next; log := {}; last := some new
+      cs := new.after; env := cs.env; at_ := next; last := some new
       if Parser.isTerminalCommand stx then break
     if !failed.isEmpty then
       let notes ← notesOf fs failed
-      if intact.whole then return .failed intact notes false
+      if intact.whole then return .failed intact notes (intact.exact < rank)
       let bad := failed.map (·.id)
       let good := line.extract 0 ((line.findIdx? bad.contains).getD 0)
       let mut kept := { st with line := good, exact := good.size, files := order }
@@ -642,7 +653,7 @@ def align (st : State) (fs : Files) (ranks : Std.HashMap Nat Nat) : IO (Except N
     if kept.all (fun p => startsAt source p.start p.text) && (kept.back?.map Part.stop) == some source.utf8ByteSize then
       plans := { plans with slots := plans.slots ++ kept.map fun p => (Slot.keep p.id p.start, f) }
       before := olds.back?; continue
-    let (ictx, header, _) ← fs.input f
+    let (ictx, header) ← fs.input f
     let mut pos := header.pos.byteIdx
     let mut i := 0
     let mut pending : Array (Nat × String) := #[]
@@ -732,7 +743,9 @@ unsafe def checkByPart (st : State) (fs : Files) (plans : Plans) : IO Outcome :=
     while !todo.isEmpty do
       let rank := todo.min!
       todo := todo.erase rank
-      if let some (r, why) := broad then if r ≤ rank then return .rest st { work with marks, why := work.why.push s!"{why} ← 広く効く" } r why
+      if broad.any (·.1 ≤ rank) then
+        todo := todo.insert rank
+        break
       let id := line[rank]!
       let old := st.part id
       let (file, start, text) := (texts[id]?).getD ((old.map fun p => (p.file, p.start, p.text)).getD (.anonymous, 0, ""))
@@ -741,9 +754,11 @@ unsafe def checkByPart (st : State) (fs : Files) (plans : Plans) : IO Outcome :=
           (p.uses.find? marks.typed.contains |>.map fun n => s!"型 {n}") <|> (p.uses.find? marks.code.contains |>.map fun n => s!"展開 {n}")
           <|> (p.words.find? marks.words.contains |>.map fun w => s!"名前 {w}") | continue
       let before := st.stateBefore ranks rank file
-      let (ictx, _, _) ← fs.input file
+      let (ictx, _) ← fs.input file
       let (stx, stop, parsed) := parse ictx { before with env := before.env.setMainModule file } (resumeAt start)
-      if stop.pos.byteIdx != start + text.utf8ByteSize then return .rest st { work with marks } rank "区切りが変わった"
+      if stop.pos.byteIdx != start + text.utf8ByteSize then
+        if !failed.isEmpty then break
+        return .rest { st with exact := min st.exact firstTouched } { work with marks } rank "区切りが変わった"
       st := { st with tick := st.tick + 1 }
       let new ← elaborate st.plan file ictx stx parsed start stop.pos.byteIdx before id st.tick
       firstTouched := min firstTouched rank
@@ -785,10 +800,14 @@ unsafe def checkByPart (st : State) (fs : Files) (plans : Plans) : IO Outcome :=
         unless p.bodyFree do verify := verify.insert (ranks.getD u 0)
         for c in p.names do unless bodies.contains c do bodies := bodies.insert c; front := front.push c
     for rank in verify do
+      if broad.any (·.1 ≤ rank) then break
       let some p := st.at rank | continue
       work := { work with verified := work.verified + 1 }
-      unless passesKernel (kernelOf (st.envAfter ranks rank)) heartbeats p.added do
+      unless !p.added.isEmpty && passesKernel (kernelOf (st.envAfter ranks rank)) heartbeats p.added do
         must := must.insert p.id "核の検査に通らない"; todo := todo.insert rank
+    if let some (r, why) := broad then
+      if r < line.size && todo.all (r ≤ ·) then
+        return .rest { st with exact := min st.exact firstTouched } { work with marks, why := work.why.push s!"{why} ← 広く効く" } r why
     if todo.isEmpty then break
   return .done { st with exact := min st.exact firstTouched } { work with marks }
 
@@ -797,12 +816,14 @@ unsafe def finish (st : State) (fs : Files) (out : System.FilePath) (work : Work
   let size := st.line.size
   let env := if size == 0 then st.base else st.envAfter st.ranks (size - 1)
   let parts := st.line.filterMap st.part
+  let failed := parts.filter Part.failed
+  if !failed.isEmpty then return (st, failure (← notesOf fs failed))
   let missing := [`Game.World, `Game.Tuning].filter fun n => (env.find? n).isNone
   let broken ← if missing.isEmpty then checkContract (contract ++ if st.foldersBesidesGame.contains "Test" then testContract else []) env else pure #[s!"{missing} が見つからない"]
   if !broken.isEmpty then return (st, failure (broken.map (note "" ·)))
   let settled := st.exact == size
   if !work.marks.isEmpty || st.model.isNull then st := { st with fingerprint := fingerprint env `Game.World }
-  if settled then st := { st with model := ← modelJson env }
+  if settled || st.model.isNull then st := { st with model := ← modelJson env }
   else st := { st with model := st.model.setObjVal! "knobs" (knobsJson (parts.flatMap (·.knobs))) }
   let mut changed := #[]
   for f in st.files do
@@ -829,6 +850,8 @@ unsafe def build (st : State) (out : System.FilePath) (whole : Bool) (stop : IO 
   let names ← ("Game" :: st.foldersBesidesGame).toArray.flatMapM fun (dir : String) => do
     return (← System.FilePath.readDir ⟨dir⟩).filterMap fun f => if f.fileName.endsWith ".lean" then some (.str (.mkSimple dir) (f.fileName.dropEnd 5).toString) else none
   let sources ← (names.qsort Name.lt).mapM (readSource st.sources)
+  let mistakes := sources.flatMap fun s => s.mistakes.map fun (at_, text) => noteJson (pathOf s.name).toString at_.line at_.column "error" text
+  if !mistakes.isEmpty then return (st, failure mistakes)
   let sameImports := sources.size == st.sources.size && sources.all fun s => (st.sources[s.name]?).any (·.imports == s.imports)
   let order ← if sameImports then pure st.order else match inOrderOfImports sources with
     | .error e => return (st, failure #[note "Game" e])
@@ -843,7 +866,7 @@ unsafe def build (st : State) (out : System.FilePath) (whole : Bool) (stop : IO 
       let rank := if whole || !st.whole then min agreed st.exact else agreed
       if st.whole && st.files == order && rank == st.line.size then pure (.done st {}) else inOrder st rank {}
     else match ← align st fs st.ranks with
-      | .error rank => inOrder st rank { why := #["構文を読むには前の宣言が要る"] }
+      | .error rank => inOrder st (min rank (agreement st fs order)) { why := #["構文を読むには前の宣言が要る"] }
       | .ok plans => checkByPart st fs plans
   let outcome ← match outcome with
     | .rest st work rank why => inOrder st rank { work with why := work.why.push why }
@@ -894,10 +917,11 @@ unsafe def main (foldersBesidesGame : List String) : IO Unit := do
       if ← closed.get then break
       IO.sleep 1; continue
     let words := (line.splitOn " ").toArray
-    let whole := words[0]! == "settle"
+    let afresh := words[0]! == "afresh"
+    let whole := afresh || words[0]! == "settle"
     let stop : IO Bool := if whole then return !(← waiting.get).isEmpty else return false
     let reply ← try
-        let (s, j) ← Serve.build st (line.drop (words[0]!.length + 1)).toString whole stop
+        let (s, j) ← Serve.build (if afresh then { st with exact := 0 } else st) (line.drop (words[0]!.length + 1)).toString whole stop
         st := s; pure j
       catch e => pure (Serve.failure #[Serve.note "" (toString e)])
     stdout.putStrLn reply.compress; stdout.flush

@@ -13,6 +13,7 @@ inductive Carry | entries | scoped | structures
 structure Plan where
   raw : Array (EnvExtension EnvExtensionState)
   carry : Array (Extension × Carry)
+  strange : Array Extension
 
 def listed : List Name := [`Lean.aliasExtension, `Lean.classExtension, `Lean.Meta.Match.Extension.extension, `Lean.Meta.defaultInstanceExtension,
   `Igata.Model.traitExt, `Igata.Model.holderExt, `Igata.Model.machineExt, `Igata.Model.knobExt, `Igata.Model.tuningExt]
@@ -29,11 +30,18 @@ def mkPlan : IO Plan := do
     else if listed.contains p.name then some (p, .entries)
     else if privateToUserName p.name == `Lean.structureExt then some (p, .structures)
     else none
-  return { raw, carry }
+  let parametric := [exportAttr.ext.name, Compiler.implementedByAttr.ext.name]
+  let strange := (← persistentEnvExtensionsRef.get).filter fun p =>
+    p.toEnvExtension.replay?.isNone && !carry.any (·.1.name == p.name) && !parametric.contains p.name && privateToUserName p.name != `Lean.namespacesExt
+  return { raw, carry, strange }
 
 unsafe def same (a b : EnvExtensionState) : Bool := ptrAddrUnsafe a == ptrAddrUnsafe b
 
 def newOf (new old : List α) : List α := (new.take (new.length - old.length)).reverse
+
+unsafe def strangers (plan : Plan) (old new : Environment) : Array Name :=
+  plan.strange.filterMap fun p =>
+    if same (p.getState (asyncMode := .local) old) (p.getState (asyncMode := .local) new) then none else some p.name
 
 structure Delta where
   exts : Array (Environment → Environment) := #[]
@@ -58,6 +66,11 @@ unsafe def deltaOf (plan : Plan) (old new : Environment) (added : Array Constant
       | .scoped => unsafeCast (newOf (unsafeCast b : ScopedEnvExtension.StateStack NonScalar NonScalar NonScalar).newEntries (unsafeCast a : ScopedEnvExtension.StateStack NonScalar NonScalar NonScalar).newEntries)
       | .structures => names.filterMap fun n => (getStructureInfo? new n).map unsafeCast
     unless es.isEmpty do exts := exts.push fun dest => es.foldl (fun dest e => p.modifyState (asyncMode := .local) (log := .unlogged) dest (p.addEntryFn · e)) dest
+  for a in [exportAttr, Compiler.implementedByAttr] do
+    let given := (a.ext.getState (asyncMode := .local) new).2
+    let had := (a.ext.getState (asyncMode := .local) old).2
+    let changed := given.foldl (init := #[]) fun out n v => if had.contains n then out else out.push (n, v)
+    unless changed.isEmpty do exts := exts.push fun dest => changed.foldl (fun dest e => a.ext.modifyState (asyncMode := .local) (log := .unlogged) dest fun (l, m) => (e.1 :: l.erase e.1, m.insert e.1 e.2)) dest
   let known := ((hidden% Lean.Namespace Lean.namespacesExt).getState old).map₂
   let spaces := ((hidden% Lean.Namespace Lean.namespacesExt).getState new).map₂.foldl (init := #[]) fun out n _ => if known.contains n then out else out.push n
   unless spaces.isEmpty do exts := exts.push fun dest => spaces.foldl (·.registerNamespace ·) dest
@@ -103,7 +116,12 @@ def withoutAliases (env : Environment) (gone : Array (Name × Name)) : Environme
 def graft (env : Environment) (deltas : Array Delta) : Environment := Id.run do
   if deltas.isEmpty then return env
   let alive := deltas.foldl (fun (s : NameSet) d => d.names.foldl (·.insert ·) s) {}
-  let mut env := withoutAliases env (deltas.flatMap (·.goneAliases))
+  let forget (env : Environment) (a : ParametricAttribute Name) (names : List Name) : Environment :=
+    let (l, m) := a.ext.getState (asyncMode := .local) env
+    let stale := names.filter m.contains
+    if stale.isEmpty then env else a.ext.setState env (stale.foldl (·.erase ·) l, stale.foldl (·.erase ·) m)
+  let mut env := deltas.foldl (fun env d => [exportAttr, Compiler.implementedByAttr].foldl (forget · · (d.names ++ d.gone.toList)) env) env
+  env := withoutAliases env (deltas.flatMap (·.goneAliases))
   for d in deltas do env := d.exts.foldl (fun env f => f env) env
   let k := without (kernelOf env) ((deltas.flatMap (·.gone)).filter (!alive.contains ·))
   let k := deltas.foldl (fun k d => d.added.foldl withConstant k) k
