@@ -1,14 +1,6 @@
-import Game.World
+import Game.Screen
 namespace Game
 open Igata Draw
-
-def ink : Color := 0x0d1321
-def gold : Color := 0xffd166
-def mint : Color := 0x5eead4
-def rose : Color := 0xff6b81
-def ice : Color := 0x9bdcff
-def toxic : Color := 0x9be564
-def paper : Color := 0xf4f1e8
 
 def onScreen [Located α] (t : Tuning) (eye : Vec2) (a : α) : Bool :=
   let p := Located.pos a
@@ -150,28 +142,20 @@ def drawHud (b : Battle) : Draw Unit := do
   text s!"たおした数 {b.kills}" ⟨940, 24⟩ 16 paper .right
   text s!"敵 {b.names.size}  弾 {b.props.shots.size}" ⟨940, 46⟩ 13 (paper.fade 0.6) .right
 
-def drawOffers (o : Offers) : Draw Unit := do
-  rect .zero ⟨960, 540⟩ (ink.fade 0.7)
-  text "強化をえらぶ" ⟨480, 150⟩ 34 gold
-  for (u, i) in [o.a, o.b, o.c].zipIdx do
-    let p : Vec2 := ⟨240 + i.float * 240, 280⟩
-    box p ⟨210, 130⟩ 0x24304f 14
-    box p ⟨210, 130⟩ mint 14 (outline := 2)
-    text (toString (i + 1)) (p + ⟨0, -34⟩) 22 mint
-    text u.label (p + ⟨0, 12⟩) 22 paper
-
 def drawWorld (t : Tuning) (w : World) : Draw Unit := do
   clear t.ground
   match w.phase with
-  | .title _ =>
+  | .title s =>
     screen
     for i in [0:12] do
       circle (center + Vec2.polar 190 (i.float * 0.5236)) 10 (t.foeColor.fade 0.8)
     circle center 26 t.heroColor
-    text "むれ" (center + ⟨0, -90⟩) 64 paper
-    text "Enterか、クリックではじめる" (center + ⟨0, 100⟩) 20 gold
+    s.screen.draw
   | .playing s => drawBattle t s.battle; drawHud s.battle
-  | .choosing s => drawBattle t s.battle; drawHud s.battle; drawOffers s.offers
+  | .choosing s =>
+    drawBattle t s.battle; drawHud s.battle
+    rect .zero ⟨960, 540⟩ (ink.fade 0.7)
+    s.screen.draw
   | .over s =>
     drawBattle t s.battle; drawHud s.battle
     rect .zero ⟨960, 540⟩ (ink.fade 0.7)

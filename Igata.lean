@@ -4,6 +4,7 @@ import Igata.Traits
 import Igata.Crowd
 import Igata.Grid
 import Igata.Draw
+import Igata.Ui
 import Igata.Sound
 import Igata.Model
 import Igata.Tuning
