@@ -44,7 +44,7 @@ def stepPhase (p : Phase) (i : Input) : Rand (Phase × Array Cue) := do
 
 @[export game_init] def init (seed : UInt32) : World := { rng := ⟨seed⟩, phase := .title .boot }
 
-@[export game_step] def step (w : World) (i : Input) : World × Array Cue :=
+@[export game_step] def step [Tuning] (w : World) (i : Input) : World × Array Cue :=
   let { rng, phase } := w
   let ((phase, cues), rng) := stepPhase phase i rng
   ({ rng, phase }, cues)

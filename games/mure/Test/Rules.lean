@@ -115,6 +115,6 @@ def scenarios : Array Scenario := #[
 
 def suite : Suite World Cue := { step, laws, scenarios }
 
-@[export test_scenario] def scenario (k : UInt32) : String := suite.run k
-@[export test_broken] def broken (before after : World) (cues : Array Cue) : String := (suite.broken before after cues).getD ""
+@[export test_scenario] def scenario [Tuning] (k : UInt32) : String := suite.run k
+@[export test_broken] def broken [Tuning] (before after : World) (cues : Array Cue) : String := (suite.broken before after cues).getD ""
 end Test

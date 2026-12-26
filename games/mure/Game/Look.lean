@@ -165,5 +165,5 @@ def drawWorld (w : World) : Draw Unit := do
     text s!"たおした数 {s.battle.kills}" ⟨480, 290⟩ 24 paper
     text "Enterか、クリックでもどる" ⟨480, 340⟩ 18 gold
 
-@[export game_draw] def look (w : World) : FloatArray := render (drawWorld w)
+@[export game_draw] def look [Tuning] (w : World) : FloatArray := render (drawWorld w)
 end Game
