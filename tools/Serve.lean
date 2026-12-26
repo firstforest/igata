@@ -509,6 +509,8 @@ def build (st : State) (out : System.FilePath) (whole : Bool) (stop : IO Bool) :
   if !extra.isEmpty then return (st, failure extra)
   let t0 ← IO.monoMsNow
   let (env, last) := endOf st trunkSrc.size
+  let hidden := [`Game.World, `Game.Tuning].filter fun n => (env.find? n).isNone
+  if !hidden.isEmpty then return (st, failure #[note "Game" s!"{hidden} は、ほかのファイルから読み込まれるファイルに置く"])
   -- 使い回し中は型の構成が前と同じ。説明文は settle で読み直す
   if checkedUpTo == trunkSrc.size && (st.model.isNull || st.modelStamp != last) then
     st := { st with model := ← modelJson env, modelStamp := last, fingerprint := fingerprint env `Game.World }
@@ -521,6 +523,7 @@ def build (st : State) (out : System.FilePath) (whole : Bool) (stop : IO Bool) :
   times := times.push ("rest", (← IO.monoMsNow) - t0)
   let settled := checkedUpTo == trunkSrc.size && st.leaves.all (·.startStamp == last)
   return (st, Json.mkObj [("ok", true), ("notes", toJson (us.flatMap (·.notes))), ("changed", toJson changed),
+    ("hears", toJson ((us.find? fun u => u.env.contains `Game.heard && !u.start.contains `Game.heard).map (·.name.toString))),
     ("order", toJson (us.map (·.name.toString))), ("fingerprint", if st.fingerprint.2 then toJson (toString st.fingerprint.1) else Json.null),
     ("model", st.model), ("settled", settled), ("why", toJson why), ("ms", Json.mkObj (times.map fun (n, t) => (n, toJson t)).toList)])
 end Serve

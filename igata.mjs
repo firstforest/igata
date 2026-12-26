@@ -5,19 +5,22 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { root } from './tools/build.mjs';
 import { Project, dev, serve, readTuning } from './tools/dev.mjs';
+import { chooseGame, inGame, inRoot, crossings } from './tools/games.mjs';
 import { Runtime, Session, tuningValues } from './host/core.js';
 
 const help = `使い方: node igata.mjs <命令>
 
-  dev                       手元で動かす。出てくるアドレスをブラウザで開く。Game/ を保存するとすぐ反映される
-  check                     型を検査し、図(model.md)を作り直す
+  dev                       手元で動かす。出てくるアドレスをブラウザで開く。ゲームのコードを保存するとすぐ反映される
+  check                     型と境目を検査し、図(model.md)を作り直す
   run  [記録] [--tick N]     画面なしで進め、状態を文字で出す
   shot [記録] [--tick N] [--out 絵.png]  その時点の画面を画像にする
   same [記録] [--tick N]     2回再生して、結果が完全に一致するか確かめる
-  bench [記録] [--foes N]    1ステップの計算時間を測る
+  bench [記録] [--set 名前=値,…]  つまみを変えて、1ステップの計算時間を測る
   dist                      そのまま公開できる形を dist/ に作る(--about で、公開先の検索用の説明を入れる)
 
-記録は、画面の「記録を保存」で replays/ に入る。省くと、何も操作しないプレイになる。
+  --game 名前      games/ の中のゲーム。1つしか無ければ省ける
+
+記録は、画面の「記録を保存」でゲームの replays/ に入る。省くと、何も操作しないプレイになる。
   --hold ビット列  記録の代わりに、押し続けるボタンを数で指定する(左1 右2 上4 下8 発射16 決定32)
   --seed N         乱数の種`;
 
@@ -26,21 +29,21 @@ while (args.length) { const a = args.shift(); if (a.startsWith('--')) opt[a.slic
 const fail = e => { console.error(e.message ?? e); process.exitCode = 1; };
 
 async function project() {
-  const p = new Project(), r = await p.start(() => { });
+  const p = new Project(chooseGame(opt.game)), r = await p.start(() => { });
   if (!r.ok) { p.compiler.stop(); throw new Error('型エラー\n' + p.state.notes.map(n => `${n.file}:${n.line}:${n.column} ${n.text}`).join('\n')); }
   return p;
 }
 function record() {
   if (rest[0]) return JSON.parse(fs.readFileSync(rest[0], 'utf8'));
   const n = +(opt.tick ?? 600), held = +(opt.hold ?? 0);
-  // 強化を選ぶ画面で止まらないように、「1」をときどき押す
+  // 題名や選択の場面で止まらないように、決定と「1」を押す
   const runs = [[10, 0, 480, 270], [2, 32, 480, 270]]; for (let t = 12; t < n; t += 30) runs.push([28, held, 480, 270], [2, held | 64, 480, 270]);
   return { seed: +(opt.seed ?? 1), ticks: n, runs };
 }
 async function session(p, tuning = {}) {
   await p.refine();
   const rt = await Runtime.load(fs.readFileSync(path.join(root, 'runtime/rt.wasm'))), s = new Session(rt);
-  await s.load(p.wasm.get(p.state.url), p.state.fingerprint, tuningValues(p.model.knobs, { ...readTuning(), ...tuning })); return s;
+  await s.load(p.wasm.get(p.state.url), p.state.fingerprint, tuningValues(p.model.knobs, { ...readTuning(p.game), ...tuning })); return s;
 }
 async function headless(use, tuning) { const p = await project(); try { await use(await session(p, tuning), p); } finally { p.compiler.stop(); } }
 
@@ -52,15 +55,15 @@ function browser() {
 }
 
 const commands = {
-  async dev() { const d = await dev({ port: +(opt.port ?? 5180) }); process.on('SIGINT', () => { d.stop(); process.exit(); }); },
-  async check() { const p = await project(); p.compiler.stop(); for (const [f, s] of p.model.loopholes) console.log(`注意: ${f} が状態 ${s} をじかに作っています。図に載らない遷移です。`); console.log('型の検査を通りました。図は model.md にあります。'); },
+  async dev() { const d = await dev({ game: chooseGame(opt.game), port: +(opt.port ?? 5180) }); process.on('SIGINT', () => { d.stop(); process.exit(); }); },
+  async check() { const bad = crossings(); if (bad.length) throw new Error(bad.join('\n')); const p = await project(); p.compiler.stop(); for (const [f, s] of p.model.loopholes) console.log(`注意: ${f} が状態 ${s} をじかに作っています。図に載らない遷移です。`); console.log(`型の検査を通りました。図は ${inRoot(inGame(p.game, 'model.md'))} にあります。`); },
   run: () => headless(s => { const r = record(); s.open(r); s.seek(+(opt.tick ?? r.ticks)); console.log(s.dump().slice(0, +(opt.chars ?? 1e9))); console.error(`ステップ ${s.tick}  指紋 ${s.hash()}`); }),
   same: () => headless(s => {
     const r = record(), n = +(opt.tick ?? r.ticks); s.open(r); s.seek(n); const a = s.hash(); s.seek(Math.max(0, n - 200)); s.seek(n); const b = s.hash(); s.restart(); s.seek(n); const c = s.hash();
     console.log(a === b && b === c ? `一致しました(${n}ステップ、指紋 ${a})` : `一致しません: 通し ${a} / 巻き戻し ${b} / 最初から ${c}`); if (a !== b || b !== c) process.exitCode = 1;
   }),
   async bench() {
-    const n = +(opt.foes ?? 0), tuning = n ? { maxFoes: n, spawnCount: 200, spawnEvery: 1 } : {};
+    const tuning = Object.fromEntries((opt.set ?? '').split(',').filter(Boolean).map(s => { const [name, value] = s.split('='); return [name, +value]; }));
     await headless(s => {
       const r = record(); s.open(r); const warm = Math.min(s.log.length - 1, 300); s.seek(warm); const t = [];
       while (!s.live) { const a = performance.now(); s.step(); t.push(performance.now() - a); } t.sort((a, b) => a - b);
@@ -85,7 +88,7 @@ const commands = {
     const p = await project(); await p.refine(); p.compiler.stop(); const dir = path.join(root, 'dist'); fs.mkdirSync(dir, { recursive: true });
     for (const f of ['core.js', 'gl.js', 'audio.js', 'main.js', 'style.css', 'model.css', 'model.js', 'shape.js', 'dagre.min.js', 'dagre.LICENSE.txt']) fs.copyFileSync(path.join(root, 'host', f), path.join(dir, f));
     fs.copyFileSync(path.join(root, 'runtime/rt.wasm'), path.join(dir, 'runtime.wasm')); fs.writeFileSync(path.join(dir, 'game.wasm'), p.wasm.get(p.state.url));
-    const first = { url: 'game.wasm', runtime: 'runtime.wasm', knobs: p.model.knobs, tuning: readTuning(), fingerprint: p.state.fingerprint };
+    const first = { url: 'game.wasm', runtime: 'runtime.wasm', knobs: p.model.knobs, tuning: readTuning(p.game), fingerprint: p.state.fingerprint };
     const page = (name, key, value, more = '') => fs.writeFileSync(path.join(dir, name), fs.readFileSync(path.join(root, 'host', name), 'utf8')
       .replace('</title>', () => '</title>' + more).replace('<script', () => `<script>window.${key} = ${JSON.stringify(value).replaceAll('<', '\\u003c')}</script>\n<script`));
     page('index.html', 'IGATA', first, opt.about ? `\n<meta name="claude:search" content="${opt.about.replaceAll('"', '&quot;')}">` : ''); page('model.html', 'IGATA_MODEL', p.model);

@@ -1,9 +1,9 @@
 # Igata
 
-Lean 4で書く、2Dブラウザゲームエンジンです。題材のゲーム「むれ」が `Game/` に入っています。
+Lean 4で書く、2Dブラウザゲームエンジンです。試作のゲーム「むれ」が `games/mure/` に入っています。
 
 - **ありえない状態を型で防ぎます。** 死亡中の敵に毒を与えるコードも、消えた敵を狙う弾も、コンパイルが通りません。これを、速さやほかの都合より優先します。
-- **図でレビューできます。** 状態と遷移、何が何を持つかの図を、コードから[自動で作ります](model.md)。
+- **図でレビューできます。** 状態と遷移、何が何を持つかの図を、コードから[自動で作ります](games/mure/model.md)。
 - **保存すると、遊んでいる状態のまま画面が変わります。**
 - **同じ操作なら、必ず同じ結果になります。** 巻き戻し、リプレイ、画面なしの実行ができます。
 
@@ -32,7 +32,7 @@ elanを使わないなら、[Leanのzip](https://github.com/leanprover/lean4/rel
 
 ## 試す
 
-ゲームを始めて、次を直して保存します。
+ゲームを始めて、`games/mure/` の次の所を直して保存します。
 
 | 直す所 | 起こること |
 |---|---|
@@ -48,16 +48,26 @@ elanを使わないなら、[Leanのzip](https://github.com/leanprover/lean4/rel
 ```
 入力、乱数の種
       ↓
-Game/(純粋なLean)   モデル ← 進行、見た目、音
+games/名前/Game/(純粋なLean)   モデル ← 進行、見た目、音
       ↓ 図形と音の一覧
-host/(ブラウザ)     描画、音、記録と巻き戻し
+host/(ブラウザ)                 描画、音、記録と巻き戻し
 ```
 
-上から順に読みます。
+ゲームはエンジンを使い、エンジンはゲームを知りません。逆向きの依存は `check` が見つけます。
+
+**エンジン**
 
 | 場所 | 役目 |
 |---|---|
-| [`model.md`](model.md) | モデルの図。画面では `/model.html` |
+| `Igata/` | ゲームが使うLeanの部品 |
+| `host/` | ブラウザ側 |
+| `tools/`、`runtime/`、`igata.mjs` | コンパイル、wasm、命令 |
+
+**ゲーム「むれ」**(`games/mure/`)。上から順に読みます。
+
+| 場所 | 役目 |
+|---|---|
+| [`model.md`](games/mure/model.md) | モデルの図。画面では `/model.html` |
 | `Game/Traits.lean` | 種類をまたぐ規則 |
 | `Game/Enemy.lean`、`Game/Hero.lean` | 敵と主人公の状態と遷移 |
 | `Game/World.lean` | 全体が何を持つか |
@@ -66,9 +76,24 @@ host/(ブラウザ)     描画、音、記録と巻き戻し
 | `Game/Move.lean`、`Game/Strike.lean`、`Game/Settle.lean` | 動く、当てる、受けて入れ替わる |
 | `Game/Step.lean` | 段をつなぐ |
 | `Game/Look.lean`、`Game/Hear.lean` | 見た目と音 |
-| `Igata/` | エンジンのLean側 |
-| `host/` | ブラウザ側 |
-| `tools/`、`runtime/` | コンパイルとwasm |
+
+エディタでは、エンジンはこのフォルダを、ゲームは `games/mure/` を開きます。
+
+### ゲームを足す
+
+`games/名前/Game/` に `.lean` を置き、命令に `--game 名前` を付けます。エンジンとの約束は次だけです。
+
+| 名前 | 型 |
+|---|---|
+| `Game.Tuning` | `tuning` で書く |
+| `Game.World`、`Game.Cue` | 自由 |
+| `Game.init` | `UInt32 → World` |
+| `Game.step` | `Tuning → World → Input → World × Array Cue` |
+| `Game.look` | `Tuning → World → FloatArray` |
+| `Game.heard` | `Array Cue → FloatArray` |
+| `Game.dump` | `World → String` |
+
+関数には、`games/mure/` と同じ `@[export …]` を付けます。
 
 詳しくは、[モデルの書き方](docs/model.md)、[1ステップの書き方](docs/step.md)、[反映の仕組みと時間](docs/reload.md)、[Leanの版の上げ方](docs/lean-upgrade.md)にあります。
 
@@ -77,14 +102,14 @@ host/(ブラウザ)     描画、音、記録と巻き戻し
 | 命令 | すること |
 |---|---|
 | `node igata.mjs dev` | 手元で動かす |
-| `node igata.mjs check` | 型を検査し、図を作り直す |
+| `node igata.mjs check` | 型と境目を検査し、図を作り直す |
 | `node igata.mjs run 記録.json --tick 600` | 画面なしで進め、状態を文字で出す |
 | `node igata.mjs shot 記録.json --tick 600 --out 絵.png` | その時点の画像を作る |
 | `node igata.mjs same 記録.json` | 再生が完全に一致するか確かめる |
-| `node igata.mjs bench --foes 10000` | 計算時間を測る |
+| `node igata.mjs bench --set maxFoes=10000,spawnCount=200,spawnEvery=1` | 計算時間を測る |
 | `node igata.mjs dist` | 公開できる形を `dist/` に作る |
 
-記録は、画面の「記録を保存」で `replays/` に入ります。省くと、`--hold` のボタンを押し続けます。
+記録は、画面の「記録を保存」で、ゲームの `replays/` に入ります。省くと、`--hold` のボタンを押し続けます。
 
 ## まだできないこと
 
