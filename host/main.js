@@ -126,7 +126,8 @@ const painted = () => new Promise(ok => requestAnimationFrame(() => { const c = 
 const bytes = async url => { const r = await fetch(url); if (!r.ok) throw new Error(`${url} を読めません`); return r.arrayBuffer(); };
 const dropOutOfRange = () => { for (const k of knobs) if (!withinRange(k, changed[k.name])) delete changed[k.name]; };
 async function update(m) {
-  knobs = m.knobs; if (!session.values) changed = { ...m.tuning }; dropOutOfRange();
+  const tuningSolved = trouble.tuning.notes.length > 0 && !m.tuningProblem;
+  knobs = m.knobs; if (!session.values || tuningSolved) changed = { ...m.tuning }; dropOutOfRange();
   const at = session.log.length ? session.tick : 0, code = await bytes(m.url);
   const kept = await session.load(code, m.fingerprint, tuningValues(knobs, changed));
   crashed = false; report([]); reportTuning(m.tuningProblem); showKnobs();
