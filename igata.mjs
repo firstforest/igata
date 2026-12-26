@@ -15,7 +15,7 @@ const help = `使い方: node igata.mjs <命令>
   check                     型と境目を検査し、図(model.md)を作り直す
   run  [記録] [--tick N]     画面なしで進め、状態を文字で出す
   shot [記録] [--tick N] [--out 絵.png]  その時点の画面を画像にする
-  page [操作] [--out 場所] [--size 1280x800]  実際の画面を操作し、撮る(操作の書き方は下)
+  page [操作] [--out 場所] [--size 1280x960]  実際の画面を操作し、撮る(操作の書き方は下)
   same [記録] [--tick N]     2回再生して、結果が完全に一致するか確かめる
   bench [記録] [--set 名前=値,…]  つまみを変えて、1ステップの計算時間を測る
   dist                      そのまま公開できる形を dist/ に作る(--about で、公開先の検索用の説明を入れる)
@@ -33,9 +33,10 @@ const args = process.argv.slice(2), command = args.shift(), opt = {}, rest = [];
 while (args.length) { const a = args.shift(); if (a.startsWith('--')) opt[a.slice(2)] = args.shift(); else rest.push(a); }
 const fail = e => { console.error(e.message ?? e); process.exitCode = 1; };
 
+const typeErrors = p => '型エラー\n' + p.state.notes.map(n => `${n.file}:${n.line}:${n.column} ${n.text}`).join('\n');
 async function project() {
   const p = new Project(chooseGame(opt.game)), r = await p.start(() => { });
-  if (!r.ok) { p.compiler.stop(); throw new Error('型エラー\n' + p.state.notes.map(n => `${n.file}:${n.line}:${n.column} ${n.text}`).join('\n')); }
+  if (!r.ok) { p.compiler.stop(); throw new Error(typeErrors(p)); }
   return p;
 }
 function record() {
@@ -90,12 +91,13 @@ const commands = {
     } finally { child?.kill(); web?.close(); p.compiler.stop(); setTimeout(() => { try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); } catch { } process.exit(); }, 500); }
   },
   async page() {
-    const size = (opt.size ?? '1280x800').match(/^(\d+)x(\d+)$/)?.slice(1).map(Number); if (!size) throw new Error('--size は 1280x800 のように書きます');
-    const exe = browser(), p = new Project(chooseGame(opt.game)); let web;
+    const size = (opt.size ?? '1280x960').match(/^(\d+)x(\d+)$/)?.slice(1).map(Number); if (!size) throw new Error('--size は 1280x960 のように書きます');
+    const exe = browser(), p = new Project(chooseGame(opt.game)), usual = path.join(root, '.igata/page'); let web, r;
+    if (!opt.out) fs.rmSync(usual, { recursive: true, force: true }); // 前の絵と取り違えない
     try {
-      await p.start(() => { }); web = await serve(p, { port: 0 }); // 型エラーでも、画面でどう見えるかを撮る
-      if (!await drive({ exe, url: `http://localhost:${web.port}/`, script: rest.join(' ') || 'shot', out: path.resolve(opt.out ?? path.join(root, '.igata/page')), size })) process.exitCode = 1;
-    } finally { web?.close(); p.compiler?.stop(); }
+      r = await p.start(() => { }); web = await serve(p, { port: 0 }); // 型エラーでも、画面でどう見えるかを撮る
+      if (!await drive({ exe, url: `http://localhost:${web.port}/`, script: rest.join(' ') || 'shot', out: path.resolve(opt.out ?? usual), size })) process.exitCode = 1;
+    } catch (e) { if (r && !r.ok) e.message += '\n' + typeErrors(p); throw e; } finally { web?.close(); p.compiler?.stop(); }
   },
   async dist() {
     const p = await project(); await p.refine(); p.compiler.stop(); const dir = path.join(root, 'dist'); fs.mkdirSync(dir, { recursive: true });
