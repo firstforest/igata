@@ -26,7 +26,7 @@ export class Project {
   }
   #tuned() { return { tuning: this.tuning, tuningProblem: this.tuningProblem }; }
   #publish(r, more) {
-    const id = ++this.serial, bytes = r.wasm ?? r.patch, url = `/game/${this.#born}-${id}.wasm`, { code } = this.state; if (bytes) this.wasm.set(url, bytes);
+    const id = `${this.#born}-${++this.serial}`, bytes = r.wasm ?? r.patch, url = `/game/${id}.wasm`, { code } = this.state; if (bytes) this.wasm.set(url, bytes);
     const now = r.wasm ? { whole: url, patches: [] } : bytes ? { ...code, patches: [...code.patches, url] } : code;
     this.#recent = [...this.#recent, now].slice(-4); const wanted = new Set(this.#recent.flatMap(c => [c.whole, ...c.patches])); for (const u of this.wasm.keys()) if (!wanted.has(u)) this.wasm.delete(u);
     return this.state = { kind: 'code', id, code: now, fingerprint: r.fingerprint, knobs: r.model.knobs, notes: [], ...this.#tuned(), ...more };

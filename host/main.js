@@ -125,7 +125,12 @@ function showTrouble() {
 const painted = () => new Promise(ok => requestAnimationFrame(() => { const c = new MessageChannel(); c.port1.onmessage = ok; c.port2.postMessage(0); }));
 const bytes = async url => { const r = await fetch(url); if (!r.ok) throw new Error(`${url} を読めません`); return r.arrayBuffer(); };
 const dropOutOfRange = () => { for (const k of knobs) if (!withinRange(k, changed[k.name])) delete changed[k.name]; };
-let shown;
+let shown, heard;
+const tuningText = m => JSON.stringify([m.tuning, m.tuningProblem]);
+function adoptTuning(m) {
+  heard = tuningText(m); reportTuning(m.tuningProblem);
+  if (session.values && !m.tuningProblem) { changed = { ...m.tuning }; apply(); showKnobs(); guard(paint); }
+}
 async function update(m) {
   const tuningSolved = trouble.tuning.notes.length > 0 && !m.tuningProblem;
   knobs = m.knobs; if (!session.values || tuningSolved) changed = { ...m.tuning }; dropOutOfRange();
@@ -147,7 +152,7 @@ async function start() {
   session = new Session(await Runtime.load(await bytes(first.runtime ?? '/runtime.wasm')), +(query.get('seed') ?? 1));
   $('busy').hidden = true;
   window.igata = { session, go, pause, screen, get info() { return { ...info, step: average }; } };
-  if (first.code) await update(first); if (first.notes?.length) report(first.notes); reportTuning(first.tuningProblem);
+  if (first.code) await update(first); if (first.notes?.length) report(first.notes); reportTuning(first.tuningProblem); heard = tuningText(first);
   if (query.has('shot')) {
     const data = await (await fetch('/shot-input')).json(); pause(true); session.open(data.replay); session.seek(data.tick); paint();
     canvas.toBlob(b => fetch('/shot', { method: 'POST', headers: { 'content-type': 'image/png' }, body: b })); return;
@@ -159,11 +164,9 @@ async function start() {
     es.onmessage = e => { const m = JSON.parse(e.data); inOrder(async () => {
       if (m.kind === 'errors') return report(m.notes);
       if (m.kind === 'tuning') {
-        reportTuning(m.tuningProblem);
-        if (session.values && !m.tuningProblem) { changed = m.tuning; apply(); showKnobs(); guard(paint); }
-        await painted(); return post('/painted', { id: m.id, kept: true });
+        adoptTuning(m); await painted(); return post('/painted', { id: m.id, kept: true });
       }
-      const news = m.code && m.id !== shown, kept = news && await update(m); if (m.quiet) return news || m.notes.length ? report(m.notes) : undefined;
+      const news = m.code && m.id !== shown, kept = news && await update(m); if (tuningText(m) !== heard) adoptTuning(m); if (m.quiet) return m.notes.length ? report(m.notes) : undefined;
       const r = await (await post('/painted', { id: m.id, kept })).json(); info.reload = `${(r.total / 1000).toFixed(2)}秒${kept ? '' : '(最初から再生)'}`;
     }); };
   }

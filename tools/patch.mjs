@@ -17,18 +17,18 @@ const letNewerVersionTakeOver = src => src.replace(/^LEAN_EXPORT ([\w ]+?\*?) ?(
 });
 export const readyForWasm = src => letNewerVersionTakeOver(letPartsShareConstants(precomputeFloatLiterals(src)));
 
-const wordsIn = text => new Set(text.match(/\b(?!lean_|v_|(?:goto|return|if|else)\b)[A-Za-z_]\w*/g));
+const wordsIn = text => new Set(text.match(/\b(?!(?:goto|return|if|else)\b)[A-Za-z_]\w*/g));
 
-const definitions = raw => raw.split(/^(?=(?:LEAN_EXPORT|static) )/m).slice(1).map(text => {
+const definitions = (raw, start) => raw.split(/^(?=(?:LEAN_EXPORT|static) )/m).slice(1).map(text => {
   const [, how, name, next] = text.match(/^(LEAN_EXPORT|static) [^\n(;=[]*?(\w+)(\(|\[| ?=|;)/);
-  return { name, seen: how === 'LEAN_EXPORT', isFunction: next === '(', keeps: name.startsWith('_init_'), words: wordsIn(text) };
+  return { name, seen: how === 'LEAN_EXPORT', isFunction: next === '(', keeps: name === start || name.startsWith('_init_'), words: wordsIn(text) };
 });
 
 class Part {
   constructor(raw) {
     this.raw = raw; this.c = readyForWasm(raw); this.start = raw.match(/\b(initialize_Part_n\d+)\(uint8_t builtin\) \{/)[1];
-    this.definitions = definitions(raw).filter(d => d.name !== this.start && d.name !== '_G_initialized');
-    this.exports = new Set(this.definitions.filter(d => d.seen).map(d => d.name));
+    this.definitions = definitions(raw, this.start);
+    this.exports = new Set(this.definitions.filter(d => d.seen && d.name !== this.start).map(d => d.name));
     this.values = this.definitions.filter(d => d.seen && !d.isFunction).map(d => d.name);
     this.words = new Set(this.definitions.flatMap(d => [...d.words]));
   }
