@@ -77,6 +77,7 @@ host/(ブラウザ)                 描画、音、記録と巻き戻し
 | `Game/Step.lean` | 段をつなぐ |
 | `Game/Screen.lean` | 題名と強化の画面。描画と押した判定の元 |
 | `Game/Look.lean`、`Game/Hear.lean` | 見た目と音 |
+| `Test/Rules.lean` | 筋書きと、いつでも成り立つこと |
 
 エディタでは、エンジンはこのフォルダを、ゲームは `games/mure/` を開きます。
 
@@ -96,7 +97,7 @@ host/(ブラウザ)                 描画、音、記録と巻き戻し
 
 関数には、`games/mure/` と同じ `@[export …]` を付けます。
 
-詳しくは、[モデルの書き方](docs/model.md)、[1ステップの書き方](docs/step.md)、[ゲーム内の画面の書き方](docs/ui.md)、[反映の仕組みと時間](docs/reload.md)、[Leanの版の上げ方](docs/lean-upgrade.md)にあります。
+詳しくは、[モデルの書き方](docs/model.md)、[1ステップの書き方](docs/step.md)、[ゲーム内の画面の書き方](docs/ui.md)、[動きの確かめ方](docs/test.md)、[反映の仕組みと時間](docs/reload.md)、[Leanの版の上げ方](docs/lean-upgrade.md)にあります。
 
 ## 命令
 
@@ -104,6 +105,7 @@ host/(ブラウザ)                 描画、音、記録と巻き戻し
 |---|---|
 | `node igata.mjs dev` | 手元で動かす |
 | `node igata.mjs check` | 型と境目を検査し、図を作り直す |
+| `node igata.mjs test` | 筋書きと、いつでも成り立つことを、画面なしで確かめる |
 | `node igata.mjs run 記録.json --tick 600` | 画面なしで進め、状態を文字で出す |
 | `node igata.mjs shot 記録.json --tick 600 --out 絵.png` | その時点の画像を作る |
 | `node igata.mjs page "tap enter; hold right 60; film 3 10"` | 実際の画面を裏で操作し、撮る |

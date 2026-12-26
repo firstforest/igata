@@ -42,8 +42,8 @@ function inlineFloatLiterals(dir, name) {
   if (out !== src) fs.writeFileSync(f, out);
 }
 
-const runtimeParts = ['Igata.Basic', 'Igata.Traits', 'Igata.Crowd', 'Igata.Grid', 'Igata.Draw', 'Igata.Ui', 'Igata.Sound', 'Igata.Knob', 'Igata'];
-const engineParts = ['Igata.Basic', 'Igata.Trait', 'Igata.Traits', 'Igata.Crowd', 'Igata.Grid', 'Igata.Draw', 'Igata.Ui', 'Igata.Sound', 'Igata.Model', 'Igata.Knob', 'Igata.Tuning', 'Igata'];
+const runtimeParts = ['Igata.Basic', 'Igata.Traits', 'Igata.Crowd', 'Igata.Grid', 'Igata.Draw', 'Igata.Ui', 'Igata.Sound', 'Igata.Test', 'Igata.Knob', 'Igata'];
+const engineParts = ['Igata.Basic', 'Igata.Trait', 'Igata.Traits', 'Igata.Crowd', 'Igata.Grid', 'Igata.Draw', 'Igata.Ui', 'Igata.Sound', 'Igata.Test', 'Igata.Model', 'Igata.Knob', 'Igata.Tuning', 'Igata'];
 const file = m => m.replaceAll('.', '/');
 
 export async function buildEngine(log = () => {}) {
@@ -78,13 +78,13 @@ async function buildParts(log) {
 }
 
 export class Compiler {
-  constructor(game) { this.game = game; }
+  constructor(game, extra = []) { this.game = game; this.extra = extra; }
   #lean; #replies = []; #stale = new Set(); #builds = 0; #order = ''; #dead = null; #serial = 0; #names = []; #rough = new Set(); #refining = Promise.resolve(); #stop = null;
   async start() {
     for (const l of Object.keys(levels)) fs.mkdirSync(path.join(mine, l), { recursive: true });
     for (const d of fs.readdirSync(runs)) if (!alive(+d)) fs.rmSync(path.join(runs, d), { recursive: true, force: true });
     process.on('exit', () => { try { fs.rmSync(mine, { recursive: true, force: true }); } catch { } });
-    this.#lean = spawn(tool('lean'), ['--run', at('tools/Serve.lean')], { cwd: this.game, env: leanEnv, stdio: ['pipe', 'pipe', 'pipe'] });
+    this.#lean = spawn(tool('lean'), ['--run', at('tools/Serve.lean'), ...this.extra], { cwd: this.game, env: leanEnv, stdio: ['pipe', 'pipe', 'pipe'] });
     let err = ''; this.#lean.stderr.on('data', d => { err = (err + d).slice(-4000); process.stderr.write(d); });
     readline.createInterface({ input: this.#lean.stdout }).on('line', l => this.#replies.shift()?.ok(l));
     this.#lean.on('exit', c => { this.#dead = new Error(`Leanが終了しました(${c})\n${err}`); for (const f of this.#replies.splice(0)) f.no(this.#dead); });
