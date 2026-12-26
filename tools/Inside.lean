@@ -23,6 +23,9 @@ def listed : List Name := [`Lean.aliasExtension, `Lean.classExtension, `Lean.Met
 
 def overwriting : List Name := [`Lean.IR.declMapExt, `Lean.Compiler.LCNF.UnreachableBranches.functionSummariesExt, `Lean.Compiler.LCNF.specExtension]
 
+def parametric : List (ParametricAttribute Name) :=
+  [exportAttr, Compiler.implementedByAttr, unsafe unsafeCast (hidden% Lean.Meta.MethodSpecs Lean.methodSpecsAttr)]
+
 def mkPlan : IO Plan := do
   let raw := (← (hidden% Lean.Environment Lean.EnvExtension.envExtensionsRef).get).filter fun e => e.replay?.isSome && !overwriting.contains (privateToUserName e.name)
   let sc ← scopedEnvExtensionsRef.get
@@ -33,9 +36,8 @@ def mkPlan : IO Plan := do
     else if listed.contains p.name then some (p, .entries)
     else if privateToUserName p.name == `Lean.structureExt then some (p, .structures)
     else none
-  let parametric := [exportAttr.ext.name, Compiler.implementedByAttr.ext.name]
   let strange := (← persistentEnvExtensionsRef.get).filter fun p =>
-    p.toEnvExtension.replay?.isNone && !carry.any (·.1.name == p.name) && !parametric.contains p.name && privateToUserName p.name != `Lean.namespacesExt
+    p.toEnvExtension.replay?.isNone && !carry.any (·.1.name == p.name) && !parametric.any (·.ext.name == p.name) && privateToUserName p.name != `Lean.namespacesExt
   return { raw, carry, strange }
 
 unsafe def same (a b : EnvExtensionState) : Bool := ptrAddrUnsafe a == ptrAddrUnsafe b
@@ -76,7 +78,7 @@ unsafe def deltaOf (plan : Plan) (old new : Environment) (added : Array Constant
       | .scoped ext => do pure (unsafeCast (← newScopedEntries ext new (unsafeCast a) (unsafeCast b)))
       | .structures => pure <| names.filterMap fun n => (getStructureInfo? new n).map unsafeCast
     unless es.isEmpty do exts := exts.push fun dest => es.foldl (fun dest e => p.modifyState (asyncMode := .local) (log := .unlogged) dest (p.addEntryFn · e)) dest
-  for a in [exportAttr, Compiler.implementedByAttr] do
+  for a in parametric do
     let given := (a.ext.getState (asyncMode := .local) new).2
     let had := (a.ext.getState (asyncMode := .local) old).2
     let changed := given.foldl (init := #[]) fun out n v => if had.contains n then out else out.push (n, v)
@@ -131,7 +133,7 @@ def graft (env : Environment) (deltas : Array Delta) : Environment := Id.run do
     let (l, m) := a.ext.getState (asyncMode := .local) env
     let stale := names.filter m.contains
     if stale.isEmpty then env else a.ext.setState env (stale.foldl (·.erase ·) l, stale.foldl (·.erase ·) m)
-  let mut env := deltas.foldl (fun env d => [exportAttr, Compiler.implementedByAttr].foldl (forget · · (d.names ++ d.gone.toList)) env) env
+  let mut env := deltas.foldl (fun env d => parametric.foldl (forget · · (d.names ++ d.gone.toList)) env) env
   env := withoutAliases env (deltas.flatMap (·.goneAliases))
   for d in deltas do env := d.exts.foldl (fun env f => f env) env
   let k := without (kernelOf env) ((deltas.flatMap (·.gone)).filter (!alive.contains ·))

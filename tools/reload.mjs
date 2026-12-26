@@ -139,7 +139,7 @@ const play = s => { s.fresh(1); for (let t = 0; t < 12; t++) s.step({ held: 0, x
 
 async function swapped(home) {
   const dir = path.join(home, 'swapped'), files = fixture(2), results = new Map(); write(dir, files);
-  const compiler = new Compiler(dir); await compiler.start();
+  const compiler = new Compiler(dir, { settlesLater: true }); await compiler.start();
   const read = bytes => bytes, take = (s, code, r) => s.load(code, read, r.fingerprint, r.model.knobs.map(k => k.default));
   const live = await opened(); let code = null;
   const refined = async r => { const w = await compiler.refine(); if (w) code = { whole: w.wasm, patches: [] }; const s = await opened(); await take(s, code, r); return play(s); };
@@ -173,7 +173,7 @@ const found = r => { const n = mistake(r); return n ? `${n.file}:${n.line} ${n.t
 
 async function through(wards, home) {
   const dir = path.join(home, `wards${wards}`), files = fixture(wards), results = new Map(); write(dir, swap('Look', 'def heard', 'def unheard')(files));
-  const compiler = new Compiler(dir); await compiler.start();
+  const compiler = new Compiler(dir, { settlesLater: true }); await compiler.start();
   const same = async () => { const quick = await compiler.settled(); if (!quick.ok) return `裏の検査だけが間違いを見つけた: ${found(quick)}`; const whole = await compiler.afresh(); return whole.ok && !whole.changed.length ? null : whole.ok ? `全体の検査と、${whole.changed.join('、')} の結果が違う` : `全体の検査だけが間違いを見つけた: ${found(whole)}`; };
   try {
     if ((await compiler.check()).ok) throw new Error('約束の宣言が無いのに通った');
@@ -192,7 +192,7 @@ async function through(wards, home) {
 }
 
 async function removed(home) {
-  const dir = path.join(home, 'removed'), files = fixture(2), compiler = new Compiler(dir); write(dir, files); await compiler.start();
+  const dir = path.join(home, 'removed'), files = fixture(2), compiler = new Compiler(dir, { settlesLater: true }); write(dir, files); await compiler.start();
   const linked = async now => { write(dir, now); const r = await compiler.build(); if (!r.ok) throw new Error(found(r)); };
   const noted = { ...files, Note: file(['Game.Base'], 'theorem note : twice 0 = 0 := rfl') };
   const clashing = { ...files, Note: file(['Game.Base'], '@[export game_same] def one (n : Nat) : Nat := n\n\n@[export game_same] def other (n : UInt32) : UInt32 := n') };
@@ -204,7 +204,7 @@ async function removed(home) {
 }
 
 async function started(home) {
-  const files = fixture(2), dir = path.join(home, 'started'), begin = async now => { write(dir, now); const compiler = new Compiler(dir); await compiler.start(); return compiler; };
+  const files = fixture(2), dir = path.join(home, 'started'), begin = async now => { write(dir, now); const compiler = new Compiler(dir, { settlesLater: true }); await compiler.start(); return compiler; };
   const broken = await begin(both(swap('Ward1', 'w.count + n)', '"a")'), swap('Use', 'extra + spare', 'extra + "b"'))(files));
   try {
     const wrong = (await broken.check()).notes.filter(n => n.severity === 'error').map(n => path.basename(n.file)).sort().join(' ');
@@ -212,14 +212,20 @@ async function started(home) {
     write(dir, files); const r = await broken.check(); if (!r.ok) return `直しても、${found(r)}`;
   } finally { broken.stop(); }
   const unimported = await begin(both(swap('Use', 'def total', 'def far : Ward1 := {}\n\ndef total'), swap('World', 'import Game.Ward1\nimport Game.Ward2\nimport Game.Use', 'import Game.Use\nimport Game.Ward1\nimport Game.Ward2'))(files));
-  try { const r = await unimported.check(); return r.ok ? 'importの無い名前を見落とした' : r.doubtful ? null : '疑わしい間違いと知らせなかった'; } finally { unimported.stop(); }
+  try { const r = await unimported.check(); if (r.ok) return 'importの無い名前を見落とした'; if (!r.doubtful) return '疑わしい間違いと知らせなかった'; } finally { unimported.stop(); }
+  const twin = (k, type) => swap(`Ward${k}`, `structure Ward${k} where`, `structure Twin where\n  only : ${type}\n\nstructure Ward${k} where`);
+  const twins = await begin(both(twin(1, 'Nat'), twin(2, 'String'))(files));
+  try { if ((await twins.check()).ok) return 'つながりの無いファイルの、同じ名前の宣言を見落とした'; } finally { twins.stop(); }
+  const apart = both(swap('Ward1', 'theorem', 'attribute [irreducible] twice\n\ntheorem'), swap('World', 'end Game', 'theorem four : twice 2 = 4 := by rfl\n\nend Game'));
+  const hidden = await begin(apart(files));
+  try { return (await hidden.check()).ok ? 'つながりの無いファイルで付けた属性を見落とした' : null; } finally { hidden.stop(); }
 }
 
 export async function reload(log = console.log) {
   await buildEngine(); const home = path.join(root, '.igata/reload', String(process.pid));
   try {
     const [small, large, lost, unlike, late] = await Promise.all([through(2, home), through(12, home), removed(home), swapped(home), started(home)]); let bad = (lost ? 1 : 0) + (late ? 1 : 0);
-    log(`${late ? '✗' : '✓'} 間違いや、importの漏れがあるまま起動する${late ? `\n    ${late}` : ''}`);
+    log(`${late ? '✗' : '✓'} 間違い、importの漏れ、同じ名前、離れた所で付けた属性があるまま起動する${late ? `\n    ${late}` : ''}`);
     log(`${lost ? '✗' : '✓'} ファイルを消す、戻す、Cにできないまま消す${lost ? `\n    ${lost}` : ''}`);
     for (const { name, checked } of changes) {
       const a = small.get(name), b = large.get(name), grown = checked !== undefined && (a.checked !== checked || b.checked !== checked);

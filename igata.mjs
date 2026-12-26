@@ -39,7 +39,7 @@ const fail = e => { console.error(e.message ?? e); process.exitCode = 1; };
 
 const typeErrors = p => '型エラー\n' + p.state.notes.map(n => `${n.file}:${n.line}:${n.column} ${n.text}`).join('\n');
 async function project({ extra, level = 'good' } = {}) {
-  const p = new Project(chooseGame(opt.game), extra), r = await p.start(() => { }, level);
+  const p = new Project(chooseGame(opt.game), { extra }), r = await p.start(() => { }, level);
   const problem = r.ok ? p.tuningProblem : typeErrors(p); if (problem) { p.compiler.stop(); throw new Error(problem); }
   return p;
 }

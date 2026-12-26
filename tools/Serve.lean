@@ -645,7 +645,7 @@ unsafe def checkFile (plan : Plan) (fs : Files) (file : Name) (index : Nat) (see
     if Parser.isTerminalCommand stx then break
   return { file, sees := sees.insert file, parts, env := cs.env }
 
-unsafe def checkTogether (st : State) (fs : Files) (order : Array Name) : IO Outcome := do
+unsafe def checkTogether (st : State) (fs : Files) (order : Array Name) : IO (Option Outcome) := do
   for f in order do discard <| fs.input f
   let finished ← IO.mkRef (#[] : Array CheckedFile)
   let mut tasks : NameMap (Task (Except IO.Error Unit)) := {}
@@ -654,7 +654,8 @@ unsafe def checkTogether (st : State) (fs : Files) (order : Array Name) : IO Out
     let imports := (fs.source file).imports.filter order.contains
     let work (results : List (Except IO.Error Unit)) : IO Unit := do
       for r in results do ofExcept r
-      let known ← finished.get
+      let done ← finished.get
+      let known := order.filterMap fun f => done.find? (·.file == f)
       let direct := known.filter fun c => imports.contains c.file
       let sees : NameSet := direct.foldl (fun s c => c.sees.foldl (·.insert ·) s) {}
       let nearest := direct.foldl (init := none) fun best c => if best.all fun (b : CheckedFile) => b.sees.size < c.sees.size then some c else best
@@ -666,6 +667,7 @@ unsafe def checkTogether (st : State) (fs : Files) (order : Array Name) : IO Out
     tasks := tasks.insert file (← IO.mapTasks work (imports.toList.filterMap tasks.find?))
   for (_, t) in tasks do ofExcept t.get
   let files ← finished.get
+  if !joinable (files.flatMap (·.parts.map (·.1))) then return none
   let mut st := { st with parts := #[], line := #[], users := {}, words := {}, patches := #[], opaques := kernelOf st.base, files := order, exact := 0 }
   let mut env := st.base
   let mut failed := #[]
@@ -679,8 +681,15 @@ unsafe def checkTogether (st : State) (fs : Files) (order : Array Name) : IO Out
       let id := st.parts.size
       let p := { p with id, tick := st.tick + 1, after := { p.after with env } }
       st := { (st.put p).index none (some p) id with tick := st.tick + 1, line := st.line.push id }
-  if !failed.isEmpty then return .failed st (← notesOf fs failed) true
-  return .done { st with whole := true } { checked, touched := st.line }
+  if !failed.isEmpty then return some (.failed st (← notesOf fs failed) true)
+  return some (.done { st with whole := true } { checked, touched := st.line })
+where
+  joinable (parts : Array Part) : Bool := Id.run do
+    let mut declared : NameSet := {}
+    for p in parts do
+      if p.isAmbient || p.names.any declared.contains then return false
+      declared := p.names.foldl (·.insert ·) declared
+    return true
 
 inductive Slot
   | keep (id : Nat) (start : Nat)
@@ -919,7 +928,7 @@ where
     let own := "initialize_" ++ (f.toString.replace "_" "__").replace "." "_"
     String.join code.toList ++ s!"\nLEAN_EXPORT lean_object *{own}(uint8_t builtin) \{\n{String.join start.toList}  return lean_io_result_mk_ok(lean_box(0));\n}\n"
 
-unsafe def build (st : State) (out : System.FilePath) (whole : Bool) (stop : IO Bool) : IO (State × Json) := do
+unsafe def build (st : State) (out : System.FilePath) (whole draft : Bool) (stop : IO Bool) : IO (State × Json) := do
   let t0 ← IO.monoMsNow
   let names ← ("Game" :: st.foldersBesidesGame).toArray.flatMapM fun (dir : String) => do
     return (← System.FilePath.readDir ⟨dir⟩).filterMap fun f => if f.fileName.endsWith ".lean" then some (.str (.mkSimple dir) (f.fileName.dropEnd 5).toString) else none
@@ -934,8 +943,9 @@ unsafe def build (st : State) (out : System.FilePath) (whole : Bool) (stop : IO 
   let fs : Files := { sources := st.sources, inputs := ← IO.mkRef {} }
   let intact := st
   let inOrder (st : State) (rank : Nat) (work : Work) := checkInOrder st fs order rank work stop
+  let together ← if draft && !st.whole then checkTogether st fs order else pure none
   let outcome ←
-    if !whole && !st.whole then checkTogether st fs order
+    if let some outcome := together then pure outcome
     else if whole || st.files != order then
       let agreed := agreement st fs order
       let rank := if whole then min agreed st.exact else agreed
@@ -996,7 +1006,7 @@ unsafe def main (foldersBesidesGame : List String) : IO Unit := do
     let whole := afresh || words[0]! == "settle"
     let stop : IO Bool := if whole then return !(← waiting.get).isEmpty else return false
     let reply ← try
-        let (s, j) ← Serve.build (if afresh then { st with exact := 0 } else st) (line.drop (words[0]!.length + 1)).toString whole stop
+        let (s, j) ← Serve.build (if afresh then { st with exact := 0 } else st) (line.drop (words[0]!.length + 1)).toString whole (words[0]! == "draft") stop
         st := s; pure j
       catch e => pure (Serve.failure #[Serve.note "" (toString e)])
     stdout.putStrLn reply.compress; stdout.flush

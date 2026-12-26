@@ -67,20 +67,21 @@ async function buildParts(log) {
   const fresh = fs.existsSync(stampFile) && fs.readFileSync(stampFile, 'utf8') === stamp;
   await Promise.all(Object.keys(levels).filter(l => !fresh || mtime(at('runtime/include/lean/lean.h')) > mtime(header(l)))
     .map(l => run(tool('clang'), [...portableFlags, levels[l], '-x', 'c-header', at('runtime/include/lean/lean.h'), '-o', header(l)])));
-  let dirty = !fresh;
+  let dirty = !fresh, newest = 0;
   for (const m of engineParts) {
     const src = at(file(m) + '.lean'), olean = path.join(lib, file(m) + '.olean');
-    if (dirty || mtime(src) > mtime(olean)) {
+    if (dirty || Math.max(newest, mtime(src)) > mtime(olean)) {
       dirty = true; log(`エンジンを準備しています: ${m}`);
       const t = await run(tool('lean'), ['-o', olean, '-i', path.join(lib, file(m) + '.ilean'), '-c', path.join(gen, m + '.c'), src], { env: leanEnv });
       if (t.trim()) log(t.trim());
       const c = path.join(gen, m + '.c'); fs.writeFileSync(c, precomputeFloatLiterals(fs.readFileSync(c, 'utf8')));
     }
+    newest = Math.max(newest, mtime(olean));
   }
-  let checkerDirty = dirty;
   for (const m of ['Inside', 'Serve']) {
     const src = at('tools', `${m}.lean`), olean = path.join(lib, `${m}.olean`);
-    if (checkerDirty || mtime(src) > mtime(olean)) { checkerDirty = true; await run(tool('lean'), ['-o', olean, src], { env: leanEnv }); }
+    if (!fresh || Math.max(newest, mtime(src)) > mtime(olean)) await run(tool('lean'), ['-o', olean, src], { env: leanEnv });
+    newest = mtime(olean);
   }
   const stale = runtimeParts.filter(m => dirty || mtime(path.join(gen, m + '.c')) > mtime(path.join(objects('good'), m + '.o')));
   await Promise.all(stale.map(m => compile(m, 'good')));
@@ -89,7 +90,7 @@ async function buildParts(log) {
 }
 
 export class Compiler {
-  constructor(game, extra = []) { this.game = game; this.extra = extra; }
+  constructor(game, { extra = [], settlesLater = false } = {}) { this.game = game; this.extra = extra; this.usual = settlesLater ? 'draft' : 'build'; }
   #mine = path.join(ours, String(++compilers)); #running = new Set();
   #track(job) { const done = () => this.#running.delete(job); this.#running.add(job); job.then(done, done); return job; }
   #compile(name, level, signal) { return this.#track(compile(name, level, { dir: this.#mine, c: path.join(this.#mine, name + '.c'), signal })); }
@@ -123,7 +124,7 @@ export class Compiler {
     return r;
   }
 
-  check() { return this.#check('build'); }
+  check() { return this.#check(this.usual); }
   settled() { return this.#check('settle'); }
   afresh() { return this.#check('afresh'); }
 
@@ -131,7 +132,7 @@ export class Compiler {
   async #rebuild(first) {
     this.#stop?.abort(); this.#builds++;
     const t0 = performance.now(); await Promise.allSettled(this.#running);
-    const r = await this.#check('build');
+    const r = await this.check();
     const t1 = performance.now();
     if (!r.ok) return { ...r, times: { check: t1 - t0 } };
     this.#names = r.order; const made = this.#delivered ? await this.#patch(r.order) : await this.#whole(r.order, first);

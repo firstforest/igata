@@ -17,8 +17,8 @@ function readTuning(game) {
 
 export class Project {
   state = { code: null, notes: [] }; serial = 0; #recent = []; #born = Date.now().toString(36); wasm = new Map(); tuning = {}; #unreadable;
-  constructor(game, extra) { this.game = game; this.extra = extra; }
-  async start(log, level) { this.adoptTuning(readTuning(this.game)); await buildEngine(log); this.compiler = new Compiler(inGame(this.game), this.extra); try { await this.compiler.start(); return await this.refresh(level); } catch (e) { this.compiler.stop(); throw e; } }
+  constructor(game, { extra, settlesLater } = {}) { this.game = game; this.extra = extra; this.settlesLater = settlesLater; }
+  async start(log, level) { this.adoptTuning(readTuning(this.game)); await buildEngine(log); this.compiler = new Compiler(inGame(this.game), this); try { await this.compiler.start(); return await this.refresh(level); } catch (e) { this.compiler.stop(); throw e; } }
   adoptTuning({ tuning = this.tuning, unreadable }) { this.tuning = tuning; this.#unreadable = unreadable; Object.assign(this.state, this.#tuned()); }
   get tuningProblem() {
     const out = this.model?.knobs.filter(k => k.name in this.tuning && !withinRange(k, this.tuning[k.name])).map(k => `「${k.label}」は ${k.lo} から ${k.hi} まで`);
@@ -90,7 +90,7 @@ const list = notes => notes.map(n => `  ${n.file ? `${n.file}:${n.line}:${n.colu
 
 export async function dev({ game, port, log = console.log, onPainted } = {}) {
   const seen = new Map(); const snapshot = () => { let moved = false; for (const f of fs.readdirSync(code(game))) { if (!f.endsWith('.lean')) continue; const s = fs.readFileSync(path.join(code(game), f), 'utf8'); if (seen.get(f) !== s) { seen.set(f, s); moved = true; } } return moved; };
-  snapshot(); const project = new Project(game); log('準備しています…'); const first = await project.start(log);
+  snapshot(); const project = new Project(game, { settlesLater: true }); log('準備しています…'); const first = await project.start(log);
   if (!first.ok) log('型エラーがあります\n' + list(project.state.notes));
   const web = await serve(project, { port, onPainted: p => { log(`反映 ${(p.total / 1000).toFixed(2)}秒  ${p.what}${p.kept ? '' : '  (状態の型が変わったので、最初から再生)'}`); onPainted?.(p); } });
   let since = 0, busy = false, again = false;
