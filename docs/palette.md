@@ -42,7 +42,7 @@ themes Theme where
 | `theme.label` | 表示名 |
 | `Listed.all` | すべてのテーマ |
 
-`Theme` は `Savable` なので、`saves` で選ぶ欄に入れれば残る。残した時のテーマを消したゲームでは、残した物の全体を読めない。
+`Theme` は `Savable` なので、`saves` で選ぶ欄に入れれば残る。残した時のテーマが無くなっていたら、最初のテーマで始まる。
 
 ## 画面で色を直す
 

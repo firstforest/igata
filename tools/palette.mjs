@@ -15,12 +15,13 @@ function openPalette(game) {
   throw new Error('`themes` を書いたファイルがありません');
 }
 
-function rowsOf({ lines, top }) {
+function rowsOf({ file, lines, top }) {
   const rows = [];
   for (let i = top + 1; i < lines.length && (!lines[i].trim() || indentOf(lines[i])); i++) {
     const name = lines[i].match(/^\s+(?:\/--.*-\/\s*)?(\S+) where\s*$/)?.[1], color = lines[i].match(/^\s+(\S+) := (0x[0-9a-fA-F]+|\d+)\s*$/);
     if (name) rows.push({ name, colors: new Map(), last: i });
     else if (color && rows.length) { rows.at(-1).colors.set(color[1], i); rows.at(-1).last = i; }
+    else if (lines[i].trim() && !/^\s+\/--.*-\/\s*$/.test(lines[i])) throw new Error(`${inRoot(file)}:${i + 1} を読めないので、書き換えません。「名前 where」か「役割 := 0xrrggbb」だけの行にします`);
   }
   return rows;
 }

@@ -56,11 +56,11 @@ instance [Savable α] : Savable (List α) where
     readMany n words
 end Savable
 
-def Savable.ofNames [Listed α] (shape : String) (name : α → String) : Savable α where
+def Savable.ofNames [Listed α] (shape : String) (name : α → String) (whenGone : α) : Savable α where
   shape
   write a := [name a]
   read
-    | word :: words => ((Listed.all : Array α).find? (name · = word)).map (·, words)
+    | word :: words => some (((Listed.all : Array α).find? (name · = word)).getD whenGone, words)
     | [] => none
 
 structure Mark where

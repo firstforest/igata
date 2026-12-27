@@ -119,7 +119,13 @@ def scenarios : Array Scenario := (Array.finRange levelCount).map solvable ++ #[
       for theme in [Theme.dusk, .beach, .night] do
         tap .repaint
         expect (← world).kept.theme = theme
-      expect (← playing).moves = 1 }]
+      expect (← playing).moves = 1 },
+  { name := "残した時の配色が無くなっていても、記録は読める"
+    start := init 1
+    script := do
+      let kept := (← world).kept
+      let words := (Savable.write kept).map fun word => if word = "night" then "gone" else word
+      expect ((Savable.read words : Option (Kept × List String)).map fun (k, _) => Savable.write k) = some (Savable.write kept) }]
 
 def suite : Suite World Cue := { step, laws, scenarios }
 

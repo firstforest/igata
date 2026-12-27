@@ -87,7 +87,7 @@ elab_rules : command
     elabCommand (← `(command| instance : Themed $t := ⟨fun t => match t with $places:matchAlt*⟩))
     elabCommand (← `(command| def $(mkIdent (t.getId ++ `label)) (t : $t) : String := match t with $labels:matchAlt*))
     elabCommand (← `(command| def $(mkIdent (t.getId ++ `next)) (t : $t) : $t := match t with $nexts:matchAlt*))
-    elabCommand (← `(command| instance : Savable $t := .ofNames $(quote t.getId.toString) fun t => match t with $names:matchAlt*))
+    elabCommand (← `(command| instance : Savable $t := .ofNames $(quote t.getId.toString) (fun t => match t with $names:matchAlt*) $(all[0]?.getD t)))
     elabCommand (← `(command| theorem $(mkIdent (t.getId ++ `filled)) : $rolesListed = [$(written wanted),*] := rfl))
     for (_, info) in made do modifyEnv (themeExt.addEntry · info)
 end Igata.Model
