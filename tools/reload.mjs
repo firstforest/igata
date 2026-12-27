@@ -124,6 +124,16 @@ machine Duty (foes : Array Nat) where
   entry rest : Rest := {}
   /-- 狙う -/
   entry hunt (target : Ref foes) : Chase := { target, struck := #[] }`;
+const received = (screen, holds) => `#guard
+  let keys := Input.fourWay 0 .left ||| Input.fourWay Input.firstOfActions .left ||| Input.signal (Input.firstOfActions + 4)
+  let heard : Ui.Received Dir Action := (${screen}).receive { held := keys, fresh := keys, pointer := ⟨0, 0⟩ }
+  ${holds}`;
+const drawing = map => `def Walls.read (map : List String) : Reading (Vector Bool 6) := do
+  (← Chart.read 3 2 map).cells fun | '#' => some true | '.' => some false | _ => none
+
+def Walls.draw (map : List String) (readable : (Walls.read map).sound := by read_map) : Vector Bool 6 := (Walls.read map).get readable
+
+def walls : Vector Bool 6 := Walls.draw [${map.map(l => `"${l}"`).join(', ')}]`;
 const beforeTotal = code => swap('Use', 'def total', `${code}\n\ndef total`);
 const saving = both(beforeTotal('/-- 札 -/\nstructure Plain where\n  /-- 1 -/\n  one : Nat := 1\nderiving Repr, Savable'), swap('World', 'where\n', 'where\n  /-- 札 -/\n  kept : Records Plain := .blank\n'), swap('World', 'end Game', 'saves World.kept\nend Game'), swap('Look', '+ total)', '+ total) ++ saved w'));
 const each = f => files => Object.keys(files).filter(n => /^Ward/.test(n)).reduce((x, n) => f(n)(x), files);
@@ -309,6 +319,12 @@ def table`)) },
   { name: '1つの入力を2つの操作に使う', change: swap('Actions', 'keyZ', 'keyW'), wrong: ['Actions', '`keyW` は、もう `walk`'] },
   { name: 'はらいで歩く', change: swap('Actions', 'wasd', 'swipe'), wrong: ['Actions', '`swipe` は `Move` に割り当てられない'] },
   { name: '入力の中身を読む', change: beforeTotal('def raw (i : Input) : UInt32 := i.held'), wrong: ['Use', 'Igata.Input'] },
+  { name: '画面が使ったキーは、同じキーの操作に渡らない', change: swap('Look', '@[export game_hear]', `${received('Ui.onMove id (Ui.text "a" 9 7)', 'heard.act == some .left && heard.rest.walk == .zero && heard.rest.undo')}
+
+${received('Ui.text "a" 9 7', 'heard.act.isNone && heard.rest.walk == Dir.left.vec && heard.rest.undo')}\n\n@[export game_hear]`) },
+  { name: '地図の読めない印', change: beforeTotal(drawing(['..#', '#?.'])), wrong: ['Use', '2行目の2文字目'] },
+  { name: '長さの違う行のある地図', change: beforeTotal(drawing(['..#', '#..#'])), wrong: ['Use', '2行目が読めない'] },
+  { name: '読める地図', change: beforeTotal(drawing(['..#', '#..'])) },
   { name: 'つまみの表示名が無い', change: swap('Tuning', '  /-- 広さ -/\n', ''), wrong: ['Tuning', 'Game.Tuning.width'] },
   { name: 'モデルに加えた型の表示名が無い', before: beforeTotal('structure Plain where\n  one : Nat := 1\nderiving Repr'), change: swap('World', 'where\n', 'where\n  /-- 札 -/\n  plain : Plain := {}\n'), wrong: ['Use', 'Game.Plain'] },
 ];

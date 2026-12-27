@@ -113,6 +113,14 @@ def scenarios : Array Scenario := #[
       let before := (← battle).desk.eye
       click ⟨30, 450⟩
       expect Vec2.dist (← battle).desk.eye before > 300 },
+  { name := "画面のボタンのキーを押した瞬間も、見る所は動き続ける"
+    start := field
+    script := do
+      hold [.pan .left] 1
+      let before := (← battle).desk.eye
+      hold [.pan .left, .manner] 1
+      expect (← battle).desk.manner matches .hurrying
+      expect (← battle).desk.eye.x < before.x },
   { name := "戦いながら進む兵は、途中の敵を倒す"
     start := field #[soldier .sword (beforeHome (-90) 0), soldier .sword (beforeHome (-90) 30)] #[soldier .sword (beforeHome (-230) 0)]
     script := do

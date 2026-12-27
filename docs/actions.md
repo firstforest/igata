@@ -42,13 +42,16 @@ match action.order with
 
 選択を動かす(矢印、WASD)と決める(Enter、Space)は、エンジンの `Ui` が持つ。ゲームの操作と同じキーでもよい。
 
-`Action` は、画面が先に入力を見た残りとして受け取る。
+`Action` は、画面が先に入力を見た残りとして受け取る。画面のボタンを押した瞬間も届く。
 
 ```lean
-match p.screen.receive i with
-| .act .undo => …
-| .rest action => match action.tilt with …
+let heard := p.screen.receive i
+match heard.act with
+| some .leave => …
+| none => stepTrip heard.rest p.trip
 ```
+
+画面が使ったキーは、同じキーに割り当てた操作には、その瞬間だけ届かない。
 
 画面の無い場面では `i.withoutScreen` で受け取る。
 

@@ -8,10 +8,9 @@ variable [Tuning]
 /-- 命じる -/
 stage command (heard : Ui.Received DeskAct Action) (b : Battle) : Commanded :=
   let b := { b with clock := b.clock + 1 }
-  let (b, said) := match heard with
-    | .act act => b.press act
-    | .rest action => b.handle action
-  { battle := b.plot, said }
+  let (b, pressed) := match heard.act with | some act => b.press act | none => (b, #[])
+  let (b, handled) := b.handle heard.rest
+  { battle := b.plot, said := pressed ++ handled }
 
 def nearestWithin (grid : @& Grid names) (p : Vec2) (reach : Float) (visible : Vec2 → Bool := fun _ => true) : Option (Float × Ref names) :=
   grid.foldNear p reach none fun best r q =>
