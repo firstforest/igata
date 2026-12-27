@@ -1,0 +1,74 @@
+import Game.Strike
+namespace Game
+open Igata
+
+variable [Tuning]
+
+def Hero.suffer (h : Hero) (hit : Hit) : Option Hero :=
+  let felt := if h.guard.isSome then Hit.none else hit
+  (withstand h felt).map fun h => { h with guard := if felt.power > 0 then some 55 else h.guard.bind (·.pred?) }
+
+def Body.suffer (body : Body names) (hit : Hit) : Body names :=
+  match body with
+  | .prowling p => (p.suffer hit).any
+  | .lying l => if l.thing = .barrel && hit.power > 0 then .broken l.shatter else .lying l
+  | body => body
+
+/-- 受ける -/
+stage suffer (s : @& Scene names) (blows : @& Blows names) : Toll names where
+  bodies := s.bodies.sift fun r body => match body.suffer (blows.bodies.get r) with
+    | .broken b => .leave b.wreck
+    | body => .stay body
+  hero := s.hero.suffer blows.hero
+  blows := s.bodies.foldRef (init := #[]) fun all r body => match body with
+    | .prowling p => let h := blows.bodies.get r; if h.power > 0 then all.push { name := r.name, pos := p.pos, power := h.power } else all
+    | _ => all
+
+def Wreck.worth (w : Wreck) : Nat := match w.kind with | .foe s => s.worth | .thing _ => 0
+
+def Wreck.relief (w : Wreck) : Nat := match w.kind with | .foe s => s.relief | .thing _ => 0
+
+def Hero.relieved (h : Hero) (wrecks : Array Wreck) : Hero := { h with health := h.health.healed (wrecks.foldl (· + ·.relief) 0) }
+
+def Hero.learn (h : Hero) (gained : Nat) : Hero × Array Level :=
+  go topLevel { h with xp := h.xp + gained } #[]
+where
+  go : Nat → Hero → Array Level → Hero × Array Level
+    | 0, h, grown => (h, grown)
+    | n + 1, h, grown => match h.level.next? with
+      | some level => if h.xp ≥ h.level.toNext then go n (h.grown level) (grown.push level) else (h, grown)
+      | none => (h, grown)
+
+def Hero.rewarded (h : Hero) (wrecks : Array Wreck) : Hero × Array Level :=
+  (h.relieved wrecks).learn (learning.nat * (wrecks.foldl (· + ·.worth) 0))
+
+def Wreck.sprout (w : Wreck) : Option Sprout := do
+  let id ← w.seed
+  return { id, left := ← id.regrowth }
+
+def Wreck.explosion (w : Wreck) : Option Blast :=
+  match w.kind with | .thing .barrel => some { pos := w.pos, reach := 95, power := 16 } | _ => none
+
+def Wreck.rubble (w : Wreck) : Array Plant :=
+  match w.kind with
+  | .thing .hut => #[0, 1, 2].map fun (k : Nat) => { kind := .thing .rock, pos := stayingOut 18 w.pos (w.pos + Vec2.polar 30 (k.fastFloat * 2.0944)) }
+  | _ => #[]
+
+def growsUnseen (ground : @& Ground names) (hero : Vec2) (p : Plant) : Bool :=
+  let away : Float := match p.kind with | .foe _ => 620 | .thing _ => 90
+  Vec2.dist hero p.pos > away && (ground.around (p.kind.radius + 4) p.pos).isEmpty
+
+/-- 入れ替わる -/
+stage turnOver (b : @& Battle) (s : @& Scene b.names) (toll : Toll b.names) : Settled :=
+  let wrecks := toll.bodies.left
+  let (hero, grown) := (toll.hero.map (·.rewarded wrecks)).getD (s.hero, #[])
+  let (sprouts, grownPlants) := b.sprouts.foldl (init := (#[], #[])) fun (waiting, ready) sprout =>
+    match sprout.tick with
+    | some sprout => (waiting.push sprout, ready)
+    | none => if growsUnseen s.ground hero.pos sprout.id.plant then (waiting, ready.push sprout.id.plant) else (waiting.push sprout, ready)
+  let plants := grownPlants ++ wrecks.flatMap (·.rubble)
+  let bodies := plants.zipIdx.foldl (init := toll.bodies) fun all (p, k) => all.join (b.nextName + k) p.body
+  { grown, battle := {
+      clock := b.clock + 1, hero, names := bodies.names, bodies := bodies.kept.map (·.follow bodies.remap)
+      sprouts := sprouts ++ wrecks.filterMap (·.sprout), blasts := s.coming ++ wrecks.filterMap (·.explosion), nextName := b.nextName + plants.size } }
+end Game
