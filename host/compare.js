@@ -1,10 +1,11 @@
 const same = (_, now) => now;
+function keysOf(list, key) { const seen = new Map(); return list.map(x => { const k = key(x), n = seen.get(k) ?? 0; seen.set(k, n + 1); return `${n} ${k}`; }); }
 function merge(before, after, key, both = same) {
-  const old = new Map(before.map(x => [key(x), x])), now = new Set(after.map(key));
-  const out = after.map(x => old.has(key(x)) ? both(old.get(key(x)), x) : { ...x, mark: 'added' });
+  const was = keysOf(before, key), now = keysOf(after, key), old = new Map(was.map((k, i) => [k, before[i]]));
+  const out = now.map((k, i) => ({ k, x: old.has(k) ? both(old.get(k), after[i]) : { ...after[i], mark: 'added' } }));
   let at = 0;
-  for (const x of before) if (now.has(key(x))) at = out.findIndex(y => key(y) === key(x)) + 1; else out.splice(at++, 0, { ...x, mark: 'removed' });
-  return out;
+  was.forEach((k, i) => { if (now.includes(k)) at = out.findIndex(o => o.k === k) + 1; else out.splice(at++, 0, { k, x: { ...before[i], mark: 'removed' } }); });
+  return out.map(o => o.x);
 }
 const byId = x => x.id, byText = x => x.text, byEnds = l => [l.from, l.to, l.how].join(' ');
 const marked = xs => xs.some(x => x.mark), changedIf = (is, x) => is ? { ...x, mark: 'changed' } : x;

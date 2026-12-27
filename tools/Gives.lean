@@ -16,10 +16,12 @@ deriving BEq, Inhabited
 
 inductive Origin
   | known (chosen : Array Chosen)
+  | anyElement
   | handed
 
 def Origin.or : Origin → Origin → Origin
   | .handed, _ | _, .handed => .handed
+  | .anyElement, _ | _, .anyElement => .anyElement
   | .known as, .known bs =>
     let both := as.map fun a => { a with value := if bs.contains a then a.value else none }
     .known (both ++ (bs.filter fun b => !as.any (·.name == b.name)).map ({ · with value := none }))
@@ -32,6 +34,8 @@ private def partNames : Expr → Array Name
 
 private def headOf (e : Expr) : MetaM (Option Name) := return (← whnfR (← inferType e)).getAppFn.constName?
 
+private def element : Name := `Gives.element
+
 private partial def visit (e : Expr) (see : Expr → MetaM Unit) : MetaM Unit := do
   match e with
   | .lam n t b i => withLocalDecl n i t fun x => visit (b.instantiate1 x) see
@@ -42,7 +46,10 @@ private partial def visit (e : Expr) (see : Expr → MetaM Unit) : MetaM Unit :=
     see e
     e.withApp fun f args => do
       if f.isLambda then visit f see
-      args.forM (visit · see)
+      if let (true, some (.lam _ t b i)) := (f.isConstOf ``ForIn.forIn, args.back?) then
+        args.pop.forM (visit · see)
+        visit (.lam element t b i) see
+      else args.forM (visit · see)
   | _ => return
 
 private def usualValue? (struct field : Name) (params fields : Array Expr) : MetaM (Option Expr) := do
@@ -75,7 +82,7 @@ private partial def origin (part : Name) (e : Expr) (opened : NameSet) : MetaM O
   let e ← whnfCore e.consumeMData
   if let .letE n t v b _ := e then return ← withLetDecl n t v fun x => origin part (b.instantiate1 x) opened
   if let .fvar x := e then
-    let some v ← x.getValue? | return .handed
+    let some v ← x.getValue? | return if (← x.getUserName) == element then .anyElement else .handed
     return ← origin part v opened
   let args := e.getAppArgs
   let some f := e.getAppFn.constName? | match ← fieldOf? e with
@@ -91,7 +98,7 @@ private partial def origin (part : Name) (e : Expr) (opened : NameSet) : MetaM O
       unless struct == part do return .continue
       let source := match e with | .proj _ _ source => source | _ => e.appArg!
       match ← origin part source opened with
-      | .handed => copiedFromHanded.set true; return .done e
+      | .handed | .anyElement => copiedFromHanded.set true; return .done e
       | .known chosen =>
         let some one := chosen.find? (·.name == part ++ field) | return .done ((← usualValue? part field params fields).getD e)
         return .done ((one.value.map mkNatLit).getD e))
@@ -101,7 +108,9 @@ private partial def origin (part : Name) (e : Expr) (opened : NameSet) : MetaM O
       if let some usual ← usualValue? part field params fields then if ← isDefEq value usual then return none
       return some { name := part ++ field, value := ← numeral? value }
     return if ← copiedFromHanded.get then .handed else .known given
-  if e.isIte || e.isDIte then return (← origin part args[3]! opened).or (← origin part args[4]! opened)
+  if e.isIte || e.isDIte then
+    let branch (way : Expr) : MetaM Origin := lambdaTelescope way fun _ body => origin part body opened
+    return (← branch args[3]!).or (← branch args[4]!)
   if let some m ← matchMatcherApp? e then
     let ways ← m.alts.mapM fun alt => lambdaTelescope alt fun _ body => origin part body opened
     let some first := ways[0]? | return .handed
@@ -132,6 +141,7 @@ end
 private def giftsIn (parts : Array Name) (body : Expr) : MetaM (Array (Array Origin)) := do
   let found ← IO.mkRef #[]
   visit body fun e => do
+    unless e.isAppOf ``Prod.mk || (← headOf e) == some ``Igata.Emits do return
     let args ← e.getAppArgs.filterM fun a => return !(← isType a)
     let heads ← args.mapM headOf
     let given := parts.filterMap fun p => (heads.findIdx? (· == some p)).map (args[·]!)
@@ -142,13 +152,14 @@ private def giftsIn (parts : Array Name) (body : Expr) : MetaM (Array (Array Ori
 
 private def everyChoice (env : Environment) (part : Name) : Option (Array Chosen) :=
   match env.find? part with
-  | some (.inductInfo i) => if isStructure env part then none else some (i.ctors.toArray.map ({ name := ·, value := none }))
+  | some (.inductInfo i) => if isStructure env part || !inGame env part then none else some (i.ctors.toArray.map ({ name := ·, value := none }))
   | _ => none
 
 private def settle (env : Environment) (parts : Array Name) (origins : Array Origin) : Array (Option (Array Chosen)) :=
   (parts.zip origins).map fun (part, origin) => match origin with
     | .known chosen => some chosen
-    | .handed => everyChoice env part
+    | .anyElement => everyChoice env part
+    | .handed => none
 
 private partial def reached (env : Environment) (todo : List Name) (seen : NameSet) (found : Array Name) : Array Name :=
   match todo with

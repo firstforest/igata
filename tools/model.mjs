@@ -45,6 +45,7 @@ const heading = x => `${x.title}(${last(x.id)})`;
 
 const boxLines = b => [diffLine(b.mark, 0, heading(b)), ...b.rows.filter(r => signs[under(b.mark, r)]).map(r => diffLine(under(b.mark, r), 1, r.text))];
 const rowLines = (t, r) => { const mark = under(t.mark, r); return [diffLine(mark, 0, heading(r)), ...r.cells.flatMap((c, i) => c.filter(l => signs[under(mark, l)]).map(l => diffLine(under(mark, l), 1, `${t.columns[i + 1]}: ${l.text}`)))]; };
+const shownByRows = (types, l) => { const owner = types.boxes.find(b => b.id === l.from); return owner.mark && !owner.choice; };
 const linkLines = (types, l) => l.lines.map(x => diffLine(under(l.mark, x), 0, `${types.boxes.find(b => b.id === l.from).title} ${l.how === 'ref' ? 'が指す' : 'が持つ'} ${types.boxes.find(b => b.id === l.to).title}${l.how === 'ref' ? '' : `(${x.text})`}`));
 const block = lines => lines.length ? ['', '```diff', ...lines, '```'] : [];
 const tableChanges = t => { const rows = t.mark ? t.rows.filter(r => under(t.mark, r)) : []; return rows.length || !t.renamed ? block(rows.flatMap(r => rowLines(t, r))) : ['', '表示名だけが変わりました。']; };
@@ -75,6 +76,6 @@ export function changesMarkdown(changes) {
     ...changes.flows.flatMap(f => part(`${heading(f)}の段`, flowChanges(f))),
     ...changes.rules.flatMap(r => part(`${heading(r)}の規則`, tableChanges(r))),
     ...part('操作', tableChanges(changes.actions)), ...part('種類をまたぐ性質', tableChanges(changes.traits)),
-    ...part('何が何を持つか', block([...changes.types.boxes.filter(b => b.mark).flatMap(boxLines), ...changes.types.links.filter(l => l.mark && !changes.types.boxes.find(b => b.id === l.from).mark).flatMap(l => linkLines(changes.types, l))])),
+    ...part('何が何を持つか', block([...changes.types.boxes.filter(b => b.mark).flatMap(boxLines), ...changes.types.links.filter(l => l.mark && !shownByRows(changes.types, l)).flatMap(l => linkLines(changes.types, l))])),
   ].join('\n').trim();
 }
