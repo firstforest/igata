@@ -22,9 +22,10 @@ def sources : List Source :=
   [ { written := "arrows", signals := sides "Arrow", fits := [.move, .across, .step] },
     { written := "wasd", signals := ["KeyA", "KeyD", "KeyW", "KeyS"], fits := [.move, .across, .step] },
     { written := "drag", signals := sides "Drag", fits := [.move, .across], sameFingerAs := ["pointer"] },
-    { written := "swipe", signals := sides "Swipe", fits := [.step], sameFingerAs := ["pointer"] },
+    { written := "swipe", signals := sides "Swipe", fits := [.step], sameFingerAs := ["pointer", "leftButton"] },
     { written := "rightSide", signals := ["RightSide"], fits := [.press, .hold], sameFingerAs := ["pointer"] },
-    { written := "pointer", signals := ["Pointer"], fits := [.aim], sameFingerAs := ["drag", "swipe", "rightSide"] },
+    { written := "pointer", signals := ["Pointer"], fits := [.aim], sameFingerAs := ["drag", "swipe", "rightSide", "leftButton"] },
+    { written := "leftButton", signals := ["LeftButton"], fits := [.aim], sameFingerAs := ["pointer", "swipe"] },
     { written := "rightButton", signals := ["RightButton"], fits := [.aim] } ]
     ++ keys.map fun k => { written := k.decapitalize, signals := [k], fits := [.press, .hold] }
 

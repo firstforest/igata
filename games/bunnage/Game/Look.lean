@@ -262,18 +262,18 @@ structure Layer where
   depth : Float
   look : Draw Unit
 
-def Body.layer (b : Battle) (fx : Effects) (flash : Crowd names (Option (Fin 7))) (stuck : Crowd names (Option (Fin 34))) (r : Ref names) : Body names → Option Layer
-  | .prowling p => if fx.eye.sees p.pos 90 then some { depth := p.pos.y, look := drawProwler p r.name b.clock b.hero.pos (flash.get r).isSome } else none
-  | .lying l => if fx.eye.sees l.pos 100 then
+def Body.layer (b : Battle) (eye : Camera) (flash : Crowd names (Option (Fin 7))) (stuck : Crowd names (Option (Fin 34))) (r : Ref names) : Body names → Option Layer
+  | .prowling p => if eye.sees p.pos 90 then some { depth := p.pos.y, look := drawProwler p r.name b.clock b.hero.pos (flash.get r).isSome } else none
+  | .lying l => if eye.sees l.pos 100 then
       let shaking : Vec2 := match stuck.get r with
         | some age => ⟨4 * (age.val.fastFloat * 1.5).sin * (1 - age.val.fastFloat / 34), 0⟩
         | none => .zero
       some { depth := l.pos.y, look := do shadow l.pos l.thing.radius; drawThing (l.pos + shaking) l.thing } else none
-  | .flying f => if fx.eye.sees f.pos 90 then some { depth := f.pos.y + 1, look := drawFlying f b.clock } else none
+  | .flying f => if eye.sees f.pos 90 then some { depth := f.pos.y + 1, look := drawFlying f b.clock } else none
   | .held _ | .broken _ => none
 
 def drawBattle (b : Battle) (fx : Effects) : Draw Unit := do
-  let eye := { fx.eye with focus := fx.eye.focus + quakeOf fx b.clock }
+  let eye := { b.camera with focus := b.camera.focus + quakeOf fx b.clock }
   through eye do
     drawLand eye.shown
     for body in b.bodies do if let .prowling p := body then drawIntent p
@@ -282,11 +282,11 @@ def drawBattle (b : Battle) (fx : Effects) : Draw Unit := do
       drawHero b.hero b.clock (!held.isEmpty) fx.walking (freshest fx.swing) (freshest fx.growth)
       for h in held do drawHeld h b.hero b.clock }]
     if held.isEmpty then
-      if let some target := b.ground.graspable b.hero then
+      if let some target := b.ground.graspable b.hero none then
         circle target.pos (target.radius + 7) (paper.fade 0.75) 3
     let flash := fx.flash.lit b.names
     let stuck := fx.stuck.lit b.names
-    let layers := hero ++ b.bodies.foldRef #[] fun all r body => match body.layer b fx flash stuck r with | some l => all.push l | none => all
+    let layers := hero ++ b.bodies.foldRef #[] fun all r body => match body.layer b eye flash stuck r with | some l => all.push l | none => all
     for l in layers.qsort (fun x y => x.depth < y.depth) do l.look
     for body in b.bodies do if let .prowling p := body then drawFire p b.clock
     for (p, age) in fx.dust do for i in [0:5] do posed ((burstOut ++ .slide .zero (Vec2.polar 24 (i.fastFloat * 1.2566))).during age .slowDown) p do circle p 8 (paper.fade 0.8)
