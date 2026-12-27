@@ -1,4 +1,4 @@
-import Game.Effects
+import Game.Phase
 namespace Game
 open Igata Ui
 
@@ -22,10 +22,10 @@ def Phase.Title.screen (_t : Phase.Title) : Ui TitleAct Unit :=
 
 def Pick.key : Pick → Button | .a => .one | .b => .two | .c => .three
 def Pick.number : Pick → String | .a => "1" | .b => "2" | .c => "3"
-def Pick.wait : Pick → Nat | .a => 0 | .b => 6 | .c => 12
+def Pick.wait [Tuning] : Pick → Nat | .a => 0 | .b => dealSteps.nat * 3 / 13 | .c => dealSteps.nat * 6 / 13
 
 def dim : Motion := Change.fade 0 1 |>.over 10
-def cardIn : Motion := Change.slide ⟨0, 60⟩ .zero ++ .grow 0.8 1 ++ .fade 0 1 |>.over cardSteps.nat .slowDown
+def cardIn (pick : Pick) : Motion := Change.slide ⟨0, 60⟩ .zero ++ .grow 0.8 1 ++ .fade 0 1 |>.over (dealSteps.nat - Pick.wait .c) .slowDown |>.after pick.wait
 
 def Pick.left : Pick → Pick | .a => .a | .b => .a | .c => .b
 def Pick.right : Pick → Pick | .a => .b | .b => .c | .c => .c
@@ -41,28 +41,33 @@ def Fold.flip : Fold → Fold | .closed => .opened | .opened => .closed
 
 def unfold : Motion := Change.slide ⟨0, -12⟩ .zero ++ .fade 0 1 |>.over 10 .slowDown
 
-def foldable (now : Fold) (since : Nat) (inner : Ui Empty Unit) : Ui Fold Unit :=
+def foldable (now : Fold) (opening : Pose) (inner : Ui Empty Unit) : Ui Fold Unit :=
   column (gap := 14) do
     button now.flip [.up, .down] do
       frame ⟨210, 36⟩ (fill := ink) (edge := ice) (round := 8) do
         text (match now with | .closed => "くわしく ↑" | .opened => "閉じる ↑") 16 ice
     match now with
     | .closed => pure ()
-    | .opened => moving unfold since .onceVisible (inner.map nofun)
+    | .opened => posed opening inner
 
-def cards (c : Phase.Choosing) (shown : Nat) : Ui (Answer Pick Pick) Unit :=
-  let focus := c.desk.focus
-  onKey (.look focus.left) [.left] <| onKey (.look focus.right) [.right] do
-    row (gap := 30) do
-      for pick in (Listed.all : Array Pick) do
-        (moving (cardIn.after pick.wait) shown .onceVisible do
-          card pick (c.offers.get pick) (focused := pick == focus)).map .act
-
-def Phase.Choosing.screen (c : Phase.Choosing) (fx : Effects) : Ui (Answer Desk Pick) Unit :=
+def board (offers : Offers) (view : ViewState) (opening : Pose) (deal : Pick → Ui Pick Unit → Ui Pick Unit) : Ui (Answer ViewState Pick) Unit :=
+  let choices : Ui (Answer Pick Pick) Unit :=
+    onKey (.look view.focus.left) [.left] <| onKey (.look view.focus.right) [.right] do
+      row (gap := 30) do
+        for pick in (Listed.all : Array Pick) do
+          (deal pick (card pick (offers.get pick) (focused := pick == view.focus))).map .act
   column (gap := 36) do
     text "強化をえらぶ" 34 gold
-    (cards c fx.scene.steps).map fun
-      | .look focus => .look { c.desk with focus }
+    choices.map fun
+      | .look focus => .look { view with focus }
       | .act pick => .act pick
-    (foldable c.desk.detail fx.detail.steps do text (c.offers.get c.desk.focus).about 18 paper).map fun detail => .look { c.desk with detail }
+    (foldable view.detail opening do text (offers.get view.focus).about 18 paper).map fun detail => .look { view with detail }
+
+def Phase.Dealing.elapsed (d : Phase.Dealing) : Nat := dealSteps.nat - d.left.val
+
+def Phase.Dealing.screen (d : Phase.Dealing) : Ui Empty Unit :=
+  posed .still do board d.offers .fresh .still fun pick => posed ((cardIn pick).pose d.elapsed)
+
+def Phase.Choosing.screen (c : Phase.Choosing) (opening : Pose := .still) : Ui (Answer ViewState Pick) Unit :=
+  board c.offers c.view opening fun _ card => card
 end Game

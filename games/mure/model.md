@@ -54,13 +54,16 @@ stateDiagram-v2
 stateDiagram-v2
   Game_Phase_Title : 題名
   Game_Phase_Playing : 戦闘中
+  Game_Phase_Dealing : 札を配る
   Game_Phase_Choosing : 強化を選ぶ
   Game_Phase_Over : 負け
   [*] --> Game_Phase_Title : 起動
   Game_Phase_Title --> Game_Phase_Playing : はじめる
   Game_Phase_Playing --> Game_Phase_Playing : 1ステップ戦う
-  Game_Phase_Playing --> Game_Phase_Choosing : 1ステップ戦う
+  Game_Phase_Playing --> Game_Phase_Dealing : 1ステップ戦う
   Game_Phase_Playing --> Game_Phase_Over : 1ステップ戦う
+  Game_Phase_Dealing --> Game_Phase_Dealing : 配る
+  Game_Phase_Dealing --> Game_Phase_Choosing : 配る
   Game_Phase_Choosing --> Game_Phase_Choosing : 見方を変える
   Game_Phase_Choosing --> Game_Phase_Playing : 強化を選んだ
   Game_Phase_Over --> Game_Phase_Title : もう一度
@@ -71,7 +74,7 @@ stateDiagram-v2
 | 性質 | 持つ欄 | できること | 持っている物 |
 |---|---|---|---|
 | 位置を持つ(Located) | 位置: `Vec2` | そこへ移る<br>いまの場所からずらす | 敵の倒れた<br>主人公<br>敵の生存<br>弾<br>毒の玉<br>毒の沼<br>貫く槍<br>点いた爆弾<br>経験値の石 |
-| 残り時間を持つ(Timed) | 残り時間: `Pos` | 1ステップ進める | 弾<br>毒の玉<br>毒の沼<br>貫く槍<br>点いた爆弾<br>突進型の行動の構え<br>突進型の行動の突進<br>突進型の行動の息切れ<br>毒吐きの行動のふくらみ |
+| 残り時間を持つ(Timed) | 残り時間: `Pos` | 1ステップ進める | 場面の札を配る<br>弾<br>毒の玉<br>毒の沼<br>貫く槍<br>点いた爆弾<br>突進型の行動の構え<br>突進型の行動の突進<br>突進型の行動の息切れ<br>毒吐きの行動のふくらみ |
 | 体力を持つ(Living) | 体力: `Health` | 傷と手当てを受ける | 主人公<br>敵の生存 |
 | 毒を受ける(Poisonable) | 毒の残り: `Option Pos` | 毒に冒されているか<br>いまの毒から受ける傷<br>毒を1ステップ進める | 主人公<br>敵の生存 |
 | 凍る(Freezable) | 凍結の残り: `Option Pos` | 凍っているか<br>凍っている間の速さ<br>凍結を1ステップ進める | 主人公<br>敵の生存 |
@@ -123,6 +126,7 @@ classDiagram
   class Game_Effects["演出"]
   class Game_Phase_Title["題名"]
   class Game_Phase_Playing["戦闘中"]
+  class Game_Phase_Dealing["札を配る"]
   class Game_Phase_Choosing["強化を選ぶ"]
   class Game_Phase_Over["負け"]
   class Game_Fold["説明の開き方"]
@@ -131,7 +135,7 @@ classDiagram
   class Game_Pop["浮かぶ数字"]
   class Game_Battle["戦い"]
   class Game_Offers["強化の選択肢"]
-  class Game_Desk["強化画面の見方"]
+  class Game_ViewState["強化画面の見方"]
   class Game_Body["敵の種類"]
   class Game_Hero["主人公"]
   class Game_Enemy_Alive["生存"]
@@ -160,6 +164,7 @@ classDiagram
   Game_World *-- "1" Game_Effects : 演出
   Game_Phase *-- "1" Game_Phase_Title
   Game_Phase *-- "1" Game_Phase_Playing
+  Game_Phase *-- "1" Game_Phase_Dealing
   Game_Phase *-- "1" Game_Phase_Choosing
   Game_Phase *-- "1" Game_Phase_Over
   Game_Effects *-- "1" Game_Fold : 説明を開け閉めしてから
@@ -167,17 +172,19 @@ classDiagram
   Game_Effects *-- "*" Game_Glow : 残光
   Game_Effects *-- "*" Game_Pop : 浮かぶ数字
   Game_Phase_Playing *-- "1" Game_Battle : 戦い
+  Game_Phase_Dealing *-- "1" Game_Battle : 止まっている戦い
+  Game_Phase_Dealing *-- "1" Game_Offers : 選択肢
   Game_Phase_Choosing *-- "1" Game_Battle : 止まっている戦い
   Game_Phase_Choosing *-- "1" Game_Offers : 選択肢
-  Game_Phase_Choosing *-- "1" Game_Desk : 見方
+  Game_Phase_Choosing *-- "1" Game_ViewState : 見方
   Game_Phase_Over *-- "1" Game_Battle : 最後の様子
   Game_Enemy_Fallen *-- "1" Game_Body : 倒れた種類
   Game_Battle *-- "1" Game_Hero : 主人公
   Game_Battle *-- "*" Game_Enemy_Alive : 生きている敵
   Game_Battle *-- "1" Game_Props : 場の物
   Game_Offers *-- "1" Game_Upgrade : 選択肢1、選択肢2、選択肢3
-  Game_Desk *-- "1" Game_Pick : 選択中
-  Game_Desk *-- "1" Game_Fold : 説明
+  Game_ViewState *-- "1" Game_Pick : 選択中
+  Game_ViewState *-- "1" Game_Fold : 説明
   Game_Body *-- "1" Game_Act
   Game_Body *-- "1" Game_Spit
   Game_Hero *-- "1" Game_Health : 体力
@@ -212,12 +219,12 @@ classDiagram
 
 - 題名
 - 戦闘中
+- 札を配る
 - 強化を選ぶ
 - 負け
 
 ### 演出(Effects)
 
-- 場面が変わってから: `Since Nat`
 - 最後に見た戦いの時刻: `Nat`
 - 説明を開け閉めしてから: `Since Fold`
 - 倒れていく敵: `Trail 16 Enemy.Fallen`
@@ -233,11 +240,17 @@ classDiagram
 
 - 戦い: `Battle`
 
+### 札を配る(Dealing)
+
+- 性質: 残り時間を持つ
+- 止まっている戦い: `Battle`
+- 選択肢: `Offers`
+
 ### 強化を選ぶ(Choosing)
 
 - 止まっている戦い: `Battle`
 - 選択肢: `Offers`
-- 見方: `Desk`
+- 見方: `ViewState`
 
 ### 負け(Over)
 
@@ -283,7 +296,7 @@ classDiagram
 - 選択肢3: `Upgrade`
 - 条件: 重ならない: `a ≠ b ∧ b ≠ c ∧ a ≠ c`
 
-### 強化画面の見方(Desk)
+### 強化画面の見方(ViewState)
 
 - 選択中: `Pick`
 - 説明: `Fold`

@@ -11,6 +11,7 @@ abbrev Scenario := Igata.Scenario World Cue
 def Phase.battle? : Phase → Option Battle
   | .title _ => none
   | .playing p => some p.battle
+  | .dealing d => some d.battle
   | .choosing c => some c.battle
   | .over o => some o.battle
 
@@ -36,7 +37,7 @@ def laws : Array Law := #[
     holds before after _ := do
       match before.phase, Phase.battle? before.phase, Phase.battle? after.phase with
       | .playing _, some a, some b => expect b.clock = a.clock + 1
-      | .choosing _, some a, some b => expect b.clock = a.clock
+      | .dealing _, some a, some b | .choosing _, some a, some b => expect b.clock = a.clock
       | _, _, _ => return },
   { name := "敵は、倒した時だけ減る"
     holds before after _ := do
@@ -48,8 +49,7 @@ def arena (foes : Array Enemy.Alive := #[]) (hero : Hero := .fresh) (pools : Arr
   let battle : Battle := {
     clock := 0, hero, names := .range foes.size, foes := .numbered foes, props := { pools, gems }
     nextName := foes.size, cooldown := 30, kills := 0 }
-  let phase := (Phase.Title.boot.begin.advance (.ongoing battle)).any
-  { rng := ⟨1⟩, phase, effects := .start phase }
+  { rng := ⟨1⟩, phase := (Phase.Title.boot.begin.advance (.ongoing battle)).any, effects := {} }
 
 def battle : Script World Cue Battle := do
   let some b := Phase.battle? (← world).phase | throw "戦いが始まっていない"
@@ -110,16 +110,16 @@ def scenarios : Array Scenario := #[
       let clock := (← battle).clock
       wait 1
       expect (← battle).clock = clock + 1 },
-  { name := "強化は、カードが見えるまで押せず、見えたら動いている間も押せる"
+  { name := "札を配り終えるまで選べず、終わるとどの札もすぐ選べる"
     start := arena (gems := #[{ pos := .zero, worth := 8 }])
     script := do
       waitFor "レベルが上がる" 2 fun _ cues => cues.any (· matches .levelUp)
-      wait 5
+      wait 24
+      hold [.one, .two, .three, .confirm] 1
+      expect (← world).phase matches .dealing _
+      wait 1
       hold [.three] 1
-      expect (← choosing).isSome
-      wait 8
-      hold [.three] 1
-      expect (← choosing).isNone },
+      expect (← world).phase matches .playing _ },
   { name := "選択中を動かして、決定で選ぶ"
     start := arena (gems := #[{ pos := .zero, worth := 8 }])
     script := do
@@ -128,7 +128,7 @@ def scenarios : Array Scenario := #[
       hold [.right] 1
       wait 1
       hold [.right] 1
-      expect (← choosing).any (·.desk.focus == .c)
+      expect (← choosing).any (·.view.focus == .c)
       hold [.confirm] 1
       expect (← choosing).isNone },
   { name := "説明を開いても、選択中は変わらない"
@@ -138,21 +138,7 @@ def scenarios : Array Scenario := #[
       wait 30
       hold [.right] 1
       hold [.up] 1
-      expect (← choosing).any fun c => c.desk.focus == .b && c.desk.detail matches .opened },
-  { name := "選択中でも、カードが見えるまで決定で選べない"
-    start := arena (gems := #[{ pos := .zero, worth := 8 }])
-    script := do
-      waitFor "レベルが上がる" 2 fun _ cues => cues.any (· matches .levelUp)
-      hold [.right] 1
-      hold [.confirm] 1
-      expect (← choosing).isSome },
-  { name := "止まってから押せる形では、動いている間は押せない"
-    start := arena
-    script := do
-      let button : Ui Pick Unit := Ui.moving (Change.fade 0 1 |>.over 10 |>.after 5) 14 .onceSettled (card .a .more)
-      expect (button.pressed (press .one)).isNone
-      let button : Ui Pick Unit := Ui.moving (Change.fade 0 1 |>.over 10 |>.after 5) 15 .onceSettled (card .a .more)
-      expect (button.pressed (press .one)).isSome },
+      expect (← choosing).any fun c => c.view.focus == .b && c.view.detail matches .opened },
   { name := "体力が尽きると負け、決定で題名へ戻る"
     start := arena #[grunt ⟨10, 0⟩ 1000]
     script := do

@@ -3,7 +3,7 @@
 動きは、始まってからの時間を受け取り、見え方(ずれ、大きさ、濃さ)を返す値。残すのは経過だけで、再生中の動きはどこにも持たない。見本は `games/mure/Game/Screen.lean` の `cardIn` と、`Game/Look.lean` の `drawDying`。
 
 ```lean
-def cardIn : Motion := Change.slide ⟨0, 60⟩ .zero ++ .grow 0.8 1 ++ .fade 0 1 |>.over cardSteps.nat .slowDown
+def dim : Motion := Change.fade 0 1 |>.over 10
 ```
 
 | 書き方 | すること |
@@ -14,14 +14,14 @@ def cardIn : Motion := Change.slide ⟨0, 60⟩ .zero ++ .grow 0.8 1 ++ .fade 0 
 | `動き.pose 経過` | その時の見え方 |
 | `変化.during 経過 緩急` | 寿命のある物の見え方。経過は `Fin 寿命` で、長さは型から決まる |
 | `Draw.posed 見え方 軸 do …` | 軸を中心に、中の絵をまとめて動かす |
-| `Ui.moving 動き 経過 押せる時 do …` | 画面の部品を、押せる場所ごと動かす |
+| `Ui.posed 見え方 do …` | 画面の部品を動かす。中は押せない |
 
 ## 置き場所
 
 | 動き | 経過の持ち主 |
 |---|---|
-| 規則に関わる(溜め、突進、無敵) | その状態。長さも進行が決め、絵は残り時間から作る |
-| 画面の登場 | 演出の `Since`(`Effects.scene`) |
+| 規則に関わる(溜め、突進、無敵、札を配る間) | その状態。長さも進行が決め、絵は残り時間から作る |
+| 見方が変わった後 | 演出の `Since`(`Effects.detail`) |
 | 本体が消えた後、一瞬の光 | 演出の `Trail`(`Effects.dying`、`Effects.flash`) |
 
 ## 演出を足す
@@ -48,5 +48,6 @@ for (d, age) in fx.dying do drawDying eye d age
 
 ## 押せる時
 
-- `.onceVisible` は、見えていれば動いている間も押せる。`.onceSettled` は、止まるまで押せない。見えない物は、どちらでも押せない。
-- `button` の中では `moving` を使えない。見える場所と押せる場所がずれるため。`button` を `moving` で包む。
+- 動いている物は押せない。`Ui.posed` の中の `button` は、押す場所を持たない。
+- 動き終わるまで押させない画面は、待つ間を `machine` の別の状態に分け、`Ui Empty` で書く。見本は `Phase.Dealing`。
+- 押した判定は、演出を受け取らない。

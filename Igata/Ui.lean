@@ -85,20 +85,9 @@ def map (f : Act → Act') (inner : Ui Act Unit) : Ui Act' Unit :=
     let { look, spots } := inner.place center
     { look, spots := spots.map fun { act, keys, center, size } => { act := f act, keys, center, size } } }
 
-inductive Press | onceVisible | onceSettled
-
-private def Spot.posed (pose : Pose) (pivot : Vec2) (s : Spot Act) : Spot Act :=
-  { s with center := pose.apply pivot s.center, size := s.size * pose.scale }
-
-def moving [Nonempty Act] (motion : Motion) (age : Nat) (press : Press) (inner : Ui Act Unit) : Ui Act Unit :=
-  let pose := motion.pose age
-  let pressable := match press with
-    | .onceVisible => !pose.hidden
-    | .onceSettled => !pose.hidden && motion.settled age
+def posed (pose : Pose) (inner : Ui Act Unit) : Ui Act' Unit :=
   let inner := line .down 0 inner
-  add { size := inner.size, place center :=
-    let { look, spots } := inner.place center
-    { look := Draw.posed pose center look, spots := if pressable then spots.map (·.posed pose center) else #[] } }
+  add { size := inner.size, place center := { look := Draw.posed pose center (inner.place center).look, spots := #[] } }
 
 private def placed (ui : Ui Act Unit) : Placed Act := (line .down 0 ui).place Draw.center
 

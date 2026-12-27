@@ -171,10 +171,14 @@ def drawWorld (w : World) : Draw Unit := do
     circle center 26 heroColor
     s.screen.draw
   | .playing s => drawBattle s.battle w.effects; drawHud s.battle
+  | .dealing s =>
+    drawBattle s.battle w.effects; drawHud s.battle
+    posed (dim.pose s.elapsed) center do rect .zero ⟨960, 540⟩ (ink.fade 0.7)
+    s.screen.draw
   | .choosing s =>
     drawBattle s.battle w.effects; drawHud s.battle
-    posed (dim.pose w.effects.scene.steps) center do rect .zero ⟨960, 540⟩ (ink.fade 0.7)
-    (s.screen w.effects).draw
+    rect .zero ⟨960, 540⟩ (ink.fade 0.7)
+    (s.screen (unfold.pose w.effects.detail.steps)).draw
   | .over s =>
     drawBattle s.battle w.effects; drawHud s.battle
     rect .zero ⟨960, 540⟩ (ink.fade 0.7)

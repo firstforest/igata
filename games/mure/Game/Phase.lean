@@ -88,7 +88,7 @@ def Battle.fresh : Battle :=
 /-- 1ステップ戦った結果 -/
 inductive Outcome
   | ongoing (battle : Battle)
-  | levelUp (battle : Battle) (offers : Offers)
+  | levelUp (battle : Battle) (offers : Offers) (wait : Pos)
   | dead (battle : Battle)
 
 /-- 説明の開き方 -/
@@ -97,16 +97,16 @@ inductive Fold
   | closed
   /-- 開いている -/
   | opened
-deriving BEq, Nonempty
+deriving BEq
 
 /-- 強化画面の見方 -/
-structure Desk where
+structure ViewState where
   /-- 選択中 -/
   focus : Pick
   /-- 説明 -/
   detail : Fold
 
-def Desk.fresh : Desk := { focus := .a, detail := .closed }
+def ViewState.fresh : ViewState := { focus := .a, detail := .closed }
 
 /-- 場面 -/
 machine Phase where
@@ -116,6 +116,12 @@ machine Phase where
   state Playing where
     /-- 戦い -/
     battle : Battle
+  /-- 札を配る -/
+  state Dealing has Timed where
+    /-- 止まっている戦い -/
+    battle : Battle
+    /-- 選択肢 -/
+    offers : Offers
   /-- 強化を選ぶ -/
   state Choosing where
     /-- 止まっている戦い -/
@@ -123,7 +129,7 @@ machine Phase where
     /-- 選択肢 -/
     offers : Offers
     /-- 見方 -/
-    desk : Desk
+    view : ViewState
   /-- 負け -/
   state Over where
     /-- 最後の様子 -/
@@ -133,13 +139,18 @@ machine Phase where
   /-- はじめる -/
   transition begin (_t : Title) : Playing := { battle := .fresh }
   /-- 1ステップ戦う -/
-  transition advance (_p : Playing) (o : Outcome) : Playing | Choosing | Over :=
+  transition advance (_p : Playing) (o : Outcome) : Playing | Dealing | Over :=
     match o with
     | .ongoing battle => .playing { battle }
-    | .levelUp battle offers => .choosing { battle, offers, desk := .fresh }
+    | .levelUp battle offers wait => .dealing { battle, offers, left := wait }
     | .dead battle => .over { battle }
+  /-- 配る -/
+  transition deal (d : Dealing) : Dealing | Choosing :=
+    match d.tick with
+    | some d => .dealing d
+    | none => .choosing { battle := d.battle, offers := d.offers, view := .fresh }
   /-- 見方を変える -/
-  transition regard (c : Choosing) (desk : Desk) : Choosing := { c with desk }
+  transition regard (c : Choosing) (view : ViewState) : Choosing := { c with view }
   /-- 強化を選んだ -/
   transition choose (c : Choosing) (pick : Pick) : Playing :=
     { battle := { c.battle with hero := c.battle.hero.improve (c.offers.get pick) } }
@@ -149,6 +160,7 @@ machine Phase where
 def Phase.clock? : Phase → Option Nat
   | .title _ => none
   | .playing p => some p.battle.clock
+  | .dealing d => some d.battle.clock
   | .choosing c => some c.battle.clock
   | .over o => some o.battle.clock
 
