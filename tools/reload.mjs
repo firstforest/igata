@@ -109,7 +109,7 @@ const staged = both(swap('Use', 'def table', `structure Scene where
 instance : Gathers Nat Nat := ⟨0, Nat.add, Nat.add_right_comm⟩
 
 /-- 合計 -/
-stage sum : Scene → Nat
+stage sum (scene : Scene) : Nat
 
 /-- 1つ目 -/
 system first in sum reads seen := emit (twice seen)
@@ -119,7 +119,16 @@ system second in sum reads other := emit other
 
 assemble sum
 
-def table`), computing('sum ⟨5, 6⟩'));
+structure Total where
+  sum : Nat
+
+/-- 倍にする -/
+stage double (sum : Nat) : Total := ⟨twice sum⟩
+
+/-- 数える -/
+flow count : Scene → Total := sum → double
+
+def table`), computing('(count ⟨5, 6⟩).sum'));
 const third = '/-- 3つ目 -/\nsystem third in sum reads seen := emit seen\n\n';
 
 const changes = [
@@ -127,7 +136,11 @@ const changes = [
   { name: '段の規則を足す', before: staged, change: swap('Use', 'assemble sum', `${third}assemble sum`), moves: true },
   { name: '段の規則を消す', before: staged, change: swap('Use', '/-- 2つ目 -/\nsystem second in sum reads other := emit other\n\n', ''), moves: true },
   { name: '組み立てた後の規則', before: staged, change: swap('Use', 'def table', `${third}def table`), wrong: ['Use', 'assemble'] },
-  { name: '段の型', before: staged, change: swap('Use', 'stage sum : Scene → Nat', 'stage sum : Scene → String'), wrong: ['Use', 'Gathers'] },
+  { name: '段の型', before: staged, change: swap('Use', 'stage sum (scene : Scene) : Nat', 'stage sum (scene : Scene) : String'), wrong: ['Use', 'Gathers'] },
+  { name: '段の中身', before: staged, change: swap('Use', '⟨twice sum⟩', '⟨twice sum + 1⟩'), checked: 2, moves: true },
+  { name: '段の順', before: staged, change: swap('Use', 'sum → double', 'double → sum'), wrong: ['Use', '受け取る'] },
+  { name: '並べ忘れた段', before: staged, change: swap('Use', 'def table', '/-- 半分 -/\nstage half (sum : Nat) : Total := ⟨sum / 2⟩\n\ndef table'), wrong: ['Use', 'half'] },
+  { name: '段をじかに呼ぶ', before: staged, change: swap('Use', '(count ⟨5, 6⟩)', '(double 3)'), wrong: ['Use', 'じか'] },
   { name: '宣言していない物を読む規則', before: staged, change: swap('Use', 'emit other', 'emit (other + seen)'), wrong: ['Use', 'reads'] },
   { name: '関数の中身', change: swap('Ward1', 'w.count + n)', 'w.count + n + 1)'), checked: 1 },
   { name: '共有する関数の中身', change: swap('Base', 'n * 2', 'n + n'), checked: 1 },

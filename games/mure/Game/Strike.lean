@@ -30,7 +30,7 @@ def Enemy.Alive.mending (e : Enemy.Alive) (clock : Nat) : Bool :=
   match e.body with | .mender => clock % 60 = 0 && !e.frozen | _ => false
 
 /-- 当てる -/
-stage strike : Scene names → Blows names
+stage strike (scene : Scene names) : Blows names
 
 /-- 着弾 -/
 system landing in strike reads landed := do

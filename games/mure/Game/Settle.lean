@@ -14,7 +14,8 @@ def popHits (room : Nat) (foes : @& Crowd names Enemy.Alive) (hits : @& Crowd na
     let h := hits.get r
     if h.power > 0 && pops.size < room then pops.push { pos := e.pos + ⟨0, -14⟩, amount := h.power, left := 28 } else pops
 
-def suffer (s : @& Scene names) (blows : @& Blows names) : Toll names where
+/-- 受ける -/
+stage suffer (s : @& Scene names) (blows : @& Blows names) : Toll names where
   foes := s.foes.sift fun r e => match e.suffer (blows.foes.get r) s.clock with
     | .alive e => .stay e
     | .dying d => .leave d
@@ -69,7 +70,8 @@ def glowsOf (s : @& Scene names) : Array Afterglow :=
   let mends := s.foes.foldRef #[] fun out _ e => if e.mending s.clock then out.push (Glow.mend e.pos) else out
   (bolts ++ waves ++ s.bursts.map Glow.burst ++ mends).map ({ glow := ·, left := 14 })
 
-def turnOver (s : @& Scene names) (toll : Toll names) : Rand Battle := do
+/-- 入れ替わる -/
+stage turnOver (s : @& Scene names) (toll : Toll names) : Rand Settled := do
   let fallen := toll.foes.left
   let born := spawning s.clock toll.foes.names.size
   let mut foes := toll.foes
@@ -78,10 +80,10 @@ def turnOver (s : @& Scene names) (toll : Toll names) : Rand Battle := do
   let hero := toll.hero.getD s.hero
   let { names, kept, remap, .. } := foes
   let props := s.props.retarget remap
-  return {
+  return { battle := {
     clock := s.clock, hero := { hero with xp := hero.xp + gained }, names, foes := kept
     nextName := s.nextName + born, cooldown := s.cooldown, kills := s.kills + fallen.size
     props := { props with
       gems, pools := props.pools ++ spill fallen, fuses := props.fuses ++ light fallen, glows := props.glows ++ glowsOf s
-      dying := props.dying ++ fallen, pops := props.pops ++ toll.pops } }
+      dying := props.dying ++ fallen, pops := props.pops ++ toll.pops } } }
 end Game

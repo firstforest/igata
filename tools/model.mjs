@@ -1,4 +1,4 @@
-import { last, nameOf, counts, ownership, variantName, traitsOf, traitFields, holdersOf } from '../host/shape.js';
+import { last, nameOf, counts, ownership, variantName, traitsOf, traitFields, holdersOf, flowParts } from '../host/shape.js';
 const id = n => n.replaceAll(/[^A-Za-z0-9]/g, '_');
 const safe = s => s.replaceAll(/[<>{}"`]/g, ' ').replaceAll(':', '：');
 
@@ -12,10 +12,14 @@ export function modelMarkdown(model) {
   }
   out.push('', '## 種類をまたぐ性質', '', '| 性質 | 持つ欄 | できること | 持っている物 |', '|---|---|---|---|');
   for (const t of model.traits) out.push(`| ${nameOf(t)}(${last(t.name)}) | ${t.fields.map(f => `${f.label ?? f.name}: \`${f.type}\``).join('<br>')} | ${t.actions.map(nameOf).join('<br>')} | ${holdersOf(model, t).join('<br>')} |`);
-  if (model.stages.length) out.push('', '## 段と規則');
-  for (const g of model.stages) {
-    out.push('', `### ${nameOf(g)}(${last(g.name)})`, '', '| 規則 | 読む物 |', '|---|---|');
-    for (const s of g.systems) out.push(`| ${nameOf(s)}(${last(s.name)}) | ${s.reads.join('、')} |`);
+  if (model.flows.length) out.push('', '## 段と規則');
+  for (const f of model.flows) {
+    const { stages, links } = flowParts(model, f), place = p => p === 'start' ? 'start([始まり])' : p === 'end' ? 'finish([終わり])' : `${id(p)}["${safe(nameOf(stages.find(s => s.name === p)))}"]`;
+    out.push('', `### ${nameOf(f)}(${last(f.name)})`, '', '```mermaid', 'flowchart TD', ...links.map(l => `  ${place(l.from)} -- "${safe(l.text)}" --> ${place(l.to)}`), '```');
+    for (const g of stages.filter(g => g.systems.length)) {
+      out.push('', `#### ${nameOf(g)}(${last(g.name)})`, '', '| 規則 | 読む物 |', '|---|---|');
+      for (const s of g.systems) out.push(`| ${nameOf(s)}(${last(s.name)}) | ${s.reads.join('、')} |`);
+    }
   }
   out.push('', '## 何が何を持つか', '', '```mermaid', 'classDiagram');
   for (const t of model.types) out.push(`  class ${id(t.name)}["${safe(nameOf(t))}"]`);

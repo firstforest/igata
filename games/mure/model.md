@@ -82,7 +82,28 @@ stateDiagram-v2
 
 ## 段と規則
 
-### 当てる(strike)
+### 1ステップ(stepBattle)
+
+```mermaid
+flowchart TD
+  start([始まり]) -- "Input" --> Game_move["動く"]
+  start([始まり]) -- "Battle" --> Game_move["動く"]
+  Game_move["動く"] -- "Scene" --> Game_strike["当てる"]
+  Game_move["動く"] -- "Scene" --> Game_suffer["受ける"]
+  Game_strike["当てる"] -- "Blows" --> Game_suffer["受ける"]
+  Game_move["動く"] -- "Scene" --> Game_turnOver["入れ替わる"]
+  Game_suffer["受ける"] -- "Toll" --> Game_turnOver["入れ替わる"]
+  Game_suffer["受ける"] -- "Toll" --> Game_judge["決まる"]
+  Game_turnOver["入れ替わる"] -- "Settled" --> Game_judge["決まる"]
+  Game_move["動く"] -- "Scene" --> Game_signal["知らせる"]
+  Game_suffer["受ける"] -- "Toll" --> Game_signal["知らせる"]
+  Game_turnOver["入れ替わる"] -- "Settled" --> Game_signal["知らせる"]
+  Game_judge["決まる"] -- "Outcome" --> Game_signal["知らせる"]
+  Game_judge["決まる"] -- "Outcome" --> finish([終わり])
+  Game_signal["知らせる"] -- "Array Cue" --> finish([終わり])
+```
+
+#### 当てる(strike)
 
 | 規則 | 読む物 |
 |---|---|

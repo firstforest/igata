@@ -78,4 +78,7 @@ structure Toll (names : Array Nat) where
   foes : Crowd.Sifted names Enemy.Alive Enemy.Dying
   hero : Option Hero
   pops : Array Pop
+
+structure Settled where
+  battle : Battle
 end Game

@@ -238,7 +238,7 @@ unsafe def elaborate (plan : Plan) (file : Name) (ictx : Parser.InputContext) (s
     knobs := (Igata.Model.knobs after.env).extract (Igata.Model.knobs before.env).size,
     offers := offers plan before.env after.env, aliases := newAliases before.env after.env,
     traits := toString (repr ((Igata.Model.traits after.env).extract known)),
-    joins := opened.map (fun x => (x.name, s!"{x.takes} {x.gives}")) ++ joined.map fun x => (x.goal, x.name.toString),
+    joins := opened.map (fun x => (x.name, (x.gathers.map fun (takes, gives) => s!"{takes} {gives}").getD "")) ++ joined.map fun x => (x.goal, x.name.toString),
     modifiers := modifiers stx, isAmbient := isAmbient stx || !(strangers plan before.env after.env).isEmpty, scope := if scopeOf before == scopeOf after then none else some (scopeOf after) }
 
 def isGame (env : Environment) (n : Name) : Bool := (env.getModuleIdxFor? n).isNone && (env.find? n).isSome
@@ -366,11 +366,13 @@ def modelJson (env : Environment) : IO Json := do
   let stages ← (Igata.Model.stages env).mapM fun s => do
     let systems ← ((Igata.Model.systems env).filter (·.goal == s.name)).mapM fun x => return Json.mkObj [("name", x.name.toString), ("label", toJson (← label env x.name)), ("reads", toJson (x.reads.map (·.label)))]
     return Json.mkObj [("name", s.name.toString), ("label", toJson s.label), ("systems", toJson systems)]
+  let flows := (Igata.Model.flows env).map fun f => Json.mkObj [("name", f.name.toString), ("label", toJson f.label), ("takes", toJson f.takes), ("returns", toJson f.returns),
+    ("steps", toJson (f.steps.map fun s => Json.mkObj [("stage", s.name.toString), ("takes", toJson s.takes), ("gives", s.gives)]))]
   let traits ← (Igata.Model.traits env).mapM fun t => do
     let actions ← t.actions.mapM fun a => return Json.mkObj [("name", a.name.toString), ("label", toJson (← label env (t.name ++ a.name)))]
     let fields ← fieldsOf env `Game (t.name ++ `Self ++ `mk) (some (t.name ++ `Self))
     return Json.mkObj [("name", t.name.toString), ("label", toJson (← label env t.name)), ("fields", toJson (fields.map fieldJson)), ("actions", toJson actions)]
-  return Json.mkObj [("machines", toJson machines), ("types", toJson types), ("traits", toJson traits), ("stages", toJson stages), ("knobs", knobsJson (Igata.Model.knobs env))]
+  return Json.mkObj [("machines", toJson machines), ("types", toJson types), ("traits", toJson traits), ("stages", toJson stages), ("flows", toJson flows), ("knobs", knobsJson (Igata.Model.knobs env))]
 
 def contract : List (Name × String) := [
   (`Game.init, "UInt32 → Game.World"),
@@ -1001,13 +1003,22 @@ partial def importedFrom (sources : Std.HashMap Name Source) (todo : List Name) 
 def modelMistakes (st : State) (env : Environment) (parts : Array Part) : Array Part :=
   let types := typesHeldBy env [`Game.World]
   let files := importedFrom st.sources ((parts.filter (·.names.contains `Game.World)).map (·.file)).toList
+  let stages := (Igata.Model.stages env).map (·.name)
+  let flows := Igata.Model.flows env
+  let idle := stages.filter fun s => !flows.any (·.steps.any (·.name == s))
   parts.filterMap fun p =>
+    let isFlow := flows.any fun f => p.names.contains f.name
+    let astray := if isFlow then #[] else (p.uses.filter fun u => stages.contains u && !p.names.contains u).map fun u =>
+      { linesBelowStart := 0, column := 0, severity := "error", text := s!"段 `{u}` をじかに呼んでいます。`flow` に並べます。" : Note }
+    let unused := (idle.filter fun s => p.names.contains s).map fun s =>
+      { linesBelowStart := 0, column := 0, severity := "error", text := s!"段 `{s}` が、どの `flow` にも並んでいません。" : Note }
     let nameless := (p.nameless.filter fun n => n.requiredWith.all types.contains).map fun n =>
       { linesBelowStart := n.linesBelowStart, column := n.column, severity := "error", text := s!"{n.name} に、図に出す表示名 `/-- … -/` がありません。" : Note }
     let looking := if !files.contains p.file then none else p.uses.find? fun u => (moduleOf? env u).any modulesOfLookAndSound.contains
     let dependent := looking.toArray.map fun u =>
       { linesBelowStart := 0, column := 0, severity := "error", text := s!"モデルが、見た目か音の `{u}` に頼っています。`Game.World` から読み込まないファイルに書きます。" : Note }
-    if (nameless ++ dependent).isEmpty then none else some { p with notes := nameless ++ dependent }
+    let all := nameless ++ dependent ++ astray ++ unused
+    if all.isEmpty then none else some { p with notes := all }
 
 unsafe def finish (st : State) (fs : Files) (out : System.FilePath) (work : Work) (t0 : Nat) : IO (State × Json) := do
   let mut st := st.settleBodies work.touched work.gone

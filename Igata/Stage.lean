@@ -10,15 +10,28 @@ deriving Inhabited, Repr
 
 structure StageInfo where
   name : Name
-  label : Option String
-  takes : Term
-  gives : Term
+  label : String
+  gathers : Option (Term × Term)
 deriving Inhabited
 
 structure SystemInfo where
   goal : Name
   name : Name
   reads : Array Reading
+deriving Inhabited, Repr
+
+structure StepInfo where
+  name : Name
+  takes : Array String
+  gives : String
+deriving Inhabited, Repr
+
+structure FlowInfo where
+  name : Name
+  label : String
+  takes : Array String
+  steps : Array StepInfo
+  returns : Array String
 deriving Inhabited, Repr
 
 initialize stageExt : SimplePersistentEnvExtension StageInfo (Array StageInfo) ←
@@ -31,12 +44,19 @@ initialize systemExt : SimplePersistentEnvExtension SystemInfo (Array SystemInfo
     addEntryFn := Array.push
     addImportedFn := fun as => as.foldl (· ++ ·) #[] }
 
+initialize flowExt : SimplePersistentEnvExtension FlowInfo (Array FlowInfo) ←
+  registerSimplePersistentEnvExtension {
+    addEntryFn := Array.push
+    addImportedFn := fun as => as.foldl (· ++ ·) #[] }
+
+def flows (env : Environment) : Array FlowInfo := flowExt.getState env
 def stages (env : Environment) : Array StageInfo := stageExt.getState env
 def systems (env : Environment) : Array SystemInfo := systemExt.getState env
 
-syntax (docComment)? "stage " ident " : " term : command
+syntax (docComment)? "stage " ident (ppSpace bracketedBinder)+ " : " term (declVal)? : command
 syntax (docComment)? "system " ident " in " ident (&" reads " sepBy1(ident, ", "))? Lean.Parser.Command.declValSimple : command
 syntax "assemble " ident : command
+syntax (docComment)? "flow " ident " : " term " := " sepBy1(ident, " → ") : command
 
 private def shortName (path : Name) : Name := .mkSimple path.getString!
 
@@ -102,24 +122,125 @@ private def findStage (i : Ident) : CommandElabM StageInfo := do
   let some st := (stages env).find? (·.name == candidates) | throwErrorAt i "`{i.getId}` は `stage` で宣言した段ではない"
   return st
 
+private structure Product where
+  type : Expr
+  value : Expr
+  source : Syntax
+
+private def carries (carried : Expr) : MetaM (Option Expr) := do
+  let a ← mkFreshExprMVar (mkSort 1)
+  if (← whnfR carried).getAppFn.isConstOf ``Igata.Rand || (← isDefEqGuarded carried (mkApp (mkConst ``Igata.Rand) a)) then return some (← instantiateMVars a) else return none
+
+private def spoken (type : Expr) : MetaM String := do
+  let type := ((← carries type).getD type).consumeMData
+  if type.getAppFn.isConst && !(← type.getAppArgs.anyM isType) then return type.getAppFn.constName!.getString!
+  return (← ppExpr type).pretty.replace "\n" " "
+
+private def Product.join (known : Array Product) (new : Product) : TermElabM (Array Product) := do
+  for old in known do
+    if ← isDefEqGuarded old.type new.type then throwErrorAt new.source "`{← spoken new.type}` は、もう前にある。段の順が1つに決まるように、別の型にする"
+  return known.push new
+
+private def Product.find (known : Array Product) (type : Expr) : TermElabM (Option Product) :=
+  known.findM? fun p => isDefEqGuarded p.type type
+
+private partial def components (type : Expr) : MetaM (Array Expr) := do
+  let type ← instantiateMVars type
+  if type.isAppOfArity ``Prod 2 then return #[type.appFn!.appArg!] ++ (← components type.appArg!) else return #[type]
+
+elab "flowing% " "[" stages:ident,* "] " : term <= expected => do
+  forallTelescope expected fun inputs result => do
+    let carried ← carries result
+    let returned ← components (carried.getD result)
+    let mut start : Array Product := #[]
+    for x in inputs do start ← Product.join start { type := ← inferType x, value := x, source := ← getRef }
+    let rec go (left : List Ident) (known : Array Product) (read : Array FVarId) : TermElabM Expr := do
+      match left with
+      | [] =>
+        let parts ← returned.mapM fun t => do
+          let some p ← Product.find known t | throwError "`{← spoken t}` を出す段が無い"
+          return p.value
+        let read := read ++ parts.map (·.fvarId!)
+        for p in known do
+          unless read.contains p.value.fvarId! do throwErrorAt p.source "`{← spoken p.type}` を、後のどの段も受け取らない"
+        let mut out := parts.back!
+        for part in parts.pop.reverse do out ← mkAppM ``Prod.mk #[part, out]
+        if carried.isSome then mkAppOptM ``Pure.pure #[mkConst ``Igata.Rand, none, none, out] else return out
+      | one :: left =>
+        let name ← realizeGlobalConstNoOverloadWithInfo one
+        let f ← mkConstWithFreshMVarLevels name
+        let (args, kinds, type) ← forallMetaTelescope (← inferType f)
+        let mut read := read
+        for (arg, kind) in args.zip kinds do
+          if kind != .default then continue
+          let want ← instantiateMVars (← inferType arg)
+          let some p ← Product.find known want | throwErrorAt one "`{one.getId}` は `{← spoken want}` を受け取るが、それより前の段は出していない"
+          arg.mvarId!.assign p.value
+          read := read.push p.value.fvarId!
+        for (arg, kind) in args.zip kinds do
+          if kind.isInstImplicit && !(← arg.mvarId!.isAssigned) then arg.mvarId!.assign (← synthInstance (← instantiateMVars (← inferType arg)))
+        let call ← instantiateMVars (mkAppN f args)
+        let type ← instantiateMVars type
+        let made ← carries type
+        if made.isSome && carried.isNone then throwErrorAt one "`{one.getId}` は乱数を使うので、流れの結果も `Rand` にする"
+        let next (x : Expr) : TermElabM Expr := do go left (← Product.join known { type := ← inferType x, value := x, source := one }) read
+        match made with
+        | some made => mkAppM ``Bind.bind #[call, ← withLocalDeclD (.mkSimple one.getId.getString!) made fun x => do mkLambdaFVars #[x] (← next x)]
+        | none => withLetDecl (.mkSimple one.getId.getString!) type call fun x => do mkLetFVars #[x] (← next x)
+    mkLambdaFVars inputs (← go stages.getElems.toList start #[])
+
+private def spokenType (type : Expr) : MetaM (Array String × Array String) :=
+  forallTelescope type fun xs result => do
+    let given ← xs.filterM fun x => return (← x.fvarId!.getBinderInfo).isExplicit
+    return (← given.mapM fun x => do spoken (← inferType x), ← (← components ((← carries result).getD result)).mapM spoken)
+
+private def flowInfo (name : Name) (label : String) (stages : Array Name) : MetaM FlowInfo := do
+  let (takes, returns) ← spokenType (← getConstInfo name).type
+  let steps ← stages.mapM fun name => do
+    let (takes, gives) ← spokenType (← getConstInfo name).type
+    return { name, takes, gives := " × ".intercalate gives.toList : StepInfo }
+  return { name, label, takes, steps, returns }
+
 elab_rules : command
-  | `($[$doc:docComment]? stage $name:ident : $type:term) => do
-    if doc.isNone then throwErrorAt name "段の表示名 `/-- … -/` が無い"
-    let `($takes:term → $gives:term) := type | throwErrorAt type "段の型は「受け取る物 → 出す物」の形で書く"
-    elabCommand (← `(command| example (_ : $takes) : $gives := Emits.gather (pure ())))
-    if (← get).messages.hasErrors then return
-    let label ← doc.mapM fun d => return (← getDocStringText d).trimAscii.toString
-    modifyEnv (stageExt.addEntry · { name := (← getCurrNamespace) ++ name.getId, label, takes := withoutPlace takes, gives := withoutPlace gives })
+  | `($[$doc:docComment]? stage $name:ident $bs:bracketedBinder* : $gives:term $[$body:declVal]?) => do
+    let some label := doc | throwErrorAt name "段の表示名 `/-- … -/` が無い"
+    let full := (← getCurrNamespace) ++ name.getId
+    let label := (← getDocStringText label).trimAscii.toString
+    match body with
+    | some body =>
+      elabCommand (← `(command| $[$doc:docComment]? def $name:ident $bs:bracketedBinder* : $gives $body:declVal))
+      if (← getEnv).contains full then modifyEnv (stageExt.addEntry · { name := full, label, gathers := none })
+    | none =>
+      let #[one] := bs | throwErrorAt name "規則を集める段が受け取るのは、1つだけ"
+      let `(bracketedBinder| ($_:ident : $takes)) := one | throwErrorAt one "段が受け取る物は `(名前 : 型)` の形で書く"
+      elabCommand (← `(command| example (_ : $takes) : $gives := Emits.gather (pure ())))
+      if (← get).messages.hasErrors then return
+      modifyEnv (stageExt.addEntry · { name := full, label, gathers := some (withoutPlace takes, withoutPlace gives) })
+
+  | `($[$doc:docComment]? flow $name:ident : $type:term := $stages:ident→*) => do
+    let some label := doc | throwErrorAt name "流れの表示名 `/-- … -/` が無い"
+    let mut names : Array Name := #[]
+    for i in stages.getElems do
+      let st ← findStage i
+      if names.contains st.name then throwErrorAt i "`{i.getId}` を2回通っている"
+      unless (← getEnv).contains st.name do throwErrorAt i "`{i.getId}` の規則がまだ組み立てられていない。`assemble {i.getId}` を書く"
+      names := names.push st.name
+    elabCommand (← `(command| $[$doc:docComment]? def $name:ident : $type := flowing% [$(stages.getElems),*]))
+    let full := (← getCurrNamespace) ++ name.getId
+    if (← get).messages.hasErrors || !(← getEnv).contains full then return
+    let info ← liftTermElabM <| flowInfo full (← getDocStringText label).trimAscii.toString names
+    modifyEnv (flowExt.addEntry · info)
 
   | `($[$doc:docComment]? system $n:ident in $goal:ident $[reads $paths,*]? $body:declValSimple) => do
     if doc.isNone then throwErrorAt n "規則の表示名 `/-- … -/` が無い"
     let st ← findStage goal
+    let some (takes, gives) := st.gathers | throwErrorAt goal "`{goal.getId}` は中身を直に書いた段なので、規則を足せない"
     if (← getEnv).contains st.name then throwErrorAt n "`assemble {goal.getId}` より後の規則は動かない。前に書く"
     let `(declValSimple| := $value:term) := body | throwErrorAt body "system の本体に where は書けない"
     let paths : Array Ident := match paths with | some ps => ps.getElems | none => #[]
     let own := mkIdentFrom n (goal.getId ++ n.getId)
     let s := mkIdent (← liftMacroM <| Macro.addMacroScope `scene)
-    elabCommand (← `(command| $[$doc:docComment]? def $own:ident ($s : @& $st.takes) : Emits $st.gives Unit := readingOnly% [$paths,*] $s ($value)))
+    elabCommand (← `(command| $[$doc:docComment]? def $own:ident ($s : @& $takes) : Emits $gives Unit := readingOnly% [$paths,*] $s ($value)))
     let some info := (← getEnv).find? (st.name ++ n.getId) | return
     let some struct := sceneOf info.type | return
     let reads ← paths.mapM (readingOf struct ·.getId)
@@ -127,10 +248,11 @@ elab_rules : command
 
   | `(assemble $goal:ident) => do
     let st ← findStage goal
+    let some (takes, gives) := st.gathers | throwErrorAt goal "`{goal.getId}` は中身を直に書いた段なので、組み立てない"
     let s := mkIdent (← liftMacroM <| Macro.addMacroScope `scene)
     let mine := (systems (← getEnv)).filter (·.goal == st.name)
     if mine.isEmpty then throwErrorAt goal "`{goal.getId}` に規則が無い"
     let runs ← mine.mapM fun x => `(Lean.Parser.Term.doSeqItem| $(mkIdent (`_root_ ++ x.name)):ident $s)
-    elabCommand (← `(command| def $goal:ident ($s : @& $st.takes) : $st.gives := Emits.gather (do $runs*)))
-    if let some label := st.label then if (← getEnv).contains st.name then addDocStringCore st.name label
+    elabCommand (← `(command| def $goal:ident ($s : @& $takes) : $gives := Emits.gather (do $runs*)))
+    if (← getEnv).contains st.name then addDocStringCore st.name st.label
 end Igata.Model

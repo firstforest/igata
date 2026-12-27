@@ -1,4 +1,4 @@
-import { last, nameOf, counts, ownership, variantName, traitsOf, traitFields, holdersOf } from './shape.js';
+import { last, nameOf, counts, ownership, variantName, traitsOf, traitFields, holdersOf, flowParts } from './shape.js';
 const NS = 'http://www.w3.org/2000/svg', pen = document.createElement('canvas').getContext('2d');
 const el = (n, a = {}, ...kids) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); e.append(...kids); return e; };
 const wide = (s, size = 13) => { pen.font = `600 ${size}px system-ui, "Yu Gothic UI", "Hiragino Sans", sans-serif`; return pen.measureText(s).width; };
@@ -50,11 +50,17 @@ function machine(model, m) {
   return picture(boxes, [...links.values()], 'LR');
 }
 
+function flow(model, f) {
+  const { stages, links } = flowParts(model, f), rows = s => s.systems.map(x => ({ text: `・${nameOf(x)}: ${x.reads.join('、')}` }));
+  return picture([{ id: 'start', kind: 'start' }, ...stages.map(s => ({ id: s.name, title: nameOf(s), rows: rows(s) })), { id: 'end', kind: 'end' }], links, 'TB');
+}
+
+const titled = (x, body) => { const s = document.createElement('section'), h = document.createElement('h3'), k = document.createElement('small'); k.textContent = ' ' + last(x.name); h.append(nameOf(x), k); s.append(h, body); return s; };
+
 function show(model) {
   if (!model.machines) return;
-  document.getElementById('machines').replaceChildren(...model.machines.map(m => {
-    const s = document.createElement('section'), h = document.createElement('h3'), k = document.createElement('small'); k.textContent = ' ' + last(m.name); h.append(nameOf(m), k); s.append(h, machine(model, m)); return s;
-  }));
+  document.getElementById('flows').replaceChildren(...model.flows.map(f => titled(f, flow(model, f))));
+  document.getElementById('machines').replaceChildren(...model.machines.map(m => titled(m, machine(model, m))));
   const cell = (tag, lines) => { const e = document.createElement(tag); e.append(...lines.flatMap(l => { const d = document.createElement('div'); d.textContent = l; return d; })); return e; };
   document.getElementById('traits').replaceChildren(...model.traits.map(t => {
     const r = document.createElement('tr');
