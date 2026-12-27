@@ -1,0 +1,128 @@
+import Game.World
+import Game.Hand
+namespace Game
+open Igata Draw
+
+variable [Tuning]
+
+def ink : Color := 0x10161a
+def paper : Color := 0xf4f1e8
+def gold : Color := 0xffd166
+def stone : Color := 0x6f7b80
+def leaf : Color := 0x8fe388
+
+def Side.color : Side → Color | .mine => mineColor | .theirs => theirsColor
+
+def rockRuns : Array (Vec2 × Vec2) := Id.run do
+  let mut runs := #[]
+  for y in List.finRange rows do
+    let mut length := 0
+    for x in List.finRange cols do
+      if Tile.isOpen { x, y } then length := 0 else
+        length := length + 1
+        if (x.next?.all fun x => Tile.isOpen { x, y }) then
+          let last := Tile.center { x, y }
+          runs := runs.push (last - ⟨(length.fastFloat - 1) * tileSize / 2, 0⟩, ⟨length.fastFloat * tileSize, tileSize⟩)
+  return runs
+
+def tufts : Array Vec2 := (Tile.all.filter fun t => t.isOpen && (t.x.val * 7 + t.y.val * 13) % 11 = 0).toArray.map fun t =>
+  t.center + ⟨(t.y.val * 5 % 17).fastFloat - 8, (t.x.val * 3 % 19).fastFloat - 9⟩
+
+def drawRocks : Draw Unit := do
+  for (p, size) in rockRuns do box (p + ⟨0, 5⟩) (size + ⟨4, 4⟩) (ink.fade 0.55) 12
+  for (p, size) in rockRuns do box p (size + ⟨2, 2⟩) (stone.mix ink 0.35) 11
+  for (p, size) in rockRuns do box (p - ⟨0, 4⟩) (size - ⟨8, 14⟩) stone 9
+
+def drawOre (o : OreId) : Draw Unit := do
+  for (dx, dy, r) in [(-8.0, 5.0, 9.0), (8.0, 4.0, 10.0), (0.0, -6.0, 11.0)] do
+    let p := o.place + ⟨dx, dy⟩
+    polygon 6 (p + ⟨0, 2⟩) (r + 1) (ink.fade 0.5) 0.3
+    polygon 6 p r gold 0.3
+
+def drawShare (p : Vec2) (width share : Float) : Draw Unit := do
+  box p ⟨width, 5⟩ (ink.fade 0.7) 2
+  rect (p - ⟨width / 2, 2.5⟩) ⟨width * share, 5⟩ (if share > 0.4 then leaf else gold) 2
+
+def drawBody (pos : Vec2) (kind : Kind) (tint : Color) : Draw Unit := do
+  circle (pos + ⟨0, 4⟩) 10 (ink.fade 0.4)
+  match kind with
+  | .worker =>
+    circle pos 8 tint
+    circle pos 4 paper
+  | .soldier .sword =>
+    box pos ⟨19, 19⟩ tint 5
+    segment (pos + ⟨-4, 4⟩) (pos + ⟨5, -5⟩) 3 paper
+  | .soldier .bow =>
+    polygon 3 pos 13 tint (-1.5708)
+    circle (pos + ⟨0, 1⟩) 3 paper
+
+def drawUnit (side : Side) (u : Troop) (lit chosen : Bool) : Draw Unit := do
+  if chosen then circle u.pos 15 paper 2
+  drawBody u.pos u.kind (if lit then paper else side.color)
+  if let .worker (.hauling _) := u.role then polygon 6 (u.pos + ⟨0, -11⟩) 6 gold 0.3
+  if u.health.share < 1 then drawShare (u.pos + ⟨0, -19⟩) 22 u.health.share
+
+def Forge.share : Forge → Option Float
+  | .cold _ => none
+  | .working w => some (1 - w.left.val.fastFloat / w.making.toil.val.fastFloat)
+
+def drawKeep (side : Side) (keep : Keep) (shaken : Bool) : Draw Unit := do
+  let p := keepPlace side
+  let tint := if shaken then paper else side.color
+  box (p + ⟨0, 6⟩) ⟨84, 84⟩ (ink.fade 0.5) 12
+  box p ⟨80, 80⟩ (tint.mix ink 0.45) 12
+  for d in [⟨-30, -30⟩, ⟨30, -30⟩, ⟨-30, 30⟩, (⟨30, 30⟩ : Vec2)] do circle (p + d) 15 tint
+  box p ⟨40, 40⟩ tint 8
+  box p ⟨16, 22⟩ ink 6
+  drawShare (p + ⟨0, -56⟩) 90 keep.health.share
+  if let some share := keep.forge.share then drawShare (p + ⟨0, 56⟩) 60 share
+
+def drawShot (side : Side) (s : Shot foes) (goal : Vec2) : Draw Unit :=
+  segment (s.pos - (goal - s.pos).unit * (12 : Float)) s.pos 3 (side.color.mix paper 0.6)
+
+def collapse : Change := .grow 1.2 0.3 ++ .fade 1 0
+def gather : Change := .grow 1 0.25 ++ .fade 1 0
+
+def drawArmy (side : Side) (army : @& Army own) (foeTroops : @& Crowd foes Troop) (shots : @& Array (Shot foes)) (flash : @& Crowd own (Option (Fin n)))
+    (chosen : @& Crowd own Bool) (camera : Camera) : Draw Unit := do
+  army.units.forEach fun r u => do
+    if camera.sees u.pos 24 then drawUnit side u (flash.get r).isSome (chosen.get r)
+  for s in shots do drawShot side s (match s.mark with | .unit r => (foeTroops.get r).pos | .keep => keepPlace side.other)
+
+def drawField (b : Battle) (fx : Effects) : Draw Unit := do
+  let camera := b.camera
+  Draw.camera camera
+  for p in tufts do if camera.sees p 10 then box p ⟨5, 3⟩ (leaf.fade 0.18) 1
+  drawRocks
+  for o in OreId.all do drawOre o
+  let shaken (side : Side) : Bool := Id.run do
+    for (hurt, _) in fx.shaken do if hurt = side then return true
+    return false
+  for side in [Side.mine, .theirs] do drawKeep side (b.armies.get side).keep (shaken side)
+  for (d, age) in fx.dying do posed (collapse.during age .speedUp) d.pos do drawBody d.pos d.was (d.side.color.mix paper 0.5)
+  let chosen := b.chosen.foldl (·.set · true) (.fill b.names.mine false)
+  drawArmy .theirs b.armies.theirs b.armies.mine.units b.shots.theirs (fx.flash.lit b.names.theirs) (.fill _ false) camera
+  drawArmy .mine b.armies.mine b.armies.theirs.units b.shots.mine (fx.flash.lit b.names.mine) chosen camera
+  for (p, age) in fx.orders do posed (gather.during age .slowDown) p do circle p 26 leaf 4
+  if let .stretching s := b.desk.grip then
+    if Vec2.dist s.start s.now > tapSize then
+      let size : Vec2 := ⟨(s.now.x - s.start.x).abs, (s.now.y - s.start.y).abs⟩
+      box (Vec2.mix s.start s.now 0.5) size (leaf.fade 0.12)
+      box (Vec2.mix s.start s.now 0.5) size leaf 0 0 2
+
+def mapScale : Float := 3.4 / tileSize
+def mapSize : Vec2 := landSize * mapScale
+
+def drawMap (b : Battle) (center : Vec2) : Draw Unit := do
+  let onMap (p : Vec2) := center + (p - landSize * (0.5 : Float)) * mapScale
+  box center mapSize (Tuning.ground.mix ink 0.2) 3
+  for (p, size) in rockRuns do box (onMap p) (size * mapScale) stone
+  for o in OreId.all do circle (onMap o.place) 1.6 gold
+  for side in [Side.mine, .theirs] do
+    box (onMap (keepPlace side)) ⟨8, 8⟩ side.color 2
+    for u in (b.armies.get side).units do circle (onMap u.pos) 1.5 side.color
+  let c := b.camera
+  let low := max 0 (c.focus.y - c.reach.y)
+  let high := min landSize.y (c.focus.y + c.reach.y - deskHeight / c.zoom)
+  box (onMap ⟨c.focus.x, (low + high) / 2⟩) (Vec2.mk (c.reach.x * 2) (high - low) * mapScale) paper 1 0 1
+end Game

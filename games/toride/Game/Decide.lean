@@ -1,0 +1,57 @@
+import Game.Stage
+import Game.Hand
+namespace Game
+open Igata
+
+variable [Tuning]
+
+/-- 命じる -/
+stage command (heard : Ui.Received DeskAct Action) (b : Battle) : Commanded :=
+  let b := { b with clock := b.clock + 1 }
+  let (b, said) := match heard with
+    | .act act => b.press act
+    | .rest action => b.handle action
+  { battle := b.plot, said }
+
+def nearestWithin (grid : @& Grid names) (p : Vec2) (reach : Float) : Option (Float × Ref names) :=
+  grid.foldNear p reach none fun best r q =>
+    let d := Vec2.dist2 p q
+    if best.any (fun b => b.1 < d || (b.1 == d && b.2.isBefore r)) then best else some (d, r)
+
+def Soldier.target (s : Soldier) (pos : Vec2) (foe : Side) (foes : @& Grid names) : Option (Mark names × Vec2 × Float) :=
+  let seen := (nearestWithin foes pos s.arms.sight).bind fun (_, r) =>
+    let p := foes.pos r
+    if clearBetween pos p then some (.unit r, p, s.arms.reach) else none
+  let keep := keepPlace foe
+  seen <|> if Vec2.dist pos keep < s.arms.sight + keepRadius then some (.keep, keep, s.arms.reach + keepRadius) else none
+
+def fight (pos : Vec2) (reload : Bool) : Option (Mark names × Vec2 × Float) → Option (Intent names)
+  | none => none
+  | some (mark, place, reach) =>
+    if Vec2.dist pos place > reach then some (.walk place) else some (if reload then .attack mark else .stay)
+
+def Soldier.intend (s : Soldier) (pos : Vec2) (foe : Side) (foes : @& Grid names) : Intent names :=
+  match s.duty with
+  | .guard _ => (fight pos s.ready (s.target pos foe foes)).getD .stay
+  | .march m =>
+    let onward : Intent names := if Vec2.dist pos m.way.goal < m.room then .arrive else .walk (m.way.heading pos)
+    match m.manner with
+    | .hurrying => onward
+    | .fighting => (fight pos s.ready (s.target pos foe foes)).getD onward
+
+def Job.intend (job : Job) (pos : Vec2) (side : Side) : Intent names :=
+  let toward (way : @& Way) (room : Float) : Intent names := if Vec2.dist pos way.goal < room then .arrive else .walk (way.heading pos)
+  match job with
+  | .idle _ | .digging _ => .stay
+  | .walking w => toward w.way w.room
+  | .heading h => toward h.ore.road 28
+  | .hauling _ => toward (roadHome side) (keepRadius + 10)
+
+/-- 決める -/
+stage decide (c : @& Commanded) : Plans c.battle.names :=
+  let armies := c.battle.armies
+  let grids : Both fun side => Grid (c.battle.names.get side) := .of fun side => .build 40 (armies.get side).units
+  { grids, intents := .of fun side => (armies.get side).units.map fun u => match u.role with
+      | .worker job => job.intend u.pos side
+      | .soldier s => s.intend u.pos side.other (grids.get side.other) }
+end Game

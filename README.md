@@ -1,6 +1,6 @@
 # Igata
 
-Lean 4で書く、2Dブラウザゲームエンジンです。試作のゲームは、群れと戦う「むれ」(`games/mure/`)と、ターン制のパズル「かたむき」(`games/katamuki/`)です。
+Lean 4で書く、2Dブラウザゲームエンジンです。試作のゲームは、群れと戦う「むれ」(`games/mure/`)、ターン制のパズル「かたむき」(`games/katamuki/`)、兵を作って攻める「とりで」(`games/toride/`)です。
 
 - **ありえない状態を型で防ぎます。** 死亡中の敵に毒を与えるコードも、消えた敵を狙う弾も、コンパイルが通りません。
 - **図でレビューできます。** 状態と遷移、何が何を持つかの図を、コードから[自動で作ります](games/mure/model.md)。
@@ -90,6 +90,21 @@ host/(ブラウザ)                 描画、音、記録と巻き戻し
 | `Game/Step.lean` | 操作を一手にし、場面を進める |
 | `Game/Paint.lean`、`Game/Screen.lean`、`Game/Look.lean`、`Game/Hear.lean` | 盤の絵、画面、見た目、音 |
 | `Test/Rules.lean` | 筋書き、決まり、面が最短の手数で解けること |
+
+**ゲーム「とりで」**(`games/toride/`)。上から順に読みます。
+
+| 場所 | 役目 |
+|---|---|
+| [`model.md`](games/toride/model.md) | モデルの図 |
+| `Game/Side.lean`、`Game/Land.lean`、`Game/Way.lean` | 陣営、地形、道探し |
+| `Game/Troop.lean` | 働き手と兵の状態と遷移 |
+| `Game/Phase.lean` | 軍、戦い、場面が何を持つか。起きたことの一覧 |
+| `Game/Effects.lean`、`Game/World.lean`、`Game/Tuning.lean` | 演出、全体、つまみ |
+| `Game/Actions.lean`、`Game/Hand.lean` | 操作、選択と命令 |
+| `Game/Rival.lean` | 相手の考え |
+| `Game/Stage.lean`、`Game/Decide.lean`、`Game/Move.lean`、`Game/Strike.lean`、`Game/Settle.lean`、`Game/Step.lean` | 1ステップの段と、そのつなぎ |
+| `Game/Paint.lean`、`Game/Screen.lean`、`Game/Look.lean`、`Game/Hear.lean` | 戦場の絵、画面、見た目、音 |
+| `Test/Rules.lean` | 筋書きと決まり |
 
 エディタでは、エンジンはこのフォルダを、ゲームは `games/名前/` を開きます。`lakefile.toml` はエディタだけが使います。
 

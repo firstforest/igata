@@ -112,7 +112,7 @@ private partial def unprintable (top n : Name) : StateT (NameSet × Array Name) 
   | .inductInfo i =>
     if ← Meta.isProp i.type.getForallBody then return
     let known ← Meta.forallTelescope i.type fun xs _ => do
-      return (← Meta.synthInstance? (← Meta.mkAppM ``Repr #[mkAppN (← Meta.mkConstWithFreshMVarLevels n) xs])).isSome
+      return !(← (← Meta.getGlobalInstancesIndex).getUnify (← Meta.mkAppM ``Repr #[mkAppN (← Meta.mkConstWithFreshMVarLevels n) xs])).isEmpty
     if known then return
     for ctor in i.ctors do
       for d in ((env.find? ctor).map (·.type.getUsedConstants)).getD #[] do unprintable top d
