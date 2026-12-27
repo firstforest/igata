@@ -69,7 +69,6 @@ flowchart TD
 classDiagram
   class Game_World["世界"]
   class Game_Phase["場面"]
-  class Game_Progress["解けた面"]
   class Game_Effects["演出"]
   class Game_Phase_Choosing["面を選ぶ"]
   class Game_Phase_Playing["解いている"]
@@ -87,7 +86,6 @@ classDiagram
   class Game_Cell["升の中身"]
   class Game_Tint["色"]
   Game_World *-- "1" Game_Phase : 場面
-  Game_World *-- "1" Game_Progress : 解けた面
   Game_World *-- "1" Game_Effects : 演出
   Game_Phase *-- "1" Game_Phase_Choosing
   Game_Phase *-- "1" Game_Phase_Playing
@@ -117,7 +115,7 @@ classDiagram
 ### 世界(World)
 
 - 場面: `Phase`
-- 解けた面: `Progress`
+- 面ごとの最少の手数: `Records Pos`
 - 演出: `Effects`
 
 ### 場面(Phase)
@@ -127,10 +125,6 @@ classDiagram
 - 転がり終わるのを待つ
 - 解けた
 - 玉を落とした
-
-### 解けた面(Progress)
-
-- 面ごとの最少の手数: `Vector (Option Pos) levelCount`
 
 ### 演出(Effects)
 

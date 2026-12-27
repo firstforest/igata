@@ -294,6 +294,7 @@ partial def holds (env : Environment) (how : String) (e : Expr) : Array (Name ×
     else if n == ``Array || n == ``List then holds env "many" args[0]!
     else if n == `Igata.Crowd then holds env "crowd" args[1]!
     else if n == `Igata.Trail then holds env "many" args[1]!
+    else if n == `Igata.Records then holds env "many" args[0]!
     else if n == `Igata.Ref then #[(`Igata.Ref, "ref")]
     else if isGame env n then
       if let some (.defnInfo d) := env.find? n then

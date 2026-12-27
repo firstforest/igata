@@ -6,13 +6,15 @@ open Igata
 structure Level where
   /-- 名前 -/
   name : String
+  /-- 地図の印 -/
+  mark : Mark
   /-- 最短の手数 -/
   shortest : Pos
   /-- 始まりの盤 -/
   start : Puzzle
 
 def Level.draw (name : String) (shortest : Pos) (map : List String) (readable : (Puzzle.read map).isSome := by decide +kernel) : Level :=
-  { name, shortest, start := (Puzzle.read map).get readable }
+  { name, mark := .of map, shortest, start := (Puzzle.read map).get readable }
 
 abbrev levelCount : Nat := 8
 abbrev LevelId := Fin levelCount

@@ -14,6 +14,8 @@ deriving DecidableEq
 structure Course where
   /-- 名前 -/
   name : String
+  /-- 地図の印 -/
+  mark : Mark
   /-- 地形 -/
   field : Field
   /-- 始まり -/
@@ -64,7 +66,7 @@ def read (name : String) (map : List String) : Option Course := do
   guard (([start, goal] ++ marked 'F' ++ bugs.map (·.2)).all supported)
   let lifts ← liftsOf lines columns
   if h : tiles.toArray.size = height.val * width.val then
-    some { name, start, goal, field := { width, height, tiles := ⟨tiles.toArray, h⟩, lifts }, buds := marked 'F', drops := marked 'o', bugs }
+    some { name, mark := .of map, start, goal, field := { width, height, tiles := ⟨tiles.toArray, h⟩, lifts }, buds := marked 'F', drops := marked 'o', bugs }
   else none
 
 def draw (name : String) (map : List String) (readable : (read name map).isSome := by decide +kernel) : Course := (read name map).get readable

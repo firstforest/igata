@@ -96,6 +96,23 @@ def onMove (act : Dir → Act) (inner : Ui Act Unit) : Ui Act Unit :=
     let { look, spots, solid } := inner.place center
     { look, solid, spots := (Listed.all : Array Dir).map (fun dir => { act := fun _ => act dir, keys := (UiKey.move dir).bits, center, size := .zero }) ++ spots } }
 
+private def before {n : Nat} (i : Fin n) : Fin n := ⟨i.val - 1, by omega⟩
+private def after {n : Nat} (i : Fin n) : Fin n := i.next?.getD i
+
+private def beside {n : Nat} (perLine : Nat) (i : Fin n) : Dir → Fin n
+  | .left => before i
+  | .right => after i
+  | .up => if n ≤ perLine then before i else if i.val < perLine then i else ⟨i.val - perLine, by omega⟩
+  | .down => if n ≤ perLine then after i else if h : i.val + perLine < n then ⟨i.val + perLine, h⟩ else i
+
+def choices {n : Nat} (perLine : Nat) (gap : Float) (focus : Fin n) (face : Fin n → (focused : Bool) → Ui Empty Unit) : Ui (Answer (Fin n) (Fin n)) Unit :=
+  onMove (fun dir => .look (beside perLine focus dir)) do
+    column gap do
+      for line in List.range ((n + perLine - 1) / perLine) do
+        row gap do
+          for i in (List.finRange n).filter (·.val / perLine = line) do
+            button (.act i) (face i (i == focus)) (focused := i == focus)
+
 def map (f : Act → Act') (inner : Ui Act Unit) : Ui Act' Unit :=
   let inner := line .down 0 inner
   add { size := inner.size, place center :=

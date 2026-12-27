@@ -18,30 +18,23 @@ def plate (label : String) (focused : Bool) (width : Float := 190) : Ui Empty Un
   frame ⟨width, 64⟩ (fill := if focused then leaf else paper) (edge := if focused then ink else leaf) (round := 16) do
     text label 20 (if focused then paper else ink)
 
-def CourseId.moved (id : CourseId) : Dir → CourseId
-  | .left | .up => ⟨id.val - 1, by omega⟩
-  | .right | .down => id.next?.getD id
+def card (id : CourseId) (best : Option Best) (focused : Bool) : Ui Empty Unit :=
+  frame ⟨250, 190⟩ (fill := if focused then leaf else paper) (edge := if focused then ink else leaf) (round := 20) do
+    let words := if focused then paper else ink
+    column (gap := 14) do
+      text s!"{id.val + 1}" 44 (if focused then 0xffe08a else leaf)
+      text id.course.name 22 words
+      match best with
+      | some b =>
+        text (clockText b.steps) 18 words
+        text s!"しずく {b.drops} / {id.course.drops.length}" 16 words
+      | none => text "まだ" 16 (words.fade 0.6)
 
-def card (id : CourseId) (best : Option Best) (focused : Bool) : Ui CourseId Unit :=
-  button id (focused := focused) do
-    frame ⟨250, 190⟩ (fill := if focused then leaf else paper) (edge := if focused then ink else leaf) (round := 20) do
-      let words := if focused then paper else ink
-      column (gap := 14) do
-        text s!"{id.val + 1}" 44 (if focused then 0xffe08a else leaf)
-        text id.course.name 22 words
-        match best with
-        | some b =>
-          text (clockText b.steps) 18 words
-          text s!"しずく {b.drops} / {id.course.drops.length}" 16 words
-        | none => text "まだ" 16 (words.fade 0.6)
-
-def Phase.Choosing.screen (c : Phase.Choosing) (album : Album) : Ui (Answer CourseId CourseId) Unit :=
+def Phase.Choosing.screen (c : Phase.Choosing) (records : Records Best) : Ui (Answer CourseId CourseId) Unit :=
   column (gap := 26) do
     text "ぴょん" 64 leaf
     text "カエルを、池まで連れていく" 20 ink
-    onMove (fun dir => .look (c.focus.moved dir)) do
-      row (gap := 20) do
-        for id in List.finRange courseCount do (card id (album.bestOf id) (id == c.focus)).map .act
+    choices (perLine := courseCount) (gap := 20) c.focus fun (id : CourseId) => card id (records.of? id.course.mark)
     text "走る: 矢印、A D、左の指でずらす　　跳ぶ: Space、Z、右の指でさわる(長いほど高い)" 16 ink
 
 inductive PlayAct | leave

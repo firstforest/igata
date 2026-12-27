@@ -14,33 +14,20 @@ def plate (label : String) (focused : Bool) : Ui Empty Unit :=
 def key (act : Act) (press : Action.Press) (label : String) (focused : Bool := false) : Ui Act Unit :=
   Ui.shortcut act press (focused := focused) do plate s!"{label} {Shortcuts.key press}" focused
 
-abbrev perLine : Nat := 4
+def card (id : LevelId) (best : Option Pos) (focused : Bool) : Ui Empty Unit :=
+  frame ⟨190, 162⟩ (fill := if focused then 0x2f3760 else panel) (edge := if focused then gold else 0x3c4468) (round := 14) do
+    column (gap := 8) do
+      picture (boardSize 14) fun center => drawBoard { center, size := 14 } id.level.start.board
+      text s!"{id.val + 1} {id.level.name}" 16 paper
+      match best with
+      | some moves => text s!"{moves.val}手で解けた" 13 (if moves.val ≤ id.level.shortest.val then gold else 0x9bdcff)
+      | none => text "まだ" 13 (paper.fade 0.45)
 
-def LevelId.moved (id : LevelId) : Dir → LevelId
-  | .left => ⟨id.val - 1, by omega⟩
-  | .right => id.next?.getD id
-  | .up => if id.val < perLine then id else ⟨id.val - perLine, by omega⟩
-  | .down => if h : id.val + perLine < levelCount then ⟨id.val + perLine, h⟩ else id
-
-def card (id : LevelId) (best : Option Pos) (focused : Bool) : Ui LevelId Unit :=
-  button id (focused := focused) do
-    frame ⟨190, 162⟩ (fill := if focused then 0x2f3760 else panel) (edge := if focused then gold else 0x3c4468) (round := 14) do
-      column (gap := 8) do
-        picture (boardSize 14) fun center => drawBoard { center, size := 14 } id.level.start.board
-        text s!"{id.val + 1} {id.level.name}" 16 paper
-        match best with
-        | some moves => text s!"{moves.val}手で解けた" 13 (if moves.val ≤ id.level.shortest.val then gold else 0x9bdcff)
-        | none => text "まだ" 13 (paper.fade 0.45)
-
-def Phase.Choosing.screen (c : Phase.Choosing) (progress : Progress) : Ui (Answer LevelId LevelId) Unit :=
-  let cards : Ui (Answer LevelId LevelId) Unit := column (gap := 16) do
-    for line in List.range (levelCount / perLine) do
-      row (gap := 16) do
-        for id in (List.finRange levelCount).filter (·.val / perLine = line) do (card id (progress.bestOf id) (id == c.focus)).map .act
+def Phase.Choosing.screen (c : Phase.Choosing) (records : Records Pos) : Ui (Answer LevelId LevelId) Unit :=
   column (gap := 20) do
     text "かたむき" 44 gold
     text "盤をかたむけて、玉を同じ色の輪へ" 18 paper
-    onMove (fun dir => .look (c.focus.moved dir)) cards
+    choices (perLine := 4) (gap := 16) c.focus fun (id : LevelId) => card id (records.of? id.level.mark)
 
 inductive PlayAct | undo | restart | leave
 
