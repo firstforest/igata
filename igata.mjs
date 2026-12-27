@@ -7,10 +7,10 @@ import { root, buildEngine } from './tools/build.mjs';
 import { Project, dev, serve } from './tools/dev.mjs';
 import { chooseGame, gameHolding, games, inGame, inRoot, crossings } from './tools/games.mjs';
 import { drive, verbs } from './tools/page.mjs';
-import { forkPoint, modelAt, nameOfCommit } from './tools/before.mjs';
+import { forkPoint, modelAt, nameOfCommit, gamesAt } from './tools/before.mjs';
 import { changesMarkdown } from './tools/model.mjs';
 import { compare } from './host/compare.js';
-import { sheetOf } from './host/shape.js';
+import { emptyModel, sheetOf } from './host/shape.js';
 import { reload } from './tools/reload.mjs';
 import { test } from './tools/test.mjs';
 import { Runtime, Session, tuningValues } from './host/core.js';
@@ -75,9 +75,11 @@ const commands = {
   async check() { const bad = crossings(); if (bad.length) throw new Error(bad.join('\n')); for (const game of asked()) { const p = await project({ level: 'none', game }); p.compiler.stop(); console.log(`型の検査を通りました。図は ${inRoot(inGame(game, 'model.md'))} にあります。`); } },
   async diff() {
     const commit = forkPoint(opt.since ?? 'main'), parts = [`モデルの図の変更(${nameOfCommit(commit)} から)`];
+    const wanted = opt.game ? [opt.game] : [...new Set([...games(), ...gamesAt(commit)])];
+    if (!wanted.every(g => games().includes(g) || gamesAt(commit).includes(g))) chooseGame(opt.game);
     await buildEngine();
-    for (const game of asked()) {
-      const now = project({ level: 'none', game }).then(p => { p.compiler.stop(); return p.model; }), read = await Promise.allSettled([modelAt(game, commit), now]);
+    for (const game of wanted) {
+      const now = !games().includes(game) ? emptyModel : project({ level: 'none', game }).then(p => { p.compiler.stop(); return p.model; }), read = await Promise.allSettled([modelAt(game, commit), now]);
       const failed = read.find(r => r.status === 'rejected'); if (failed) process.exitCode = 1;
       parts.push(`### ${game}`, failed ? String(failed.reason.message ?? failed.reason) : changesMarkdown(compare(...read.map(r => sheetOf(r.value)))));
     }

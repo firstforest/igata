@@ -14,12 +14,15 @@ export function forkPoint(since) {
 
 export const nameOfCommit = commit => git('log', '-1', '--format=%h %s', commit).trim();
 
+export const gamesAt = commit => git('ls-tree', '-d', '--name-only', '-z', commit, '--', 'games/').split('\0').filter(Boolean).map(d => path.posix.basename(d)).filter(g => sourcesAt(g, commit).length);
+const sourcesAt = (game, commit) => git('ls-tree', '-r', '--name-only', '-z', commit, '--', `games/${game}/Game`).split('\0').filter(f => f.endsWith('.lean'));
+
 const read = new Map(); let copies = 0;
 export function modelAt(game, commit) {
   const key = `${game} ${commit}`; if (!read.has(key)) read.set(key, readModel(game, commit).catch(e => { read.delete(key); throw e; })); return read.get(key);
 }
 async function readModel(game, commit) {
-  const home = `games/${game}/`, files = git('ls-tree', '-r', '--name-only', '-z', commit, '--', `${home}Game`).split('\0').filter(f => f.endsWith('.lean')); if (!files.length) return emptyModel;
+  const home = `games/${game}/`, files = sourcesAt(game, commit); if (!files.length) return emptyModel;
   const copy = path.join(root, '.igata/before', `${process.pid}-${++copies}`), compiler = new Compiler(copy);
   try {
     for (const f of files) { const to = path.join(copy, f.slice(home.length)); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.writeFileSync(to, git('show', `${commit}:${f}`)); }

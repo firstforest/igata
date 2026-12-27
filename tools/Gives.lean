@@ -16,12 +16,10 @@ deriving BEq, Inhabited
 
 inductive Origin
   | known (chosen : Array Chosen)
-  | anyElement
   | handed
 
 def Origin.or : Origin → Origin → Origin
   | .handed, _ | _, .handed => .handed
-  | .anyElement, _ | _, .anyElement => .anyElement
   | .known as, .known bs =>
     let both := as.map fun a => { a with value := if bs.contains a then a.value else none }
     .known (both ++ (bs.filter fun b => !as.any (·.name == b.name)).map ({ · with value := none }))
@@ -34,9 +32,18 @@ private def partNames : Expr → Array Name
 
 private def headOf (e : Expr) : MetaM (Option Name) := return (← whnfR (← inferType e)).getAppFn.constName?
 
-private def element : Name := `Gives.element
+private abbrev Elements := IO.Ref (FVarIdMap Expr)
+private abbrev Tracing := ReaderT Elements MetaM
 
-private partial def visit (e : Expr) (see : Expr → MetaM Unit) : MetaM Unit := do
+private partial def reached (env : Environment) (todo : List Name) (seen : NameSet) (found : Array Name) : Array Name :=
+  match todo with
+  | [] => found
+  | n :: todo =>
+    if seen.contains n || !inGame env n then reached env todo seen found else
+    let uses := match env.find? n with | some (.defnInfo d) => d.value.getUsedConstants.toList | _ => []
+    reached env (uses ++ todo) (seen.insert n) (found.push n)
+
+private partial def visit (e : Expr) (see : Expr → Tracing Unit) : Tracing Unit := do
   match e with
   | .lam n t b i => withLocalDecl n i t fun x => visit (b.instantiate1 x) see
   | .letE n t v b _ => visit v see; withLetDecl n t v fun x => visit (b.instantiate1 x) see
@@ -46,9 +53,12 @@ private partial def visit (e : Expr) (see : Expr → MetaM Unit) : MetaM Unit :=
     see e
     e.withApp fun f args => do
       if f.isLambda then visit f see
-      if let (true, some (.lam _ t b i)) := (f.isConstOf ``ForIn.forIn, args.back?) then
+      if let (true, some (.lam n t b i)) := (f.isConstOf ``ForIn.forIn, args.back?) then
         args.pop.forM (visit · see)
-        visit (.lam element t b i) see
+        let collection := args[args.size - 3]!
+        withLocalDecl n i t fun x => do
+          (← read).modify (·.insert x.fvarId! collection)
+          visit (b.instantiate1 x) see
       else args.forM (visit · see)
   | _ => return
 
@@ -76,13 +86,24 @@ private def bodies (env : Environment) : Array (Name × Expr) :=
     | .defnInfo d => if (env.getModuleIdxFor? n).isNone then all.push (n, d.value) else all
     | _ => all
 
+private def elementOrigin (part : Name) (x : FVarId) : Tracing Origin := do
+  let env ← getEnv
+  let some collection := (← (← read).get).get? x | return .handed
+  if isStructure env part || !inGame env part then return .handed
+  for y in (collectFVars {} collection).fvarIds do
+    if (← y.getType).getUsedConstants.contains part then return .handed
+  let kinds := (reached env collection.getUsedConstants.toList {} #[]).filter fun n => match env.find? n with
+    | some (.ctorInfo c) => c.induct == part
+    | _ => false
+  return if kinds.isEmpty then .handed else .known (kinds.qsort Name.lt |>.map ({ name := ·, value := none }))
+
 mutual
-private partial def origin (part : Name) (e : Expr) (opened : NameSet) : MetaM Origin := do
+private partial def origin (part : Name) (e : Expr) (opened : NameSet) : Tracing Origin := do
   let env ← getEnv
   let e ← whnfCore e.consumeMData
   if let .letE n t v b _ := e then return ← withLetDecl n t v fun x => origin part (b.instantiate1 x) opened
   if let .fvar x := e then
-    let some v ← x.getValue? | return if (← x.getUserName) == element then .anyElement else .handed
+    let some v ← x.getValue? | return ← elementOrigin part x
     return ← origin part v opened
   let args := e.getAppArgs
   let some f := e.getAppFn.constName? | match ← fieldOf? e with
@@ -93,12 +114,12 @@ private partial def origin (part : Name) (e : Expr) (opened : NameSet) : MetaM O
     unless isStructure env part do return .known #[{ name := f, value := none }]
     let (params, fields) := (args.extract 0 c.numParams, args.extract c.numParams args.size)
     let copiedFromHanded ← IO.mkRef false
-    let withoutUnset (value : Expr) : MetaM Expr := Meta.transform value (pre := fun e => do
+    let withoutUnset (value : Expr) : Tracing Expr := Meta.transform value (pre := fun e => do
       let some (struct, field) ← fieldOf? e | return .continue
       unless struct == part do return .continue
       let source := match e with | .proj _ _ source => source | _ => e.appArg!
       match ← origin part source opened with
-      | .handed | .anyElement => copiedFromHanded.set true; return .done e
+      | .handed => copiedFromHanded.set true; return .done e
       | .known chosen =>
         let some one := chosen.find? (·.name == part ++ field) | return .done ((← usualValue? part field params fields).getD e)
         return .done ((one.value.map mkNatLit).getD e))
@@ -109,7 +130,7 @@ private partial def origin (part : Name) (e : Expr) (opened : NameSet) : MetaM O
       return some { name := part ++ field, value := ← numeral? value }
     return if ← copiedFromHanded.get then .handed else .known given
   if e.isIte || e.isDIte then
-    let branch (way : Expr) : MetaM Origin := lambdaTelescope way fun _ body => origin part body opened
+    let branch (way : Expr) : Tracing Origin := lambdaTelescope way fun _ body => origin part body opened
     return (← branch args[3]!).or (← branch args[4]!)
   if let some m ← matchMatcherApp? e then
     let ways ← m.alts.mapM fun alt => lambdaTelescope alt fun _ body => origin part body opened
@@ -120,7 +141,7 @@ private partial def origin (part : Name) (e : Expr) (opened : NameSet) : MetaM O
   let some body ← unfoldDefinition? e | return .handed
   lambdaTelescope body fun _ body => origin part body (opened.insert f)
 
-private partial def storedIn (part struct field : Name) (opened : NameSet) : MetaM Origin := do
+private partial def storedIn (part struct field : Name) (opened : NameSet) : Tracing Origin := do
   let env ← getEnv
   let key := struct ++ field
   unless inGame env struct && !opened.contains key do return .handed
@@ -138,7 +159,10 @@ private partial def storedIn (part struct field : Name) (opened : NameSet) : Met
   return (← found.get).getD .handed
 end
 
-private partial def giftsIn (parts : Array Name) (body : Expr) (opened : NameSet := {}) : MetaM (Array (Array Origin)) := do
+private partial def piecesOf (e : Expr) : Array Expr :=
+  if e.isAppOfArity ``Prod.mk 4 then piecesOf (e.getArg! 2) ++ piecesOf (e.getArg! 3) else #[e]
+
+private partial def giftsIn (parts : Array Name) (body : Expr) (opened : NameSet := {}) : Tracing (Array (Array Origin)) := do
   let env ← getEnv
   let found ← IO.mkRef #[]
   let unread := parts.map fun _ => Origin.handed
@@ -152,8 +176,8 @@ private partial def giftsIn (parts : Array Name) (body : Expr) (opened : NameSet
       found.modify (· ++ inner)
       return
     unless f == ``Prod.mk || f == ``Igata.emit do return
-    let args ← e.getAppArgs.filterM fun a => return !(← isType a)
-    let heads ← args.mapM headOf
+    let args ← (if f == ``Prod.mk then piecesOf e else e.getAppArgs).filterM fun a => return !(← isType a)
+    let heads ← args.mapM (liftM <| headOf ·)
     let given := parts.filterMap fun p => (heads.findIdx? (· == some p)).map (args[·]!)
     if given.size == parts.size then
       let origins ← (parts.zip given).mapM fun (p, a) => origin p a {}
@@ -161,34 +185,54 @@ private partial def giftsIn (parts : Array Name) (body : Expr) (opened : NameSet
     else if f == ``Igata.emit && !(← whnfCore e.appArg!).isAppOf ``Prod.mk then found.modify (·.push unread)
   found.get
 
-private def everyChoice (env : Environment) (part : Name) : Option (Array Chosen) :=
-  match env.find? part with
-  | some (.inductInfo i) => if isStructure env part || !inGame env part then none else some (i.ctors.toArray.map ({ name := ·, value := none }))
-  | _ => none
-
-private def settle (env : Environment) (parts : Array Name) (origins : Array Origin) : Array (Option (Array Chosen)) :=
-  (parts.zip origins).map fun (part, origin) => match origin with
-    | .known chosen => some chosen
-    | .anyElement => everyChoice env part
-    | .handed => none
-
-private partial def reached (env : Environment) (todo : List Name) (seen : NameSet) (found : Array Name) : Array Name :=
-  match todo with
-  | [] => found
-  | n :: todo =>
-    if seen.contains n || !inGame env n then reached env todo seen found else
-    let uses := match env.find? n with | some (.defnInfo d) => d.value.getUsedConstants.toList | _ => []
-    reached env (uses ++ todo) (seen.insert n) (found.push n)
+private def settle (origins : Array Origin) : Array (Option (Array Chosen)) :=
+  origins.map fun | .known chosen => some chosen | .handed => none
 
 private def before (env : Environment) (goal : Name) : List Name :=
   (Igata.Model.flows env).toList.flatMap fun f => if f.stages.contains goal then f.stages.toList.takeWhile (· != goal) else []
 
-private def readsWhole (parts : Array Name) (rule : Expr) : Bool := Id.run do
-  let mut reading := rule.getLambdaBody.getAppFn
-  while reading.isLambda do
-    if parts.all reading.bindingDomain!.getUsedConstants.contains then return true
+private structure Source where
+  names : Array Name := #[]
+  gifts : Array (Array Origin) := #[]
+deriving Inhabited
+
+private def Source.and (a b : Source) : Source := { names := a.names ++ b.names, gifts := a.gifts ++ b.gifts }
+
+private def sourceOf (parts : Array Name) (e : Expr) (known : FVarIdMap Source) : Tracing Source := do
+  let own : Source := { names := e.getUsedConstants, gifts := ← giftsIn parts e }
+  return (collectFVars {} e).fvarIds.foldl (init := own) fun all x => all.and ((known.get? x).getD {})
+
+private partial def filling (parts : Array Name) (ctor : ConstructorVal) (index : Nat) (e : Expr) (known : FVarIdMap Source) : Tracing Source := do
+  match e with
+  | .lam n t b i => withLocalDecl n i t fun x => filling parts ctor index (b.instantiate1 x) known
+  | .letE n t v b _ =>
+    let source ← sourceOf parts v known
+    withLetDecl n t v fun x => filling parts ctor index (b.instantiate1 x) (known.insert x.fvarId! source)
+  | .mdata _ e | .proj _ _ e => filling parts ctor index e known
+  | .app .. =>
+    if (← isProof e) || (← isTypeFormer e) then return {}
+    if e.isAppOfArity ctor.name (ctor.numParams + ctor.numFields) then return ← sourceOf parts (e.getArg! (ctor.numParams + index)) known
+    if let some m ← matchMatcherApp? e then
+      let source ← m.discrs.foldlM (init := {}) fun all d => return all.and (← sourceOf parts d known)
+      let ways ← m.alts.mapM fun alt => lambdaTelescope alt fun xs body =>
+        filling parts ctor index body (xs.foldl (init := known) fun known x => known.insert x.fvarId! source)
+      return ways.foldl Source.and {}
+    let (f, args) := (e.getAppFn, e.getAppArgs)
+    (#[f] ++ args).foldlM (init := {}) fun all a => return all.and (← filling parts ctor index a known)
+  | _ => return {}
+
+private def readWhole? (parts : Array Name) (rule : Igata.Model.SystemInfo) (body : Expr) : Option (Name × Name) := Id.run do
+  let mut inner := body
+  let mut scene := Name.anonymous
+  while inner.isLambda do
+    scene := inner.bindingDomain!.consumeMData.getAppFn.constName?.getD scene
+    inner := inner.bindingBody!
+  let mut reading := inner.getAppFn
+  for read in rule.reads do
+    unless reading.isLambda do return none
+    if parts.all reading.bindingDomain!.getUsedConstants.contains then return some (scene, read.path.getRoot)
     reading := reading.bindingBody!
-  return false
+  return none
 
 private def itemParts (goal : Name) : MetaM (Array Name) := do
   forallTelescope (← getConstInfo goal).type fun _ out => do
@@ -198,18 +242,28 @@ private def itemParts (goal : Name) : MetaM (Array Name) := do
 
 private def unique (gifts : Array Gift) : Array Gift := gifts.foldl (init := #[]) fun all g => if all.contains g then all else all.push g
 
+private def makersOf (parts : Array Name) (goal scene read : Name) : Tracing (Array (Name × Source)) := do
+  let env ← getEnv
+  let some index := (getStructureFields env scene).findIdx? (· == read) | return #[(scene ++ read, { names := #[scene ++ read] })]
+  (before env goal).toArray.mapM fun step => do
+    let some (.defnInfo d) := env.find? step | return (step, {})
+    return (step, ← filling parts (getStructureCtor env scene) index d.value {})
+
 def giftsOf (rule : Igata.Model.SystemInfo) : MetaM (Array Gift) := do
   let env ← getEnv
   let parts ← itemParts rule.goal
-  let written (n : Name) : MetaM (Array (Array Origin)) := do
-    let some (.defnInfo d) := env.find? n | return #[]
-    giftsIn parts d.value
-  let gift (maker : Option Name) (origins : Array Origin) : Gift := { maker, parts := settle env parts origins }
-  let passesOn := ((env.find? rule.name).bind (·.value?)).any (readsWhole parts)
-  let (handed, made) := (← written rule.name).partition fun origins => passesOn && origins.all (· matches .handed)
-  let (handed, made) := (handed.map (gift none), made.map (gift none))
-  if handed.isEmpty then return unique made
-  let makers := reached env (before env rule.goal) {} #[]
-  let passed ← makers.flatMapM fun maker => return (← written maker).map (gift (some maker))
-  return unique (made ++ if passed.isEmpty then handed else passed)
+  let some (.defnInfo { value := body, .. }) := env.find? rule.name | return #[]
+  let gift (maker : Option Name) (origins : Array Origin) : Gift := { maker, parts := settle origins }
+  let tracing : Tracing (Array Gift) := do
+    let (handed, made) := (← giftsIn parts body).partition (·.all (· matches .handed))
+    let made := made.map (gift none)
+    if handed.isEmpty then return made
+    let some (scene, read) := readWhole? parts rule body | return made ++ handed.map (gift none)
+    let mut passed := #[]
+    for (place, source) in ← makersOf parts rule.goal scene read do
+      passed := passed ++ source.gifts.map (gift (some place))
+      for maker in reached env source.names.toList {} #[] do
+        if let some (.defnInfo d) := env.find? maker then passed := passed ++ (← giftsIn parts d.value).map (gift (some maker))
+    return made ++ if passed.isEmpty then handed.map (gift none) else passed
+  return unique (← tracing.run (← IO.mkRef {}))
 end Gives
