@@ -137,7 +137,10 @@ const shelf = {
   placeFor(saved) { const [shape] = saved.split(' '); return `igata ${game} saved ${shape}`; },
   read() { const now = session.toSave(); if (now === null) return null; const place = this.placeFor(now); try { return this.unwritten.get(place) ?? localStorage.getItem(place); } catch { return null; } },
   stand(standing) { this.standing = standing; reportShelf(standing.apart); },
-  startFrom(seed) { const inStorage = this.read(); session.fresh(seed, inStorage); this.stand({ keeping: true, apart: false, inWorld: session.toSave(), inStorage }); },
+  startFrom(seed) {
+    const inStorage = this.read(); if (!session.reads(inStorage)) try { localStorage.setItem(`${this.placeFor(inStorage)} unread`, inStorage); } catch { }
+    session.fresh(seed, inStorage); this.stand({ keeping: true, apart: false, inWorld: session.toSave(), inStorage });
+  },
   ignore() { this.stand({ ...this.standing, keeping: false, apart: false }); },
   replace(before) {
     const now = session.toSave(), { keeping, inWorld, inStorage } = this.standing; if (!keeping || now === before) return;
@@ -198,7 +201,7 @@ async function start() {
   }
   fit(); requestAnimationFrame(frame);
   if (!alone) {
-    const left = sessionStorage[recordOfThisGame()]; if (left) { const d = JSON.parse(left); if (d.ticks && d.actions) { session.open({ ...d, tuning: null }); if (d.shelf) shelf.stand(d.shelf); await go(d.ticks); } }
+    const left = sessionStorage[recordOfThisGame()]; if (left) { const d = JSON.parse(left); if (d.ticks && d.actions) { session.open({ ...d, saved: session.reads(d.saved ?? null) ? d.saved : null, tuning: null }); if (d.shelf) shelf.stand(d.shelf); await go(d.ticks); } }
     setInterval(stash, 2000); addEventListener('pagehide', stash);
     const es = new EventSource('/events');
     es.onmessage = e => { const m = JSON.parse(e.data); if (m.game && m.game !== game) return location.reload(); inOrder(async () => {

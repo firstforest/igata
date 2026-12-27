@@ -119,9 +119,11 @@ export class Session {
     if (was.join() !== this.actions.map(c => c.name).join()) this.log = this.log.map(translator(was, this.actions));
   }
 
+  begun(saved) { const state = this.game.init(this.seed) >>> 0; return this.saves && saved !== null ? this.rt.withText(saved, at => this.game.restore(state, at)) >>> 0 : state; }
+  reads(saved) { if (saved === null) return true; const state = this.begun(saved), same = this.toSave(state) === saved; this.game.release(state); return same; }
   restart() {
     this.dropMarks(-1); if (this.state) this.game.release(this.state);
-    this.state = this.game.init(this.seed) >>> 0; if (this.saves && this.saved !== null) this.state = this.rt.withText(this.saved, at => this.game.restore(this.state, at)) >>> 0; this.tick = 0; this.mark();
+    this.state = this.begun(this.saved); this.tick = 0; this.mark();
   }
   fresh(seed, saved = null) { this.seed = seed >>> 0; this.saved = saved; this.log = []; this.restart(); }
 
@@ -158,7 +160,7 @@ export class Session {
 
   draw() { const p = this.game.draw(this.state); return this.rt.floats(p, this.game.count()); }
   sounds() { const p = this.game.hear(); return this.rt.floats(p, this.game.count()); }
-  toSave() { return this.saves ? this.rt.string(this.game.saved(this.state)) : null; }
+  toSave(state = this.state) { return this.saves ? this.rt.string(this.game.saved(state)) : null; }
   dump() { return this.rt.string(this.game.dump(this.state)); }
   hash() { let h = 0xcbf29ce484222325n; for (const c of utf8.encode(this.dump())) h = ((h ^ BigInt(c)) * 0x100000001b3n) & 0xffffffffffffffffn; return h.toString(16).padStart(16, '0'); }
 
@@ -169,6 +171,7 @@ export class Session {
   }
   open(data) {
     if (!data.actions) throw new Error('操作の名前が無い、古い記録です');
+    if (!this.reads(data.saved ?? null)) throw new Error('記録を始めた時に残っていた物を、いまのゲームでは読めません');
     const log = data.runs.flatMap(([n, ...e]) => Array.from({ length: n }, () => e));
     if (data.tuning) { if (data.tuning.length !== this.values.length) throw new Error('記録のつまみの数が、いまのゲームと違います'); this.mustTune(data.tuning); }
     this.seed = data.seed >>> 0; this.saved = data.saved ?? null; this.log = log.map(translator(data.actions, this.actions)); this.restart();

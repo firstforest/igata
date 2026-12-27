@@ -186,6 +186,10 @@ def scenarios : Array Scenario := (Array.finRange courseCount).map passable ++ #
     script := do
       ui [.move .right] 1
       wait 1
+      ui [.move .down] 1
+      wait 1
+      ui [.move .up] 1
+      wait 1
       ui [.accept] 1
       expect (← playing).course.val = 1 }]
 
