@@ -26,10 +26,4 @@ tuning Tuning where
   mostUnits : 10 .. 5000 := 60
   /-- 始めの剣兵 -/
   firstSwords : 0 .. 5000 := 2
-  /-- 地面の色 -/
-  ground : color := 0x2c3e33
-  /-- 自分の色 -/
-  mineColor : color := 0x5bb8ff
-  /-- 相手の色 -/
-  theirsColor : color := 0xff7a6b
 end Game

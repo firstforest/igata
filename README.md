@@ -119,6 +119,7 @@ host/(ブラウザ)                 描画、音、記録と巻き戻し
 | `Game/Troop.lean` | 働き手と兵の状態と遷移 |
 | `Game/Phase.lean` | 軍、戦い、場面が何を持つか。起きたことの一覧 |
 | `Game/Effects.lean`、`Game/World.lean`、`Game/Tuning.lean` | 演出、全体、つまみ |
+| `Game/Palette.lean` | 色の役割と配色 |
 | `Game/Actions.lean`、`Game/Hand.lean` | 操作、選択と命令 |
 | `Game/Rival.lean` | 相手の考え |
 | `Game/Stage.lean`、`Game/Decide.lean`、`Game/Move.lean`、`Game/Strike.lean`、`Game/Settle.lean`、`Game/Step.lean` | 1ステップの段と、そのつなぎ |
@@ -134,6 +135,7 @@ host/(ブラウザ)                 描画、音、記録と巻き戻し
 | `Game/Traits.lean`、`Game/Body.lean` | 敵と物の性質、状態と遷移 |
 | `Game/Phase.lean` | 主人公、戦い、場面が何を持つか。起きたことの一覧 |
 | `Game/Effects.lean`、`Game/World.lean`、`Game/Tuning.lean` | 演出、全体、つまみ |
+| `Game/Palette.lean` | 色の役割と配色 |
 | `Game/Actions.lean`、`Game/Hand.lean` | 操作、掴むと投げる |
 | `Game/Stage.lean`、`Game/Move.lean`、`Game/Strike.lean`、`Game/Settle.lean`、`Game/Step.lean` | 1ステップの段と、そのつなぎ |
 | `Game/Screen.lean`、`Game/Look.lean`、`Game/Hear.lean` | 画面、見た目、音 |

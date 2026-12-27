@@ -4,9 +4,6 @@ open Igata Ui
 
 variable [Tuning]
 
-def panel : Color := 0x1c262c
-def raisedPanel : Color := 0x2b3940
-
 inductive TitleAct | start
 
 def Phase.Title.screen (_t : Phase.Title) : Ui TitleAct Unit :=

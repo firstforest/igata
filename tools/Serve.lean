@@ -360,7 +360,7 @@ partial def typesFrom (env : Environment) (root : Name) (todo : List Name) (seen
       ("traits", toJson (((Igata.Model.holders env).find? (·.1 == n)).map (·.2.map (·.toString)) |>.getD #[]))]
     typesFrom env root (todo ++ next) (seen.insert n) (out.push j)
 
-def knobsJson (knobs : Array Igata.Model.KnobInfo) : Json := toJson (knobs.map fun k => Json.mkObj [("name", k.name), ("label", k.label), ("lo", toJson k.lo), ("hi", toJson k.hi), ("default", toJson k.default), ("color", toJson k.color)])
+def knobsJson (knobs : Array Igata.Model.KnobInfo) : Json := toJson (knobs.map fun k => Json.mkObj [("name", k.name), ("label", k.label), ("lo", toJson k.lo), ("hi", toJson k.hi), ("default", toJson k.default)])
 
 def paletteJson (roles : Array Igata.Model.RoleInfo) (painted : Array Igata.Model.ThemeInfo) : Json := Json.mkObj [
   ("roles", toJson (roles.map fun r => Json.mkObj [("name", r.name), ("label", r.label)])),
@@ -1030,14 +1030,6 @@ partial def importedFrom (sources : Std.HashMap Name Source) (todo : List Name) 
     | some s => if seen.contains n then importedFrom sources todo seen else importedFrom sources (s.imports.toList ++ todo) (seen.insert n)
     | none => importedFrom sources todo seen
 
-def outsidePalette : List (Name × String) := [
-  (`Igata.instOfNatColor, "数で書いた色を使っています。`palette` の色を使います。"),
-  (`Igata.Color.mk, "色をじかに作っています。`palette` の色を使います。"),
-  (`Igata.Color.ofRole, "色をじかに作っています。`palette` の色を使います。"),
-  (`Igata.Color.mix, "色を混ぜています。混ぜた色を `palette` に足します。"),
-  (`Igata.Color.read, "色のつまみを使っています。`palette` の色にします。"),
-  (`Igata.Draw.render, "テーマを決めずに描いています。`renderIn テーマ` で描きます。")]
-
 def modelMistakes (st : State) (env : Environment) (parts : Array Part) : Array Part := Id.run do
   let types := typesHeldBy env [`Game.World]
   let files := importedFrom st.sources ((parts.filter (·.names.contains `Game.World)).map (·.file)).toList
@@ -1050,7 +1042,6 @@ def modelMistakes (st : State) (env : Environment) (parts : Array Part) : Array 
   let assemblers := parts.filter fun p => systems.any fun x => p.names.contains x.goal
   let reached := assemblers.map fun p => (p, importedFrom st.sources [p.file])
   let idle := stages.filter fun s => !flows.any (·.stages.contains s)
-  let hasPalette := parts.any (!·.roles.isEmpty)
   return parts.filterMap fun p =>
     let isFlow := flows.any fun f => p.names.contains f.name
     let astray := if isFlow then #[] else (p.uses.filter fun u => stages.contains u && !p.names.contains u).map fun u =>
@@ -1064,8 +1055,8 @@ def modelMistakes (st : State) (env : Environment) (parts : Array Part) : Array 
     let looking := if !files.contains p.file then none else p.uses.find? fun u => (moduleOf? env u).any modulesOfLookAndSound.contains
     let dependent := looking.toArray.map fun u =>
       { linesBelowStart := 0, column := 0, severity := "error", text := s!"モデルが、見た目か音の `{u}` に頼っています。`Game.World` から読み込まないファイルに書きます。" : Note }
-    let unlisted := if !hasPalette || !p.roles.isEmpty then #[] else (outsidePalette.filter (p.uses.contains ·.1)).toArray.map fun (_, text) =>
-      { linesBelowStart := 0, column := 0, severity := "error", text }
+    let unlisted := if !p.roles.isEmpty || !p.uses.contains `Igata.Color.ofRole then #[] else
+      #[{ linesBelowStart := 0, column := 0, severity := "error", text := "色をじかに作っています。`palette` の色を使います。" : Note }]
     let all := unlisted ++ nameless ++ dependent ++ astray ++ unused ++ unassembled
     if all.isEmpty then none else some { p with notes := all }
 

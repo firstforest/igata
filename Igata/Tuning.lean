@@ -11,7 +11,6 @@ structure KnobInfo where
   lo : Float
   hi : Float
   default : Float
-  color : Bool := false
 deriving Inhabited, Repr
 
 initialize knobExt : SimplePersistentEnvExtension KnobInfo (Array KnobInfo) ←
@@ -24,9 +23,7 @@ initialize tuningExt : SimplePersistentEnvExtension Name (Array Name) ←
 syntax knobNumber := scientificLit <|> numLit
 def isTuning (env : Environment) (n : Name) : Bool := (tuningExt.getState env).contains n
 
-syntax knobColor := &"color"
-syntax knobRange := knobNumber " .. " knobNumber
-syntax knobField := atomic((docComment)? ident " : ") (knobColor <|> knobRange) " := " knobNumber
+syntax knobField := atomic((docComment)? ident " : ") knobNumber " .. " knobNumber " := " knobNumber
 syntax (docComment)? "tuning " ident &" where" manyIndent(ppLine knobField) : command
 
 private def value (s : Syntax) : CommandElabM Float := do
@@ -42,19 +39,16 @@ elab_rules : command
     let mut names : Array Ident := #[]
     let mut reads : Array Term := #[]
     for f in fs do
-      let `(knobField| $[$d:docComment]? $n:ident : $r := $v:knobNumber) := f | throwErrorAt f "「名前 : 下限 .. 上限 := 初期値」か「名前 : color := 色」の形で書く"
+      let `(knobField| $[$d:docComment]? $n:ident : $l:knobNumber .. $h:knobNumber := $v:knobNumber) := f | throwErrorAt f "「名前 : 下限 .. 上限 := 初期値」の形で書く"
       let dv ← value v
-      let (ty, read, lo, hi, color) ← match r with
-        | `(knobRange| $lo:knobNumber .. $hi:knobNumber) => do
-          let loT : Term := ⟨lo.raw[0]⟩; let hiT : Term := ⟨hi.raw[0]⟩
-          pure (← `(Knob $loT $hiT), ← `(Knob.read), ← value lo, ← value hi, false)
-        | _ => pure (← `(Color), ← `(Color.read), 0, 16777215, true)
+      let lo ← value l; let hi ← value h
+      let ty ← `(Knob $(⟨l.raw[0]⟩) $(⟨h.raw[0]⟩))
       unless lo ≤ dv && dv ≤ hi do throwErrorAt v "初期値が範囲の外にある"
       fields := fields.push (← `(Command.structSimpleBinder| $[$d:docComment]? $n:ident : $ty))
-      reads := reads.push read
+      reads := reads.push (← `(Knob.read))
       names := names.push n
       let label ← match d with | some d => pure (← getDocStringText d) | none => pure n.getId.toString
-      modifyEnv (knobExt.addEntry · { name := n.getId.toString, label := label.trimAscii.toString, lo, hi, default := dv, color })
+      modifyEnv (knobExt.addEntry · { name := n.getId.toString, label := label.trimAscii.toString, lo, hi, default := dv })
     elabCommand (← `(command| $[$doc:docComment]? class $m where $(mkIdent `mk):ident :: $fields*))
     modifyEnv (tuningExt.addEntry · ((← getCurrNamespace) ++ m.getId))
     elabCommand (← `(command| export $m ($names*)))

@@ -1,5 +1,5 @@
 export const W = 960, H = 540;
-const STRIDE = 16, CELL = 10, FIRST_ROLE = 0x1000000;
+const STRIDE = 16, CELL = 10;
 
 const vertex = `#version 300 es
 layout(location=0) in vec4 box; layout(location=1) in vec4 form; layout(location=2) in vec4 color; layout(location=3) in vec4 uv;
@@ -82,7 +82,7 @@ export class Screen {
     let d = this.data, o = 0, cx = W / 2, cy = H / 2, zoom = 1; const outer = []; let ink = [];
     const room = n => { if (o + n * STRIDE > d.length) { const e = new Float32Array(Math.max(d.length * 2, o + n * STRIDE)); e.set(d); this.data = d = e; } };
     for (let i = 0; i < b.length; i += CELL) {
-      const kind = b[i], color = b[i + 8], rgb = color < FIRST_ROLE ? color : ink[color - FIRST_ROLE];
+      const kind = b[i], rgb = ink[b[i + 8]];
       if (kind === 7) { this.worn = b[i + 1]; ink = this.themes[this.tried ?? this.worn] ?? []; continue; }
       if (kind === 3) { outer.push([cx, cy, zoom]); cx = b[i + 1]; cy = b[i + 2]; zoom = b[i + 3]; continue; }
       if (kind === 6) { [cx, cy, zoom] = outer.pop(); continue; }

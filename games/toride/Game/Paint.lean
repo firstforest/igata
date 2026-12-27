@@ -1,17 +1,13 @@
 import Game.World
 import Game.Hand
+import Game.Palette
 namespace Game
 open Igata Draw
 
 variable [Tuning]
 
-def ink : Color := 0x10161a
-def paper : Color := 0xf4f1e8
-def gold : Color := 0xffd166
-def stone : Color := 0x6f7b80
-def leaf : Color := 0x8fe388
-
 def Side.color : Side → Color | .mine => mineColor | .theirs => theirsColor
+def Side.pale : Side → Color | .mine => minePale | .theirs => theirsPale
 
 def towardRight (s : Spot) : Area :=
   let size : Vec2 := ⟨land.tileSize, land.tileSize⟩
@@ -31,8 +27,8 @@ def Ground.draw (s : Spot) (layer : Layer) : Ground → Draw Unit
   | .rock =>
     let a := towardRight s
     match layer with
-    | .shade => box (a.center + ⟨0, 5⟩) (a.size + ⟨4, 4⟩) (Tuning.ground.mix ink 0.55) 12
-    | .side => box a.center (a.size + ⟨2, 2⟩) (stone.mix ink 0.35) 11
+    | .shade => box (a.center + ⟨0, 5⟩) (a.size + ⟨4, 4⟩) rockShadow 12
+    | .side => box a.center (a.size + ⟨2, 2⟩) stoneSide 11
     | .top => box (a.center - ⟨0, 4⟩) (a.size - ⟨8, 14⟩) stone 9
 
 def drawGround (seen : Area) : Draw Unit := do
@@ -75,7 +71,8 @@ def drawKeep (side : Side) (keep : Keep) (shaken : Bool) : Draw Unit := do
   let p := keepPlace side
   let tint := if shaken then paper else side.color
   box (p + ⟨0, 6⟩) ⟨84, 84⟩ (ink.fade 0.5) 12
-  box p ⟨80, 80⟩ (tint.mix ink 0.45) 12
+  box p ⟨80, 80⟩ tint 12
+  box p ⟨80, 80⟩ (ink.fade 0.45) 12
   for d in [⟨-30, -30⟩, ⟨30, -30⟩, ⟨-30, 30⟩, (⟨30, 30⟩ : Vec2)] do circle (p + d) 15 tint
   box p ⟨40, 40⟩ tint 8
   box p ⟨16, 22⟩ ink 6
@@ -83,7 +80,7 @@ def drawKeep (side : Side) (keep : Keep) (shaken : Bool) : Draw Unit := do
   if let some share := keep.forge.share then drawShare (p + ⟨0, 56⟩) 60 share
 
 def drawShot (side : Side) (s : Shot foes) (goal : Vec2) : Draw Unit :=
-  segment (s.pos - (goal - s.pos).unit * (12 : Float)) s.pos 3 (side.color.mix paper 0.6)
+  segment (s.pos - (goal - s.pos).unit * (12 : Float)) s.pos 3 side.pale
 
 def collapse : Change := .grow 1.2 0.3 ++ .fade 1 0
 def gather : Change := .grow 1 0.25 ++ .fade 1 0
@@ -103,7 +100,7 @@ def drawField (b : Battle) (fx : Effects) : Draw Unit := do
       for (hurt, _) in fx.shaken do if hurt = side then return true
       return false
     for side in [Side.mine, .theirs] do drawKeep side (b.armies.get side).keep (shaken side)
-    for (d, age) in fx.dying do posed (collapse.during age .speedUp) d.pos do drawBody d.pos d.was (d.side.color.mix paper 0.5)
+    for (d, age) in fx.dying do posed (collapse.during age .speedUp) d.pos do drawBody d.pos d.was d.side.pale
     let chosen := b.chosen.foldl (·.set · true) (.fill b.names.mine false)
     for r in b.chosen do
       if let some target := (b.armies.mine.units.get r).quarry then circle (b.armies.theirs.units.get target).pos 17 gold 2
@@ -125,7 +122,7 @@ def Ground.drawOnMap (s : Spot) (onMap : Vec2 → Vec2) : Ground → Draw Unit
 
 def drawMap (b : Battle) (center : Vec2) : Draw Unit := do
   let onMap (p : Vec2) := center + (p - land.area.center) * mapScale
-  box center mapSize (Tuning.ground.mix ink 0.2) 3
+  box center mapSize mapGround 3
   land.draw land.area fun s ground => ground.drawOnMap s onMap
   for o in OreId.all do circle (onMap o.place) 1.6 gold
   for side in [Side.mine, .theirs] do

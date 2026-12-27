@@ -6,8 +6,6 @@ open Igata Draw
 
 variable [Tuning]
 
-def ember : Color := 0xff8c2e
-
 structure Face where
   toward : Vec2 := ⟨0, 1⟩
   dizzy : Bool := false
@@ -26,12 +24,11 @@ def drawEyes (p : Vec2) (gap size : Float) (f : Face) : Draw Unit := do
       circle eye size paper
       circle (eye + f.toward * (size * 0.4)) (size * 0.55) ink
 
-def Species.color : Species → Color | .slime => 0x5cc8e8 | .goblin => 0x5fae4e | .orc => 0xa0785a | .golem => 0x8d99a6 | .dragon => 0xd8483e
+def Species.color : Species → Color | .slime => slimeSkin | .goblin => goblinSkin | .orc => orcSkin | .golem => golemSkin | .dragon => dragonSkin
 
 def drawSpecies (p : Vec2) (s : Species) (f : Face) : Draw Unit := do
   let r := s.radius
   let skin := f.tint s.color
-  let dark := f.tint (s.color.mix ink 0.35)
   match s with
   | .slime =>
     box (p + ⟨0, 2⟩) ⟨r * 2.2, r * 1.75⟩ skin (r * 0.8)
@@ -41,15 +38,17 @@ def drawSpecies (p : Vec2) (s : Species) (f : Face) : Draw Unit := do
     polygon 3 (p + ⟨-14, -4⟩) 9 skin 3.1416
     polygon 3 (p + ⟨14, -4⟩) 9 skin 0
     circle p r skin
-    box (p + ⟨0, 9⟩) ⟨18, 8⟩ (f.tint 0x7a4a2b) 3
+    box (p + ⟨0, 9⟩) ⟨18, 8⟩ (f.tint cloth) 3
     drawEyes (p + ⟨0, -2⟩) 5.5 4 f
   | .orc =>
+    let dark := f.tint orcShade
     circle (p + ⟨-18, 5⟩) 8 dark
     circle (p + ⟨18, 5⟩) 8 dark
     circle p r skin
     drawEyes (p + ⟨0, -5⟩) 7 4.4 f
     for side in [(-1 : Float), 1] do polygon 3 (p + ⟨side * 7, 7⟩) 6 paper (-1.5708)
   | .golem =>
+    let dark := f.tint golemShade
     box (p + ⟨-29, 6⟩) ⟨17, 26⟩ dark 6
     box (p + ⟨29, 6⟩) ⟨17, 26⟩ dark 6
     box p ⟨r * 1.9, r * 1.9⟩ skin 11
@@ -57,77 +56,77 @@ def drawSpecies (p : Vec2) (s : Species) (f : Face) : Draw Unit := do
     segment (p + ⟨12, -21⟩) (p + ⟨18, -10⟩) 3 dark
     for side in [(-1 : Float), 1] do box (p + ⟨side * 10, -4⟩ + f.toward * (4 : Float)) ⟨10, 7⟩ (if f.dizzy then dark else sun) 2
   | .dragon =>
+    let dark := f.tint dragonShade
     for side in [(-1 : Float), 1] do
       polygon 3 (p + ⟨side * 44, -14⟩) 32 dark (if side < 0 then 3.6 else -0.45)
       polygon 3 (p + ⟨side * 19, -40⟩) 13 sun (-1.5708)
     let tail := p - f.toward * (r * 0.9)
     segment p (tail - f.toward * (22 : Float)) 16 dark
     circle p r skin
-    circle (p + f.toward * (12 : Float) + ⟨0, 8⟩) (r * 0.55) (f.tint 0xf2a65a)
+    circle (p + f.toward * (12 : Float) + ⟨0, 8⟩) (r * 0.55) (f.tint dragonBelly)
     drawEyes (p + ⟨0, -10⟩) 14 8 f
     for side in [(-1 : Float), 1] do circle (p + f.toward * (18 : Float) + ⟨side * 6, 6⟩) 2.6 ink
 
 def drawThing (p : Vec2) (t : Thing) (tint : Color → Color := id) : Draw Unit := do
   match t with
   | .pebble =>
-    circle p 8 (tint 0x9aa3ab)
-    circle (p + ⟨-2, -3⟩) 3 (tint 0xc9d0d6)
+    circle p 8 (tint pebble)
+    circle (p + ⟨-2, -3⟩) 3 (tint pebbleLight)
   | .branch =>
-    segment (p + ⟨-12, 5⟩) (p + ⟨12, -4⟩) 5 (tint 0x8a5a34)
-    segment (p + ⟨1, 0⟩) (p + ⟨5, -10⟩) 4 (tint 0x8a5a34)
-    circle (p + ⟨7, -11⟩) 4 (tint 0x4f9e46)
+    segment (p + ⟨-12, 5⟩) (p + ⟨12, -4⟩) 5 (tint wood)
+    segment (p + ⟨1, 0⟩) (p + ⟨5, -10⟩) 4 (tint wood)
+    circle (p + ⟨7, -11⟩) 4 (tint leaf)
   | .rock =>
-    polygon 7 p 19 (tint 0x88919a) 0.3
-    polygon 6 (p + ⟨-3, -4⟩) 11 (tint 0xa9b2ba) 0.1
+    polygon 7 p 19 (tint rock) 0.3
+    polygon 6 (p + ⟨-3, -4⟩) 11 (tint rockLight) 0.1
   | .barrel =>
-    box p ⟨28, 33⟩ (tint 0xb5402f) 8
-    box (p + ⟨0, -8⟩) ⟨30, 4⟩ (tint 0x5b4a42) 2
-    box (p + ⟨0, 8⟩) ⟨30, 4⟩ (tint 0x5b4a42) 2
+    box p ⟨28, 33⟩ (tint barrel) 8
+    box (p + ⟨0, -8⟩) ⟨30, 4⟩ (tint hoop) 2
+    box (p + ⟨0, 8⟩) ⟨30, 4⟩ (tint hoop) 2
     circle p 5 (tint sun)
   | .tree =>
-    box (p + ⟨0, 6⟩) ⟨15, 26⟩ (tint 0x7a4e2d) 5
-    circle (p + ⟨-14, -15⟩) 18 (tint 0x3f8f48)
-    circle (p + ⟨14, -15⟩) 18 (tint 0x3f8f48)
-    circle (p + ⟨0, -30⟩) 22 (tint 0x55a854)
-    circle (p + ⟨-6, -36⟩) 8 (tint 0x7cc46c)
+    box (p + ⟨0, 6⟩) ⟨15, 26⟩ (tint bark) 5
+    circle (p + ⟨-14, -15⟩) 18 (tint treeShade)
+    circle (p + ⟨14, -15⟩) 18 (tint treeShade)
+    circle (p + ⟨0, -30⟩) 22 (tint treeLeaf)
+    circle (p + ⟨-6, -36⟩) 8 (tint treeLight)
   | .boulder =>
-    polygon 8 p 27 (tint 0x6f7780) 0.2
-    polygon 7 (p + ⟨-4, -6⟩) 18 (tint 0x8d969f) 0.5
-    segment (p + ⟨6, 2⟩) (p + ⟨14, 14⟩) 3 (tint 0x565d65)
+    polygon 8 p 27 (tint boulder) 0.2
+    polygon 7 (p + ⟨-4, -6⟩) 18 (tint boulderLight) 0.5
+    segment (p + ⟨6, 2⟩) (p + ⟨14, 14⟩) 3 (tint boulderCrack)
   | .hut =>
-    box (p + ⟨0, 10⟩) ⟨62, 42⟩ (tint 0xe3c598) 4
-    box (p + ⟨0, 18⟩) ⟨15, 26⟩ (tint 0x6b4226) 3
-    polygon 3 (p + ⟨0, -18⟩) 43 (tint 0xc0563f) (-1.5708)
+    box (p + ⟨0, 10⟩) ⟨62, 42⟩ (tint wall) 4
+    box (p + ⟨0, 18⟩) ⟨15, 26⟩ (tint door) 3
+    polygon 3 (p + ⟨0, -18⟩) 43 (tint roof) (-1.5708)
   | .tower =>
-    box (p + ⟨0, -20⟩) ⟨46, 88⟩ (tint 0xb9b2a5) 4
-    for d in [(-18 : Float), 0, 18] do box (p + ⟨d, -68⟩) ⟨12, 14⟩ (tint 0xb9b2a5) 2
-    box (p + ⟨0, -34⟩) ⟨10, 18⟩ (tint 0x4b4a52) 5
-    for d in [((⟨-13, -8⟩ : Vec2)), ⟨11, 4⟩, ⟨-9, 14⟩, ⟨13, -50⟩] do box (p + d) ⟨12, 6⟩ (tint 0x9d968a) 2
+    box (p + ⟨0, -20⟩) ⟨46, 88⟩ (tint tower) 4
+    for d in [(-18 : Float), 0, 18] do box (p + ⟨d, -68⟩) ⟨12, 14⟩ (tint tower) 2
+    box (p + ⟨0, -34⟩) ⟨10, 18⟩ (tint towerWindow) 5
+    for d in [((⟨-13, -8⟩ : Vec2)), ⟨11, 4⟩, ⟨-9, 14⟩, ⟨13, -50⟩] do box (p + d) ⟨12, 6⟩ (tint towerBrick) 2
 
 def drawKind (p : Vec2) (k : Kind) (f : Face := {}) : Draw Unit :=
   match k with | .foe s => drawSpecies p s f | .thing t => drawThing p t f.tint
 
 def Region.color : Region → Color
-  | .field => grassColor
-  | .forest => grassColor.mix 0x2f7d4a 0.38
-  | .village => grassColor.mix 0xe8d28a 0.5
-  | .waste => grassColor.mix 0xd9a86c 0.75
-  | .nest => grassColor.mix 0x7a4f78 0.75
+  | .field => grassland
+  | .forest => woodland
+  | .village => villageGround
+  | .waste => wasteland
+  | .nest => nestGround
 
 def Tile.draw (s : Spot) : Tile → Draw Unit
   | .grass => do
-    let ground := s.region.color
-    unless s.region matches .field do box p whole ground
+    unless s.region matches .field do box p whole s.region.color
     if n % 5 = 0 then
-      for d in [(-5 : Float), 0, 5] do segment (p + ⟨d, 4⟩) (p + ⟨d * 1.6, -4⟩) 2 (ground.mix 0x3f6f48 0.4)
+      for d in [(-5 : Float), 0, 5] do segment (p + ⟨d, 4⟩) (p + ⟨d * 1.6, -4⟩) 2 (tuft.fade 0.4)
     if n % 23 = 0 && s.region matches .field | .forest | .village then
       circle (p + ⟨13, 9⟩) 4 paper
       circle (p + ⟨13, 9⟩) 1.8 sun
   | .cliff => do
-    box p whole cliffColor
+    box p whole cliffTop
     if (s.beside 0 1).any fun below => !land.tiles[below].isCliff then
-      rect (p + ⟨-tile / 2, tile / 2 - 14⟩) ⟨tile + 1, 15⟩ (cliffColor.mix ink 0.3)
-    else if n % 3 = 0 then circle (p + ⟨(n % 5).fastFloat * 5 - 10, (n % 4).fastFloat * 6 - 9⟩) 5 (cliffColor.mix ink 0.12)
+      rect (p + ⟨-tile / 2, tile / 2 - 14⟩) ⟨tile + 1, 15⟩ cliffSide
+    else if n % 3 = 0 then circle (p + ⟨(n % 5).fastFloat * 5 - 10, (n % 4).fastFloat * 6 - 9⟩) 5 (ink.fade 0.12)
 where
   p : Vec2 := land.tiles.center s
   tile : Float := land.tiles.tileSize
@@ -215,13 +214,17 @@ def drawHero (h : Hero) (clock : Nat) (carrying : Bool) (walking : Bool) (swing 
   let blink := h.guard.any fun g => g.val / 4 % 2 == 1
   let hop : Vec2 := if walking then ⟨0, -3 * (clock.fastFloat * 0.35).sin.abs⟩ else .zero
   let p := h.pos + hop
-  let skin := if blink then paper else heroColor
+  let skin := if blink then paper else heroSkin
   let across : Vec2 := ⟨-h.facing.y, h.facing.x⟩
   let step := if walking then (clock.fastFloat * 0.35).sin * 4 else 0
-  for side in [(-1 : Float), 1] do box (p + ⟨side * r * 0.45, r * 0.85 + side * step * 0.5⟩) ⟨r * 0.6, r * 0.42⟩ (skin.mix ink 0.4) 4
+  for side in [(-1 : Float), 1] do
+    let foot := p + ⟨side * r * 0.45, r * 0.85 + side * step * 0.5⟩
+    box foot ⟨r * 0.6, r * 0.42⟩ skin 4
+    box foot ⟨r * 0.6, r * 0.42⟩ (ink.fade 0.4) 4
   for side in [(-1 : Float), 1] do
     let hand := if carrying then p + ⟨side * r * 0.95, -r * 0.85⟩ else p + across * (side * r * 1.05) + h.facing * (r * (0.25 + 1.1 * swing))
-    segment (p + ⟨side * r * 0.6, 0⟩) hand (r * 0.42) (skin.mix ink 0.12)
+    segment (p + ⟨side * r * 0.6, 0⟩) hand (r * 0.42) skin
+    segment (p + ⟨side * r * 0.6, 0⟩) hand (r * 0.42) (ink.fade 0.12)
     circle hand (r * 0.36) skin
   circle p r skin
   box (p + ⟨0, r * 0.62⟩) ⟨r * 1.5, r * 0.5⟩ berry (r * 0.25)
@@ -240,7 +243,7 @@ def drawWreck (w : Wreck) (age : Fin steps) : Draw Unit := do
   match w.kind with
   | .foe s => posed (spinAway.during age .slowDown) w.pos do drawSpecies w.pos s { dizzy := true }
   | .thing t =>
-    let shard : Color := match t with | .tree | .branch | .barrel => 0x8a5a34 | .hut => 0xc0563f | _ => 0x9aa3ab
+    let shard : Color := match t with | .tree | .branch | .barrel => wood | .hut => roof | _ => pebble
     for i in [0:6] do posed ((fallApart i).during age .slowDown) w.pos do box w.pos ⟨w.kind.radius * 0.6, w.kind.radius * 0.45⟩ shard 3 i.fastFloat
 
 def quakeOf (fx : Effects) (clock : Nat) : Vec2 := Id.run do
@@ -337,7 +340,7 @@ def drawTitle : Draw Unit := do
     drawKind p kind {}
 
 def drawWorld (w : World) : Draw Unit := do
-  clear grassColor
+  clear grassland
   let best := w.records.of? land.mark
   match w.phase with
   | .title t => through .screen drawTitle; (t.screen best).draw
@@ -345,5 +348,5 @@ def drawWorld (w : World) : Draw Unit := do
   | .settling s => drawBattle s.battle w.effects; drawHud s.battle w.effects (s.verdict.healthLeft s.battle.hero.health)
   | .over o => drawBattle o.battle w.effects; drawHud o.battle w.effects (o.verdict.healthLeft o.battle.hero.health); (o.screen best).draw
 
-@[export game_draw] def look [Tuning] (w : World) : FloatArray := render (drawWorld w)
+@[export game_draw] def look [Tuning] (w : World) : FloatArray := renderIn Theme.noon (drawWorld w)
 end Game
