@@ -10,22 +10,22 @@ def farther (eye : Camera) (depth : Float) : Camera :=
 
 def drawHills (eye : Camera) (depth gap height : Float) (c : Color) : Draw Unit := do
   let view := farther eye depth
-  camera view
-  let first := (view.focus.x / gap).floor - 3
-  for i in [0:8] do
-    let k := first + i.fastFloat
-    let size := height * (1 + 0.28 * (k * 2.4).sin)
-    circle ⟨k * gap, 640 - size * 0.35⟩ size c
+  through view do
+    let first := (view.focus.x / gap).floor - 3
+    for i in [0:8] do
+      let k := first + i.fastFloat
+      let size := height * (1 + 0.28 * (k * 2.4).sin)
+      circle ⟨k * gap, 640 - size * 0.35⟩ size c
 
 def drawClouds (eye : Camera) (clock : Nat) : Draw Unit := do
   let view := farther eye 0.08
-  camera view
-  let drift := clock.fastFloat * 0.15
-  let first := ((view.focus.x + drift) / 330).floor - 2
-  for i in [0:5] do
-    let k := first + i.fastFloat
-    let p : Vec2 := ⟨k * 330 - drift, 90 + 40 * (k * 1.7).sin⟩
-    for (d, r) in [((⟨-34, 6⟩ : Vec2), (22 : Float)), (⟨0, -6⟩, 32), (⟨36, 6⟩, 24)] do circle (p + d) r (paper.fade 0.75)
+  through view do
+    let drift := clock.fastFloat * 0.15
+    let first := ((view.focus.x + drift) / 330).floor - 2
+    for i in [0:5] do
+      let k := first + i.fastFloat
+      let p : Vec2 := ⟨k * 330 - drift, 90 + 40 * (k * 1.7).sin⟩
+      for (d, r) in [((⟨-34, 6⟩ : Vec2), (22 : Float)), (⟨0, -6⟩, 32), (⟨36, 6⟩, 24)] do circle (p + d) r (paper.fade 0.75)
 
 def drawSky (eye : Camera) (clock : Nat) : Draw Unit := do
   drawClouds eye clock
@@ -55,10 +55,9 @@ def drawTile (field : Field) (x y : Int) : Draw Unit := do
     for d in [(-12 : Float), 1, 13] do circle (p + ⟨d, -11⟩) 3.5 paper
 
 def drawField (field : Field) (eye : Camera) : Draw Unit := do
-  let low := eye.focus - eye.reach
-  let high := eye.focus + eye.reach
-  for x in cells low.x high.x do
-    for y in cells low.y high.y do drawTile field x y
+  let seen := eye.shown
+  for x in cells seen.corner.x seen.farCorner.x do
+    for y in cells seen.corner.y seen.farCorner.y do drawTile field x y
 
 def drawLift (l : Lift) (clock : Nat) : Draw Unit := do
   let p := l.pos clock
@@ -158,46 +157,43 @@ def soar : Change := .slide .zero ⟨0, -34⟩ ++ .grow 1 1.5 ++ .fade 1 0
 
 def faintPath (age : Fin steps) : Vec2 := let t := age.val.fastFloat; ⟨0, -7 * t + 0.22 * t * t⟩
 
-def drawTrip (t : Trip) (fx : Effects) (frogShown : Bool) : Draw Unit := do
+def drawTrip (t : Trip) (fx : Effects) (frog : Draw Unit) : Draw Unit := do
   let course := t.course.course
   let onScreen (p : Vec2) : Bool := fx.eye.sees p 80
   drawSky fx.eye t.clock
-  camera fx.eye
-  if onScreen course.goal.center then drawPond course.goal t.clock
-  drawField course.field fx.eye
-  for l in course.field.lifts do drawLift l t.clock
-  let blooming (bud : Spot) : Option Float := Id.run do
-    let mut out := none
-    for (spot, age) in fx.blooms do if spot = bud then out := some (min 1 (age.val.fastFloat / 18))
-    return out
-  for bud in course.buds do drawBud bud ((blooming bud).getD (if bud.x ≤ t.home.x then 1 else 0))
-  for d in t.drops do if onScreen d.center then drawDrop d.center (t.clock.fastFloat * 0.08 + d.x.fastFloat)
-  for (d, age) in fx.gathered do posed (soar.during age .slowDown) d.center do drawDrop d.center 0
-  for b in t.bugs do if onScreen b.pos then drawBug b
-  for (b, age) in fx.squashed do posed (flatten.during age .speedUp) b.pos do box (b.pos + ⟨0, 7⟩) ⟨36, 9⟩ (match b.species with | .ladybug => 0xd7362f | .hopper => 0xa3c437) 4
-  for (p, age) in fx.dust do
-    for d in [(-12 : Float), 0, 12] do posed (puff.during age .slowDown) (p + ⟨d, -3⟩) do circle (p + ⟨d, -3⟩) 6 paper
-  if frogShown then drawFrog t.frog fx t.clock
-  for (p, age) in fx.fainted do drawFrogBody (p + faintPath age) t.frog.facing { size := ⟨32, 22⟩, legs := 6, smiling := false }
+  through fx.eye do
+    if onScreen course.goal.center then drawPond course.goal t.clock
+    drawField course.field fx.eye
+    for l in course.field.lifts do drawLift l t.clock
+    let blooming (bud : Spot) : Option Float := Id.run do
+      let mut out := none
+      for (spot, age) in fx.blooms do if spot = bud then out := some (min 1 (age.val.fastFloat / 18))
+      return out
+    for bud in course.buds do drawBud bud ((blooming bud).getD (if bud.x ≤ t.home.x then 1 else 0))
+    for d in t.drops do if onScreen d.center then drawDrop d.center (t.clock.fastFloat * 0.08 + d.x.fastFloat)
+    for (d, age) in fx.gathered do posed (soar.during age .slowDown) d.center do drawDrop d.center 0
+    for b in t.bugs do if onScreen b.pos then drawBug b
+    for (b, age) in fx.squashed do posed (flatten.during age .speedUp) b.pos do box (b.pos + ⟨0, 7⟩) ⟨36, 9⟩ (match b.species with | .ladybug => 0xd7362f | .hopper => 0xa3c437) 4
+    for (p, age) in fx.dust do
+      for d in [(-12 : Float), 0, 12] do posed (puff.during age .slowDown) (p + ⟨d, -3⟩) do circle (p + ⟨d, -3⟩) 6 paper
+    frog
+    for (p, age) in fx.fainted do drawFrogBody (p + faintPath age) t.frog.facing { size := ⟨32, 22⟩, legs := 6, smiling := false }
 
 def dance (left : Pos) : Vec2 := ⟨0, -26 * (left.val.fastFloat * 0.16).sin.abs⟩
 
 def drawHome : Draw Unit := do
   drawSky { focus := ⟨500, 270⟩, zoom } 0
-  screen
   rect ⟨0, 500⟩ ⟨960, 40⟩ grassColor
 
 def drawWorld (w : World) : Draw Unit := do
   clear skyColor
   match w.phase with
   | .choosing c => drawHome; (c.screen w.records).draw
-  | .playing p => drawTrip p.trip w.effects true; p.screen.draw
-  | .fainted f => drawTrip f.trip w.effects false
+  | .playing p => drawTrip p.trip w.effects (drawFrog p.trip.frog w.effects p.trip.clock); p.screen.draw
+  | .fainted f => drawTrip f.trip w.effects (pure ())
   | .arrived a =>
-    drawTrip a.trip w.effects false
     let frog := a.trip.frog
-    drawFrogBody (frog.pos + dance a.left) frog.facing { size := ⟨30, 26⟩, legs := 4 }
-    screen
+    drawTrip a.trip w.effects do drawFrogBody (frog.pos + dance a.left) frog.facing { size := ⟨30, 26⟩, legs := 4 }
     text "池についた！" ⟨480, 170⟩ 54 leaf
   | .cleared c => drawHome; c.screen.draw
 

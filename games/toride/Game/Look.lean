@@ -8,7 +8,6 @@ def drawWorld (w : World) : Draw Unit := do
   clear ground
   match w.phase with
   | .title t =>
-    screen
     drawKeepEmblem
     t.screen.draw
   | .playing p =>
@@ -16,7 +15,6 @@ def drawWorld (w : World) : Draw Unit := do
     p.battle.screen.draw
   | .over o =>
     drawField o.battle w.effects
-    screen
     rect .zero ⟨screenW, screenH⟩ (ink.fade 0.7)
     o.screen.draw
 where

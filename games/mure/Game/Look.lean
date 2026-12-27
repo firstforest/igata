@@ -8,14 +8,13 @@ variable [Tuning]
 def eyeOn (hero : Vec2) : Camera := { focus := hero, zoom }
 def onScreen [Located α] (eye : Vec2) (a : α) : Bool := (eyeOn eye).sees (Located.pos a) (margin := 20)
 
-def drawGround (eye : Vec2) : Draw Unit := do
+def drawGround (seen : Area) : Draw Unit := do
   let gap := 80
-  let x0 := (eye.x / gap).floor * gap; let y0 := (eye.y / gap).floor * gap
-  let n := (7 / zoom.val).toUInt32.toNat + 1
-  for i in [0:2 * n + 1] do
-    for j in [0:n + 2] do
-      let p : Vec2 := ⟨x0 + (i.fastFloat - n.fastFloat) * gap, y0 + (j.fastFloat - (n.fastFloat + 1) / 2) * gap⟩
-      box p ⟨3, 3⟩ 0x2a3654 1
+  let first (low : Float) : Float := (low / gap).floor
+  let count (length : Float) : Nat := (length / gap).toUInt32.toNat + 3
+  for i in [0:count seen.size.x] do
+    for j in [0:count seen.size.y] do
+      box ⟨(first seen.corner.x + i.fastFloat) * gap, (first seen.corner.y + j.fastFloat - 0.5) * gap⟩ ⟨3, 3⟩ 0x2a3654 1
 
 def ailmentTint [Victim α] (a : α) (base : Color) : Color :=
   if Burnable.burning a then base.mix 0xff7b00 0.6
@@ -125,23 +124,23 @@ def drawHero (b : Battle) : Draw Unit := do
 
 def drawBattle (b : Battle) (fx : Effects) : Draw Unit := do
   let eye := b.hero.pos
-  camera (eyeOn eye)
-  drawGround eye
-  for p in b.props.pools do drawPool p
-  for g in b.props.gems do
-    if onScreen eye g then polygon 4 g.pos (if g.worth.val > 1 then 9 else 5) (if g.worth.val > 1 then gold else mint) (b.clock.fastFloat * 0.04)
-  for (d, age) in fx.dying do
-    if onScreen eye d then drawDying eye d age
-  let flash := fx.flash.lit b.names
-  b.foes.forEach fun r e => do
-    if onScreen eye e then drawFoe eye e (flash.get r).isSome
-  drawHero b
-  for s in b.props.shots do drawShot s
-  for g in b.props.globs do drawGlob g
-  for s in b.props.spears do drawSpear s
-  for f in b.props.fuses do drawFuse f
-  for (glow, age) in fx.glows do drawGlow glow age
-  for (p, age) in fx.pops do drawPop p age
+  through (eyeOn eye) do
+    drawGround (eyeOn eye).shown
+    for p in b.props.pools do drawPool p
+    for g in b.props.gems do
+      if onScreen eye g then polygon 4 g.pos (if g.worth.val > 1 then 9 else 5) (if g.worth.val > 1 then gold else mint) (b.clock.fastFloat * 0.04)
+    for (d, age) in fx.dying do
+      if onScreen eye d then drawDying eye d age
+    let flash := fx.flash.lit b.names
+    b.foes.forEach fun r e => do
+      if onScreen eye e then drawFoe eye e (flash.get r).isSome
+    drawHero b
+    for s in b.props.shots do drawShot s
+    for g in b.props.globs do drawGlob g
+    for s in b.props.spears do drawSpear s
+    for f in b.props.fuses do drawFuse f
+    for (glow, age) in fx.glows do drawGlow glow age
+    for (p, age) in fx.pops do drawPop p age
 
 def drawBar (p : Vec2) (w k : Float) (c : Color) : Draw Unit := do
   rect p ⟨w, 10⟩ (paper.fade 0.15) 5
@@ -150,7 +149,6 @@ def drawBar (p : Vec2) (w k : Float) (c : Color) : Draw Unit := do
 def twoDigits (n : Nat) : String := if n < 10 then s!"0{n}" else toString n
 
 def drawHud (b : Battle) : Draw Unit := do
-  screen
   let h := b.hero
   drawBar ⟨20, 18⟩ 220 (h.health.now.val.fastFloat / h.health.max.val.fastFloat) rose
   drawBar ⟨20, 34⟩ 220 (h.xp.fastFloat / h.xpToNext.fastFloat) mint
@@ -164,7 +162,6 @@ def drawWorld (w : World) : Draw Unit := do
   clear ground
   match w.phase with
   | .title s =>
-    screen
     for i in [0:12] do
       circle (center + Vec2.polar 190 (i.fastFloat * 0.5236)) 10 (foeColor.fade 0.8)
     circle center 26 heroColor

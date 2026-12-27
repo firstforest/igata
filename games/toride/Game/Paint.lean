@@ -91,24 +91,24 @@ def drawArmy (side : Side) (army : @& Army own) (foeTroops : @& Crowd foes Troop
 
 def drawField (b : Battle) (fx : Effects) : Draw Unit := do
   let camera := b.camera
-  Draw.camera camera
-  for p in tufts do if camera.sees p 10 then box p ⟨5, 3⟩ (leaf.fade 0.18) 1
-  drawRocks
-  for o in OreId.all do drawOre o
-  let shaken (side : Side) : Bool := Id.run do
-    for (hurt, _) in fx.shaken do if hurt = side then return true
-    return false
-  for side in [Side.mine, .theirs] do drawKeep side (b.armies.get side).keep (shaken side)
-  for (d, age) in fx.dying do posed (collapse.during age .speedUp) d.pos do drawBody d.pos d.was (d.side.color.mix paper 0.5)
-  let chosen := b.chosen.foldl (·.set · true) (.fill b.names.mine false)
-  drawArmy .theirs b.armies.theirs b.armies.mine.units b.shots.theirs (fx.flash.theirs.lit b.names.theirs) (.fill _ false) camera
-  drawArmy .mine b.armies.mine b.armies.theirs.units b.shots.mine (fx.flash.mine.lit b.names.mine) chosen camera
-  for (p, age) in fx.orders do posed (gather.during age .slowDown) p do circle p 26 leaf 4
-  if let .stretching s := b.desk.grip then
-    if Vec2.dist s.start s.now > tapSize then
-      let size : Vec2 := ⟨(s.now.x - s.start.x).abs, (s.now.y - s.start.y).abs⟩
-      box (Vec2.mix s.start s.now 0.5) size (leaf.fade 0.12)
-      box (Vec2.mix s.start s.now 0.5) size leaf 0 0 2
+  through camera do
+    for p in tufts do if camera.sees p 10 then box p ⟨5, 3⟩ (leaf.fade 0.18) 1
+    drawRocks
+    for o in OreId.all do drawOre o
+    let shaken (side : Side) : Bool := Id.run do
+      for (hurt, _) in fx.shaken do if hurt = side then return true
+      return false
+    for side in [Side.mine, .theirs] do drawKeep side (b.armies.get side).keep (shaken side)
+    for (d, age) in fx.dying do posed (collapse.during age .speedUp) d.pos do drawBody d.pos d.was (d.side.color.mix paper 0.5)
+    let chosen := b.chosen.foldl (·.set · true) (.fill b.names.mine false)
+    drawArmy .theirs b.armies.theirs b.armies.mine.units b.shots.theirs (fx.flash.theirs.lit b.names.theirs) (.fill _ false) camera
+    drawArmy .mine b.armies.mine b.armies.theirs.units b.shots.mine (fx.flash.mine.lit b.names.mine) chosen camera
+    for (p, age) in fx.orders do posed (gather.during age .slowDown) p do circle p 26 leaf 4
+    if let .stretching s := b.desk.grip then
+      if Vec2.dist s.start s.now > tapSize then
+        let size : Vec2 := ⟨(s.now.x - s.start.x).abs, (s.now.y - s.start.y).abs⟩
+        box (Vec2.mix s.start s.now 0.5) size (leaf.fade 0.12)
+        box (Vec2.mix s.start s.now 0.5) size leaf 0 0 2
 
 def mapScale : Float := 3.4 / tileSize
 def mapSize : Vec2 := landSize * mapScale
@@ -121,8 +121,6 @@ def drawMap (b : Battle) (center : Vec2) : Draw Unit := do
   for side in [Side.mine, .theirs] do
     box (onMap (keepPlace side)) ⟨8, 8⟩ side.color 2
     for u in (b.armies.get side).units do circle (onMap u.pos) 1.5 side.color
-  let c := b.camera
-  let low := max 0 (c.focus.y - c.reach.y)
-  let high := min landSize.y (c.focus.y + c.reach.y - deskHeight / c.zoom)
-  box (onMap ⟨c.focus.x, (low + high) / 2⟩) (Vec2.mk (c.reach.x * 2) (high - low) * mapScale) paper 1 0 1
+  let seen := (b.camera.shown window).overlap land
+  box (onMap seen.center) (seen.size * mapScale) paper 1 0 1
 end Game

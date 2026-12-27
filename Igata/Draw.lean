@@ -56,8 +56,10 @@ namespace Draw
   ((((((((((b.push kind).push x).push y).push w).push h).push rot).push round).push outline).push c.rgb.toFloat).push c.alpha)
 
 def clear (c : Color) : Draw Unit := put 4 0 0 0 0 0 0 0 c
-def camera (c : Camera) : Draw Unit := put 3 c.focus.x c.focus.y c.zoom 0 0 0 0 0
-def screen : Draw Unit := camera { focus := center }
+def through (c : Camera) (inWorld : Draw Unit) : Draw Unit := do
+  put 3 c.focus.x c.focus.y c.zoom 0 0 0 0 0
+  inWorld
+  put 6 0 0 0 0 0 0 0 0
 def pressArea (p size : Vec2) : Draw Unit := put 5 p.x p.y (size.x / 2) (size.y / 2) 0 0 0 0
 def circle (p : Vec2) (r : Float) (c : Color) (outline : Float := 0) : Draw Unit := put 0 p.x p.y r r 0 r outline c
 def box (p size : Vec2) (c : Color) (round : Float := 0) (rot : Float := 0) (outline : Float := 0) : Draw Unit :=
@@ -76,7 +78,7 @@ private def repose (pose : Pose) (pivot : Vec2) (stop i : Nat) (b : FloatArray) 
     let kind := b.get! i
     let glyphs := if kind == 2 then paddedTo10 (b.get! (i + 4)).toUInt32.toNat else 0
     let next := i + 10 + glyphs
-    if kind == 3 || kind == 4 || kind == 5 then repose pose pivot stop next b else
+    if kind ≥ 3 then repose pose pivot stop next b else
       let scaled (b : FloatArray) (k : Nat) : FloatArray := b.set! (i + k) (b.get! (i + k) * pose.scale)
       let p := pose.apply pivot ⟨b.get! (i + 1), b.get! (i + 2)⟩
       let b := scaled ((b.set! (i + 1) p.x).set! (i + 2) p.y) 3

@@ -32,20 +32,18 @@ variable [Tuning]
 
 def Trip.gaze (t : Trip) : Vec2 := t.frog.pos + ⟨t.frog.facing.sign * 130, -20⟩
 
-def Trip.lookAt (t : Trip) (focus : Vec2) : Camera := Camera.within { focus, zoom } .zero t.field.size
+def Trip.eyeAt (t : Trip) (focus : Vec2) : Camera := Camera.within { focus, zoom } { corner := .zero, size := t.field.size }
 
-def Trip.chase (t : Trip) (eye : Vec2) : Vec2 :=
-  let gap := t.gaze - eye
-  let slack : Float := 70
-  let rise := if t.frog matches .standing _ then gap.y * follow.val else if gap.y.abs > slack then (gap.y - (if gap.y > 0 then slack else -slack)) * 0.4 else 0
-  eye + ⟨gap.x * follow.val, rise⟩
+def Trip.chasedBy (t : Trip) (eye : Camera) : Camera :=
+  let steady : Pull := { rate := follow.val }
+  eye.follow t.gaze (x := steady) (y := if t.frog matches .standing _ then steady else { rate := 0.4, slack := 70 })
 
 def Effects.next (e : Effects) (after : @& Phase) (cues : @& Array Cue) : Effects :=
   match after.trip? with
   | none => {}
   | some trip =>
-    if cues.any Cue.replacesView then { eye := trip.lookAt trip.gaze } else
-      { eye := trip.lookAt (trip.chase e.eye.focus)
+    if cues.any Cue.replacesView then { eye := trip.eyeAt trip.gaze } else
+      { eye := trip.eyeAt (trip.chasedBy e.eye).focus
         stretch := e.stretch.next (cues.flatMap Cue.stretch)
         dust := e.dust.next (cues.flatMap Cue.dust)
         squashed := e.squashed.next (cues.flatMap Cue.squashed)
