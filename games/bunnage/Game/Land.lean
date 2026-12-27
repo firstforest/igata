@@ -50,10 +50,10 @@ structure Land where
   seeds : Array Seed
 
 namespace Land
-private inductive Sign | grass | cliff | start | body (kind : Kind) (gate : Bool)
+private inductive Sign | grass | cliff | body (kind : Kind) (gate : Bool)
 
 private def sign? : Char → Option Sign
-  | '.' => some .grass | '#' => some .cliff | 'P' => some .start
+  | '.' | 'P' => some .grass | '#' => some .cliff
   | 'p' => some (.body (.thing .pebble) false) | 'b' => some (.body (.thing .branch) false)
   | 'r' => some (.body (.thing .rock) false) | 'k' => some (.body (.thing .barrel) false)
   | 't' => some (.body (.thing .tree) false) | 'B' => some (.body (.thing .boulder) false)
@@ -65,18 +65,15 @@ private def sign? : Char → Option Sign
   | '4' => some (.body (.thing .boulder) true) | '5' => some (.body (.thing .tower) true)
   | _ => none
 
-def read (map : List String) : Option Land := do
-  let lines := map.map String.toList
-  guard (lines.length = rows && lines.all (·.length = cols))
-  let marks ← lines.flatten.mapM sign?
-  let placed := Spot.all.zip marks
-  let starts := placed.filterMap fun (s, m) => match m with | .start => some s | _ => none
-  let [start] := starts | none
-  let seeds := placed.filterMap fun (spot, m) => match m with | .body kind gate => some { kind, spot, gate : Seed } | _ => none
-  let cliffs := (marks.map fun m => match m with | .cliff => true | _ => false).toArray
-  if h : cliffs.size = rows * cols then some { mark := .of map, cliffs := ⟨cliffs, h⟩, start, seeds := seeds.toArray } else none
+def read (map : List String) : Reading Land := do
+  let chart ← Chart.read cols rows map
+  let signs ← chart.cells sign?
+  let (x, y) ← chart.only 'P' "始まり"
+  let _ ← chart.only 'D' "ドラゴン"
+  let seeds := (Spot.all.zip signs.toList).filterMap fun (spot, sign) => match sign with | .body kind gate => some { kind, spot, gate : Seed } | _ => none
+  return { mark := .of map, cliffs := signs.map (· matches .cliff), start := { x, y }, seeds := seeds.toArray }
 
-def draw (map : List String) (readable : (read map).isSome := by decide +kernel) : Land := (read map).get readable
+def draw (map : List String) (readable : (read map).sound := by read_map) : Land := (read map).get readable
 end Land
 
 def land : Land := .draw [

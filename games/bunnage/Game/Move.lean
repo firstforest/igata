@@ -102,7 +102,8 @@ def Sight.prowl (s : @& Sight names) (r : Ref names) (p : Body.Prowling names) :
   let flame : Option Flame := match p.mind with
     | .attack a => if a.blow = .breath then some { pos := p.pos + a.aim * p.species.radius, aim := a.aim } else none
     | _ => none
-  { body := .prowling (p.walk (s.think p) (s.ground.clear p.species.radius p.pos after)), stomp, flame }
+  let pos := if p.species.flies then stayingOut p.species.radius p.pos after else s.ground.clear p.species.radius p.pos after
+  { body := .prowling (p.walk (s.think p) pos), stomp, flame }
 
 def powerOf (weight : Nat) : Nat := 2 ^ (weight + 1)
 def Body.Flying.pierces (f : Body.Flying names) : Nat :=
@@ -121,7 +122,7 @@ def Body.Flying.blow (f : Body.Flying names) : Hit :=
   { power := powerOf f.weight, push := .of (f.speed.unit * force) }
 
 def tooTallFor (f : Body.Flying names) (at_ : Vec2) (s : Stander names) : Bool :=
-  !s.isFoe && s.weight ≥ 3 && s.weight ≥ f.weight && (s.pos - at_).x * f.speed.x + (s.pos - at_).y * f.speed.y > 0
+  !s.isFoe && s.weight ≥ 3 && s.weight > f.weight && (s.pos - at_).x * f.speed.x + (s.pos - at_).y * f.speed.y > 0
 
 def Sight.settle (_s : @& Sight names) (f : Body.Flying names) : Moved names :=
   let pain := match f.flight, f.kind with

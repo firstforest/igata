@@ -49,8 +49,10 @@ def laws : Array Law := #[
 def home : Vec2 := land.start.center
 def nearHome (x y : Float) : Vec2 := home + ⟨x, y⟩
 
-def field (plants : Array Plant := #[]) (level : Level := .first) : World :=
-  { phase := .playing (Phase.Title.boot.begin (.with (.atLevel level home) plants)), records := .blank, effects := {} }
+def fieldOf (hero : Hero) (plants : Array Plant) : World :=
+  { phase := .playing (Phase.Title.boot.begin (.with hero plants)), records := .blank, effects := {} }
+def field (plants : Array Plant := #[]) (level : Level := .first) : World := fieldOf (.atLevel level home) plants
+def wounded (level : Level) (pain : Nat) : Hero := let hero := Hero.atLevel level home; { hero with health := (hero.health.endure pain).getD hero.health }
 
 def foe (species : Species) (x y : Float) : Plant := { kind := .foe species, pos := nearHome x y }
 def thing (t : Thing) (x y : Float) : Plant := { kind := .thing t, pos := nearHome x y }
@@ -76,6 +78,16 @@ def foeWithin (reach : Float) (w : World) : Bool :=
 def press : Script World Cue Unit := do
   hold [.grab] 1
   wait 1
+
+def faceDragon : Script World Cue Unit := do
+  let b ← battle
+  let to := b.bodies.foldRef none fun found _ body => match body with
+    | .prowling p => if p.species = .dragon then some (p.pos - b.hero.pos).unit else found
+    | _ => found
+  let some to := to | return
+  let across : List Action.Held := if to.x > 0.4 then [.walk .right] else if to.x < -0.4 then [.walk .left] else []
+  let down : List Action.Held := if to.y > 0.4 then [.walk .down] else if to.y < -0.4 then [.walk .up] else []
+  hold (across ++ down) 1
 
 def reachable (level : Nat) : Vector Bool (rows * cols) := Id.run do
   let gates := land.seeds.filter fun s => s.gate && s.kind.weight > level
@@ -215,16 +227,26 @@ def scenarios : Array Scenario := #[
     script := do
       press
       expect !(← holding) },
-  { name := "弱らせたドラゴンを掴んで投げ続けると、勝って記録が残る"
-    start := field (#[foe .dragon 260 0] ++ (Array.range 5).map fun i => thing .tower (-60 + 5 * i.fastFloat) (40 * (i.fastFloat - 2))) (levelOf 5)
+  { name := "敵を倒すと、体力が少し戻る"
+    start := fieldOf (wounded (levelOf 2) 5) #[thing .rock 30 0, foe .slime 200 0]
     script := do
-      for _ in [0:14] do
+      hold [.walk .right] 1
+      let before := (← battle).hero.health.now.val
+      press
+      press
+      waitFor "倒す" 60 fun _ cues => broke (.foe .slime) cues
+      expect (← battle).hero.health.now.val = before + 1 },
+  { name := "ドラゴンに投げ続けると、勝って記録が残る"
+    start := field (#[foe .dragon 260 0] ++ (Array.range 10).map fun i => thing .tower (-60 + 2 * i.fastFloat) (12 * (i.fastFloat - 4.5))) (levelOf 5)
+    script := do
+      for _ in [0:200] do
         if (← world).phase matches .playing _ then
-          hold [.walk .right] 1
           press
+          faceDragon
           press
-          wait 50
-      expect (← healthOf .dragon) ≠ some 480 },
+          wait 6
+      expect (← world).phase matches .over _
+      expect ((← world).records.of? land.mark).isSome },
   { name := "体力が無くなると負けて、題名へ戻る"
     start := field ((Array.range 6).map fun i => foe .golem (60 + i.fastFloat) 0)
     script := do

@@ -65,6 +65,7 @@ def relief : Species → Nat | .slime | .goblin => 1 | .orc => 2 | .golem => 3 |
 def patience : Species → Nat | .slime => 240 | .goblin => 180 | .orc => 150 | .golem => 120 | .dragon => 72
 def radius : Species → Float | .slime => 13 | .goblin => 14 | .orc => 20 | .golem => 28 | .dragon => 42
 def stompReach (s : Species) : Float := s.radius + 70
+def flies (s : Species) : Bool := s = .dragon
 def pace : Species → Float | .slime => 1 | .goblin => 1.9 | .orc => 1.3 | .golem => 0.8 | .dragon => 1.2
 def bite : Species → Nat | .slime => 1 | .goblin => 1 | .orc => 2 | .golem => 2 | .dragon => 3
 def sight : Species → Float | .slime => 230 | .goblin => 290 | .orc => 300 | .golem => 300 | .dragon => 430

@@ -217,23 +217,22 @@ def drawHero (h : Hero) (clock : Nat) (carrying : Bool) (walking : Bool) (swing 
   let r := h.level.radius * (1 + 0.35 * growing * (clock.fastFloat * 0.7).sin.abs)
   shadow h.pos r
   let blink := h.guard.any fun g => g.val / 4 % 2 == 1
-  unless blink do
-    let hop : Vec2 := if walking then ⟨0, -3 * (clock.fastFloat * 0.35).sin.abs⟩ else .zero
-    let p := h.pos + hop
-    let skin := heroColor
-    let across : Vec2 := ⟨-h.facing.y, h.facing.x⟩
-    let step := if walking then (clock.fastFloat * 0.35).sin * 4 else 0
-    for side in [(-1 : Float), 1] do box (p + ⟨side * r * 0.45, r * 0.85 + side * step * 0.5⟩) ⟨r * 0.6, r * 0.42⟩ (skin.mix ink 0.4) 4
-    for side in [(-1 : Float), 1] do
-      let hand := if carrying then p + ⟨side * r * 0.95, -r * 0.85⟩ else p + across * (side * r * 1.05) + h.facing * (r * (0.25 + 1.1 * swing))
-      segment (p + ⟨side * r * 0.6, 0⟩) hand (r * 0.42) (skin.mix ink 0.12)
-      circle hand (r * 0.36) skin
-    circle p r skin
-    box (p + ⟨0, r * 0.62⟩) ⟨r * 1.5, r * 0.5⟩ berry (r * 0.25)
-    box (p + ⟨0, -r * 0.62⟩) ⟨r * 1.35, r * 0.28⟩ berry (r * 0.12)
-    drawEyes (p + ⟨0, -r * 0.12⟩) (r * 0.36) (r * 0.22) { toward := h.facing }
-    circle (p + ⟨-r * 0.55, r * 0.2⟩) (r * 0.13) (berry.fade 0.45)
-    circle (p + ⟨r * 0.55, r * 0.2⟩) (r * 0.13) (berry.fade 0.45)
+  let hop : Vec2 := if walking then ⟨0, -3 * (clock.fastFloat * 0.35).sin.abs⟩ else .zero
+  let p := h.pos + hop
+  let skin := if blink then paper else heroColor
+  let across : Vec2 := ⟨-h.facing.y, h.facing.x⟩
+  let step := if walking then (clock.fastFloat * 0.35).sin * 4 else 0
+  for side in [(-1 : Float), 1] do box (p + ⟨side * r * 0.45, r * 0.85 + side * step * 0.5⟩) ⟨r * 0.6, r * 0.42⟩ (skin.mix ink 0.4) 4
+  for side in [(-1 : Float), 1] do
+    let hand := if carrying then p + ⟨side * r * 0.95, -r * 0.85⟩ else p + across * (side * r * 1.05) + h.facing * (r * (0.25 + 1.1 * swing))
+    segment (p + ⟨side * r * 0.6, 0⟩) hand (r * 0.42) (skin.mix ink 0.12)
+    circle hand (r * 0.36) skin
+  circle p r skin
+  box (p + ⟨0, r * 0.62⟩) ⟨r * 1.5, r * 0.5⟩ berry (r * 0.25)
+  box (p + ⟨0, -r * 0.62⟩) ⟨r * 1.35, r * 0.28⟩ berry (r * 0.12)
+  drawEyes (p + ⟨0, -r * 0.12⟩) (r * 0.36) (r * 0.22) { toward := h.facing }
+  circle (p + ⟨-r * 0.55, r * 0.2⟩) (r * 0.13) (berry.fade 0.45)
+  circle (p + ⟨r * 0.55, r * 0.2⟩) (r * 0.13) (berry.fade 0.45)
 
 def freshest (t : Trail steps α) : Float := Id.run do
   let mut out := 0

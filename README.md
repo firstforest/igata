@@ -1,6 +1,6 @@
 # Igata
 
-Lean 4で書く、2Dブラウザゲームエンジンです。試作のゲームは、群れと戦う「むれ」(`games/mure/`)、ターン制のパズル「かたむき」(`games/katamuki/`)、横スクロールアクション「ぴょん」(`games/pyon/`)、兵を作って攻める「とりで」(`games/toride/`)です。
+Lean 4で書く、2Dブラウザゲームエンジンです。試作のゲームは、群れと戦う「むれ」(`games/mure/`)、ターン制のパズル「かたむき」(`games/katamuki/`)、横スクロールアクション「ぴょん」(`games/pyon/`)、兵を作って攻める「とりで」(`games/toride/`)、何でも掴んで投げる「ぶんなげ」(`games/bunnage/`)です。
 
 - **ありえない状態を型で防ぎます。** 死亡中の敵に毒を与えるコードも、消えた敵を狙う弾も、コンパイルが通りません。
 - **図でレビューできます。** 状態と遷移、何が何を持つかの図を、コードから[自動で作ります](games/mure/model.md)。
@@ -121,6 +121,20 @@ host/(ブラウザ)                 描画、音、記録と巻き戻し
 | `Game/Stage.lean`、`Game/Decide.lean`、`Game/Move.lean`、`Game/Strike.lean`、`Game/Settle.lean`、`Game/Step.lean` | 1ステップの段と、そのつなぎ |
 | `Game/Paint.lean`、`Game/Screen.lean`、`Game/Look.lean`、`Game/Hear.lean` | 戦場の絵、画面、見た目、音 |
 | `Test/Rules.lean` | 筋書きと決まり |
+
+**ゲーム「ぶんなげ」**(`games/bunnage/`)。上から順に読みます。
+
+| 場所 | 役目 |
+|---|---|
+| [`model.md`](games/bunnage/model.md) | モデルの図 |
+| `Game/Kind.lean`、`Game/Land.lean` | レベル、敵と物の数値、地図 |
+| `Game/Traits.lean`、`Game/Body.lean` | 敵と物の性質、状態と遷移 |
+| `Game/Phase.lean` | 主人公、戦い、場面が何を持つか。起きたことの一覧 |
+| `Game/Effects.lean`、`Game/World.lean`、`Game/Tuning.lean` | 演出、全体、つまみ |
+| `Game/Actions.lean`、`Game/Hand.lean` | 操作、掴むと投げる |
+| `Game/Stage.lean`、`Game/Move.lean`、`Game/Strike.lean`、`Game/Settle.lean`、`Game/Step.lean` | 1ステップの段と、そのつなぎ |
+| `Game/Screen.lean`、`Game/Look.lean`、`Game/Hear.lean` | 画面、見た目、音 |
+| `Test/Rules.lean` | 筋書き、決まり、レベルが足りた時だけ先へ行けること |
 
 エディタでは、エンジンはこのフォルダを、ゲームは `games/名前/` を開きます。`lakefile.toml` はエディタだけが使います。
 
