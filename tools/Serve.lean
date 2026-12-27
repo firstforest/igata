@@ -79,7 +79,10 @@ def trespasses (module : Name) (before env : Environment) (added : Array Constan
       out := out.push (placeOf env c.name, s!"{privateToUserName c.name} が、{what}")
   return out
 
-def engineInnards : List Name := [`Igata.Crowd.mk, `Igata.Crowd.items, `Igata.Crowd.same, `Igata.Ref.mk, `Igata.Ref.index, `Igata.Ref.isLt]
+def typesClosedToGames : List Name := [`Igata.Crowd, `Igata.Ref, `Igata.Crowd.Remap, `Igata.Grid]
+
+def opensClosedType (env : Environment) (n : Name) : Bool :=
+  typesClosedToGames.contains n.getPrefix && (env.isConstructor n || env.isProjectionFn n || isCasesOnRecursor env n || isRecOnRecursor env n || n.getString! == "rec")
 
 def modulesOfLookAndSound : List Name := [`Igata.Draw, `Igata.Ui, `Igata.Sound]
 
@@ -89,32 +92,49 @@ def panics (n : Name) : Bool :=
   [``panic, ``panicCore, ``panicWithPos, ``panicWithPosWithDecl].contains n || match n with | .str _ s => s.endsWith "!" | _ => false
 
 def writtenEscape? (stx : Syntax) : Option (Syntax × String) :=
-  [(``Parser.Term.sorry, "sorry"), (``Parser.Tactic.tacticSorry, "sorry"), (``Parser.Tactic.tacticAdmit, "admit"),
-    (``Parser.Command.partial, "partial"), (``Parser.Command.unsafe, "unsafe")].findSome? fun (kind, word) =>
-    (stx.find? (·.isOfKind kind)).map (·, s!"`{word}` を使っています。型かモデルを直します。")
+  [(``Parser.Command.partial, "partial"), (``Parser.Command.unsafe, "unsafe"), (``Parser.Term.unsafe, "unsafe"), (``Parser.Attr.extern, "extern"), (`implemented_by, "implemented_by")].findSome? fun (kind, word) =>
+    (stx.find? fun s => s.isOfKind kind || s.isIdent && s.getId == kind).map (·, s!"`{word}` を使っています。型かモデルを直します。")
 
-def escapes (map : FileMap) (stx : Syntax) (before env : Environment) (added : Array ConstantInfo) : Array (Position × String) := Id.run do
+partial def builds (ctors : Array Name) (e : Expr) : MetaM Bool := do
+  if !e.getUsedConstants.any ctors.contains then return false
+  if (← Meta.isProof e) || (← Meta.isTypeFormer e) then return false
+  match e with
+  | .const n _ => return ctors.contains n
+  | .lam n t b i => Meta.withLocalDecl n i t fun x => builds ctors (b.instantiate1 x)
+  | .letE n t v b _ => return (← builds ctors v) || (← Meta.withLetDecl n t v fun x => builds ctors (b.instantiate1 x))
+  | .mdata _ e | .proj _ _ e => builds ctors e
+  | .app .. => e.withApp fun f args => return (← builds ctors f) || (← args.anyM (builds ctors))
+  | _ => return false
+
+def escapes (map : FileMap) (stx : Syntax) (sorried : Option Position) (before env : Environment) (added : Array ConstantInfo) : IO (Array (Position × String)) := do
   if let some (at_, what) := writtenEscape? stx then return #[(map.toPosition (at_.getPos?.getD 0), what)]
+  let sorry_ := "`sorry` を使っています。型かモデルを直します。"
+  if let some place := sorried then return #[(place, sorry_)]
   let mut out := #[]
-  let states := (Igata.Model.machines before).flatMap (·.states)
+  let ctors := (Igata.Model.machines before).flatMap (·.states) |>.flatMap fun s => match env.find? s with
+    | some (.inductInfo i) => i.ctors.toArray
+    | _ => #[]
   for c in added do
-    if Meta.isMatcherCore env c.name then continue
     let mut whats := if c matches .axiomInfo _ then #["証明の無い公理を足しています。"] else #[]
     let value := ((c.value? (allowOpaque := true)).map (·.getUsedConstants)).getD #[]
-    if value.contains ``sorryAx || c.type.getUsedConstants.contains ``sorryAx then whats := whats.push "`sorry` を使っています。型かモデルを直します。"
+    if value.contains ``sorryAx || c.type.getUsedConstants.contains ``sorryAx then whats := whats.push sorry_
     unless c.isTheorem do
       for used in value do
-        if added.any (·.name == used) then continue
-        if panics used && (moduleOf? env used).isSome then whats := whats.push s!"`{used}` を使っています。無い時の扱いを型で書きます。"
-        if engineInnards.contains used then whats := whats.push s!"エンジンの内側の `{used}` を使っています。`Crowd` と `Ref` の関数を使います。"
-        if let some (.ctorInfo i) := env.find? used then
-          if states.contains i.induct then whats := whats.push s!"状態 {i.induct} をじかに作っています。`entry` か `transition` を使います。"
-    out := out ++ whats.map fun what => (placeOf env c.name, s!"{privateToUserName c.name} が、{what}")
+        if panics used && (moduleOf? env used).isSome then whats := whats.push s!"`{used}` を使っています。無い時や範囲の外の扱いを、型で書きます。"
+        if opensClosedType env used then whats := whats.push s!"エンジンの内側の `{used}` を使っています。`{used.getPrefix}` の関数を使います。"
+      let theirs := ctors.filter fun ctor => value.contains ctor && !added.any (·.name == ctor)
+      unless theirs.isEmpty || Meta.isMatcherCore env c.name do
+        let (built, _) ← ((theirs.filterM fun ctor => builds #[ctor] c.value!).run').toIO { fileName := "<escapes>", fileMap := default } { env }
+        whats := whats ++ built.map fun ctor => s!"状態 {(privateToUserName ctor).getPrefix} をじかに作っています。`entry` か `transition` を使います。"
+    let user := privateToUserName c.name
+    out := out ++ whats.map fun what => (placeOf env c.name, s!"{if Meta.isMatcherCore env c.name then user.getPrefix else user} が、{what}")
   return out
 
 def namelessIn (before env : Environment) (added : Array ConstantInfo) : IO (Array (Option Name × Name)) := do
   let newOf {α : Type} (all : Environment → Array α) : Array α := (all env).extract (all before).size
-  let fieldsIn (n : Name) : Array Name := if isStructure env n then (getStructureFields env n).map (n ++ ·) else #[]
+  let fieldsIn (n : Name) : Array Name := if !isStructure env n then #[] else
+    let given := (((Igata.Model.holders env).find? (·.1 == n)).map (·.2)).getD #[] |>.flatMap fun t => (((Igata.Model.traits env).find? (·.name == t)).map (·.fields)).getD #[]
+    (getStructureFields env n).filter (fun f => !given.contains f && (isSubobjectField? env n f).isNone) |>.map (n ++ ·)
   let machines := newOf Igata.Model.machines
   let mut wanted : Array (Option Name × Name) := #[]
   for m in machines do wanted := wanted ++ (#[m.name] ++ m.states ++ m.transitions.map (·.name)).map (none, ·)
@@ -191,7 +211,7 @@ unsafe def elaborate (plan : Plan) (file : Name) (ictx : Parser.InputContext) (s
     return Note.mk (m.pos.line - line) m.pos.column (severityOf m.severity) said
   let added := PersistentHashMap.foldlNewEntries (fun (out : Array ConstantInfo) _ c => out.push c) (locals after.env) (locals before.env) #[]
   let failed := messages.hasErrors
-  if !failed then for (place, text) in trespasses file before.env after.env added ++ escapes ictx.fileMap stx before.env after.env added do
+  if !failed then for (place, text) in trespasses file before.env after.env added ++ (← escapes ictx.fileMap stx ((messages.toArray.find? (·.data.hasTag (· == `hasSorry))).map (·.pos)) before.env after.env added) do
     notes := notes.push ⟨place.line - line, place.column, "error", text⟩
   let nameless := (← namelessIn before.env after.env added).map fun (owner, n) =>
     let place := placeOf after.env n
@@ -973,6 +993,7 @@ unsafe def finish (st : State) (fs : Files) (out : System.FilePath) (work : Work
   let mut st := st.settleBodies work.touched work.gone
   let size := st.line.size
   let env := if size == 0 then st.base else st.envAfter st.ranks (size - 1)
+  if !work.marks.isEmpty || st.model.isNull then st := { st with fingerprint := fingerprint env `Game.World }
   let parts := st.line.filterMap st.part
   let failed := parts.filter Part.failed
   if !failed.isEmpty then return (st, failure (← notesOf fs failed))
@@ -982,7 +1003,6 @@ unsafe def finish (st : State) (fs : Files) (out : System.FilePath) (work : Work
   let mistaken := modelMistakes st env parts
   if !mistaken.isEmpty then return (st, failure (← notesOf fs mistaken))
   let settled := st.exact == size
-  if !work.marks.isEmpty || st.model.isNull then st := { st with fingerprint := fingerprint env `Game.World }
   if settled || st.model.isNull then st := { st with model := ← modelJson env }
   else st := { st with model := st.model.setObjVal! "knobs" (knobsJson (parts.flatMap (·.knobs))) }
   let mut changed := #[]

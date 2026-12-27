@@ -157,6 +157,14 @@ const changes = [
   { name: '状態を読む', change: beforeTotal('deriving instance Repr, BEq for Lamp.Lit\n\ndef lone (l : Lamp.Lit) : Nat := l.oil') },
   { name: '群れの中の配列を読む', change: beforeTotal('def lone (c : Crowd names Nat) : Array Nat := c.items'), wrong: ['Use', 'Igata.Crowd.items'] },
   { name: '参照の番号を読む', change: beforeTotal('def lone (r : Ref names) : Nat := r.index'), wrong: ['Use', 'Igata.Ref.index'] },
+  { name: '分解して、群れの中の配列を読む', change: beforeTotal('def lone (c : Crowd names Nat) : Array Nat := let ⟨items, _⟩ := c; items'), wrong: ['Use', '内側の `Igata.Crowd'] },
+  { name: '分解して、参照の番号を読む', change: beforeTotal('def lone : Ref names → Nat | ⟨i, _⟩ => i'), wrong: ['Use', '内側の `Igata.Ref'] },
+  { name: '式の中のunsafe', change: beforeTotal('def lone (n : Nat) : Nat := unsafe unsafeCast n'), wrong: ['Use', 'unsafe'] },
+  { name: '証明を途中で止める', change: beforeTotal('example : 1 = 2 := by stop rfl'), wrong: ['Use', 'sorry'] },
+  { name: '外の関数につなぐ', change: beforeTotal('@[extern "nope"] opaque lone (n : Nat) : Nat'), wrong: ['Use', 'extern'] },
+  { name: '確かめない中身に差し替える', change: beforeTotal('def other : Nat := 2\n\n@[implemented_by other] def lone : Nat := 1'), wrong: ['Use', 'implemented_by'] },
+  { name: '状態を比べる', change: beforeTotal('deriving instance DecidableEq for Lamp.Lit\n\ndef lone (l : Lamp.Lit) : Nat := match _h : l with | ⟨oil⟩ => oil') },
+  { name: '型を継ぐ', change: both(beforeTotal('/-- 札 -/\nstructure Plain where\n  /-- 1 -/\n  one : Nat := 1\nderiving Repr\n\n/-- 厚い札 -/\nstructure Thick extends Plain where\n  /-- 2 -/\n  two : Nat := 2\nderiving Repr'), swap('World', 'where\n', 'where\n  /-- 札 -/\n  thick : Thick := {}\n')) },
   { name: 'モデルから見た目を使う', change: beforeTotal('def lone : Motion := Change.fade 0 1 |>.over 5'), wrong: ['Use', '見た目か音'] },
   { name: 'モデルから色を使う', change: beforeTotal('def lone : Color := 7') },
   { name: '欄の表示名が無い', change: swap('Ward1', '  /-- 命 -/\n', ''), wrong: ['Ward1', 'Game.Ward1.life'] },
@@ -258,11 +266,32 @@ async function started(home) {
   try { return (await hidden.check()).ok ? 'つながりの無いファイルで付けた属性を見落とした' : null; } finally { hidden.stop(); }
 }
 
+async function named(home) {
+  const files = fixture(2), dir = path.join(home, 'named'), compiler = new Compiler(dir, { settlesLater: true }), label = '  /-- 足した欄 -/\n';
+  const kinds = {
+    '構造体の欄': (now, label) => swap('Ward1', '  /-- 命 -/', `${label}  more : Nat := 0\n  /-- 命 -/`)(now),
+    '性質の欄': (now, label) => both(swap('Use', 'def useSeven', `/-- 濡れる -/\ntrait Wet where\n${label}  drops : Nat\n\n/-- 布 -/\nstructure Cloth has Wet\n\nderiving instance Repr for Cloth\n\ndef useSeven`),
+      swap('World', 'where\n', 'where\n  /-- 布 -/\n  cloth : Cloth := { drops := 1 }\n'))(now),
+  };
+  try {
+    write(dir, files); await compiler.start(); const first = await compiler.check(); if (!first.ok) return found(first);
+    for (const [kind, add] of Object.entries(kinds)) {
+      write(dir, add(files, '')); if ((await compiler.check()).ok) return `${kind}: 表示名が無いのに通った`;
+      write(dir, add(files, label)); const r = await compiler.check(); if (!r.ok) return `${kind}: 表示名を足しても、${found(r)}`;
+      if (r.fingerprint === first.fingerprint) return `${kind}: 状態の型が変わったのに、同じ型と知らせた`;
+      const whole = await compiler.afresh(); if (whole.fingerprint !== r.fingerprint) return `${kind}: 全体の検査と、状態の型の指紋が違う`;
+      write(dir, files); await compiler.check();
+    }
+    return null;
+  } finally { compiler.stop(); }
+}
+
 export async function reload(log = console.log) {
   await buildEngine(); const home = path.join(root, '.igata/reload', String(process.pid));
   try {
-    const [small, large, lost, unlike, late] = await Promise.all([through(2, home), through(12, home), removed(home), swapped(home), started(home)]); let bad = (lost ? 1 : 0) + (late ? 1 : 0);
+    const [small, large, lost, unlike, late, stuck] = await Promise.all([through(2, home), through(12, home), removed(home), swapped(home), started(home), named(home)]); let bad = [lost, late, stuck].filter(Boolean).length;
     log(`${late ? '✗' : '✓'} 間違い、importの漏れ、同じ名前、離れた所で付けた属性があるまま起動する${late ? `\n    ${late}` : ''}`);
+    log(`${stuck ? '✗' : '✓'} 書き忘れた表示名を足す${stuck ? `\n    ${stuck}` : ''}`);
     log(`${lost ? '✗' : '✓'} ファイルを消す、戻す、Cにできないまま消す${lost ? `\n    ${lost}` : ''}`);
     for (const { name, checked } of changes) {
       const a = small.get(name), b = large.get(name), grown = checked !== undefined && (a.checked !== checked || b.checked !== checked);
