@@ -16,11 +16,11 @@ private def sides (kind : String) : List String := ["Left", "Right", "Up", "Down
 def sources : List Source :=
   let keys := "ABCDEFGHIJKLMNOPQRSTUVWXYZ".toList.map (s!"Key{·}") ++ (List.range 10).map (s!"Digit{·}")
     ++ sides "Arrow" ++ ["Enter", "Space", "Backspace", "Escape", "Tab", "ShiftLeft", "ShiftRight"]
-  [ { written := "Arrows", signals := sides "Arrow", fits := [.move, .step] },
-    { written := "WASD", signals := ["KeyA", "KeyD", "KeyW", "KeyS"], fits := [.move, .step] },
-    { written := "Drag", signals := sides "Drag", fits := [.move] },
-    { written := "Swipe", signals := sides "Swipe", fits := [.step] } ]
-    ++ keys.map fun k => { written := k, signals := [k], fits := [.press] }
+  [ { written := "arrows", signals := sides "Arrow", fits := [.move, .step] },
+    { written := "wasd", signals := ["KeyA", "KeyD", "KeyW", "KeyS"], fits := [.move, .step] },
+    { written := "drag", signals := sides "Drag", fits := [.move] },
+    { written := "swipe", signals := sides "Swipe", fits := [.step] } ]
+    ++ keys.map fun k => { written := k.decapitalize, signals := [k], fits := [.press] }
 
 def keyName (signal : String) : String :=
   if signal == "Escape" then "Esc" else ((signal.dropPrefix "Key").toString.dropPrefix "Digit").toString
@@ -35,7 +35,7 @@ private def linesOf (name label : String) (chosen : List Source) : List String :
 private def named (names : List String) : List Source := sources.filter fun s => names.contains s.written
 
 def linesOfUi : List String :=
-  linesOf "ui.move" "選択を動かす" (named ["Arrows", "WASD"]) ++ linesOf "ui.accept" "決める" (named ["Enter", "Space"])
+  linesOf "ui.move" "選択を動かす" (named ["arrows", "wasd"]) ++ linesOf "ui.accept" "決める" (named ["enter", "space"])
 
 def mostSignals : Nat := 31
 
@@ -44,10 +44,10 @@ syntax (docComment)? "actions " ident &" where" manyIndent(ppLine action) : comm
 
 private def kindOf (k : Ident) : CommandElabM Kind :=
   match k.getId with
-  | `move => return .move
-  | `step => return .step
-  | `press => return .press
-  | other => throwErrorAt k "`{other}` という種類は無い。使えるのは move, step, press"
+  | `Move => return .move
+  | `Step => return .step
+  | `Press => return .press
+  | other => throwErrorAt k "`{other}` という種類は無い。使えるのは Move, Step, Press"
 
 elab_rules : command
   | `($[$doc:docComment]? actions $m:ident where $rows:action*) => do
@@ -82,7 +82,7 @@ elab_rules : command
       fields := fields.push (← `(structSimpleBinder| $d:docComment $n:ident : $type))
       reads := reads.push read
       if kind == .press then
-        presses := presses.push (n, place, keyName ((ss.getElems[0]?.map (·.getId.toString)).getD ""))
+        presses := presses.push (n, place, keyName (((chosen.head?.bind (·.signals.head?))).getD ""))
         helds := helds.push (← `(ctor| | $n:ident))
         heldBits := heldBits.push (← `(Term.matchAltExpr| | $c:ident => Input.signal $(quote place)))
       else

@@ -5,11 +5,11 @@ open Igata
 /-- 遊びの操作 -/
 actions Action where
   /-- 歩く -/
-  walk : move := Arrows, WASD, Drag
+  walk : Move := arrows, wasd, drag
   /-- 左の札を選ぶ -/
-  pickLeft : press := Digit1
+  pickLeft : Press := digit1
   /-- 中の札を選ぶ -/
-  pickMiddle : press := Digit2
+  pickMiddle : Press := digit2
   /-- 右の札を選ぶ -/
-  pickRight : press := Digit3
+  pickRight : Press := digit3
 end Game

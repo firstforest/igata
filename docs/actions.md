@@ -6,18 +6,18 @@
 /-- 遊びの操作 -/
 actions Action where
   /-- かたむける -/
-  tilt : step := Arrows, WASD, Swipe
+  tilt : Step := arrows, wasd, swipe
   /-- 一手もどす -/
-  undo : press := KeyZ, Backspace
+  undo : Press := keyZ, backspace
 ```
 
 | 種類 | 規則が受け取る値 | 割り当てられる入力 |
 |---|---|---|
-| `move` | `Vec2`。押している間の向き。長さは1か0 | `Arrows`、`WASD`、`Drag` |
-| `step` | `Option Dir`。押した瞬間の1方向 | `Arrows`、`WASD`、`Swipe` |
-| `press` | `Bool`。押した瞬間か | `KeyA`、`Digit1`、`Enter`、`Space`、`Backspace`、`Escape`、`Tab`、`ShiftLeft` など |
+| `Move` | `Vec2`。押している間の向き。長さは1か0 | `arrows`、`wasd`、`drag` |
+| `Step` | `Option Dir`。押した瞬間の1方向 | `arrows`、`wasd`、`swipe` |
+| `Press` | `Bool`。押した瞬間か | `keyA`、`digit1`、`enter`、`space`、`backspace`、`escape`、`tab`、`shiftLeft` など |
 
-`Drag` は指を触れた所からずらしている間、`Swipe` は指かマウスではらった時。どちらも、押せる部品の上から始めた時は起きない。数字はテンキーも含む。
+`drag` は指を触れた所からずらしている間、`swipe` は指かマウスではらった時。どちらも、押せる部品の上から始めた時は起きない。数字はテンキーも含む。
 
 - `Action` は `tilt : Option Dir` と `undo : Bool` を持つ構造になる。規則は `Input` ではなく `Action` を受け取る。
 - 種類に合わない入力、無い入力、2つの操作に使った入力、表示名の無い操作は、型エラーになる。

@@ -5,11 +5,11 @@ open Igata
 /-- 遊びの操作 -/
 actions Action where
   /-- かたむける -/
-  tilt : step := Arrows, WASD, Swipe
+  tilt : Step := arrows, wasd, swipe
   /-- 一手もどす -/
-  undo : press := KeyZ, Backspace
+  undo : Press := keyZ, backspace
   /-- やりなおす -/
-  restart : press := KeyR
+  restart : Press := keyR
   /-- 面をえらぶ -/
-  leave : press := Escape
+  leave : Press := escape
 end Game

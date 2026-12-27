@@ -9,7 +9,7 @@
 | `frame` | 大きさの決まった枠。中身は真ん中に縦に並ぶ |
 | `picture 大きさ fun 中心 => …` | 決まった大きさの場所に、ゲームの絵を描く |
 | `button 操作` | 中身の場所のクリックで押せる。`(focused := true)` なら「決める」でも押せる |
-| `shortcut 操作 キー` | `button` に、[actions.md](actions.md)の `press` の操作を足す。キーの名前は `Shortcuts.key` で出す |
+| `shortcut 操作 キー` | `button` に、[actions.md](actions.md)の `Press` の操作を足す。キーの名前は `Shortcuts.key` で出す |
 | `anywhere 操作` | どこをクリックしても、「決める」でも押せる |
 | `onMove fun 向き => 操作` | 「選択を動かす」を、中身のどの部品よりも先に受ける |
 | `posed 見え方` | 中身を動かす。中は押せない。書き方は[motion.md](motion.md) |

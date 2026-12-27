@@ -102,8 +102,8 @@ function showKnobs() {
     l.append(k.label, o, i); return l;
   }));
 }
-const spoken = { Arrows: '矢印', Drag: '指でずらす', Swipe: 'はらう', Escape: 'Esc' };
-const showActions = () => $('actions').replaceChildren(...session.actions.filter(a => !/\.(right|up|down)$/.test(a.name)).flatMap(a => [['dt', a.label], ['dd', a.sources.map(s => spoken[s] ?? s.replace(/^(Key|Digit)/, '')).join('、')]].map(([tag, words]) => { const e = document.createElement(tag); e.textContent = words; return e; })));
+const spoken = { arrows: '矢印', wasd: 'WASD', drag: '指でずらす', swipe: 'はらう', escape: 'Esc' };
+const showActions = () => $('actions').replaceChildren(...session.actions.filter(a => !/\.(right|up|down)$/.test(a.name)).flatMap(a => [['dt', a.label], ['dd', a.sources.map(s => spoken[s] ?? s.replace(/^(key|digit)/, '').replace(/^./, c => c.toUpperCase())).join('、')]].map(([tag, words]) => { const e = document.createElement(tag); e.textContent = words; return e; })));
 const post = (url, body) => fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
 $('store').onclick = () => post('/tuning', changed);
 $('defaults').onclick = () => { changed = {}; apply(); showKnobs(); };
