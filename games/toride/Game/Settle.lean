@@ -12,7 +12,7 @@ stage suffer (s : @& Scene names) (blows : @& Blows names) : Toll names :=
       | some u => .stay u
       | none => .leave { pos := u.pos, was := u.kind, side }
     keeps := .of fun side => (s.armies.get side).keep.endure (blows.keeps.get side)
-    hurt := hurtOf .mine ++ hurtOf .theirs
+    hurt := .of hurtOf
     hurtKeeps := #[Side.mine, .theirs].filter fun side => blows.keeps.get side > 0 }
 
 def birthPlace (side : Side) : Rand Vec2 := do

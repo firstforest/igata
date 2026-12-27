@@ -72,7 +72,7 @@ instance : Gathers (Blows names) (Wound names) where
 structure Toll (names : Names) where
   units : Both fun side => Crowd.Sifted (names.get side) Troop Fallen
   keeps : Both fun _ => Option Keep
-  hurt : Array Nat
+  hurt : Both fun _ => Array Nat
   hurtKeeps : Array Side
 
 structure Settled where

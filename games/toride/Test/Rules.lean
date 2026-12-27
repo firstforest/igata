@@ -126,6 +126,11 @@ def scenarios : Array Scenario := #[
       hold [.everyone] 1
       aim .order [← onScreen (beforeHome (-330) 0)]
       waitFor "倒す" 600 fun _ cues => fallenOf .theirs cues = 1 },
+  { name := "一番近い敵が岩の裏にいても、見えている敵へ向かう"
+    start := field #[soldier .bow (beforeHome (-280) (-195))] #[soldier .sword (beforeHome (-280) (-30)), soldier .sword (beforeHome (-450) (-215))]
+    script := do
+      wait 10
+      expect (← battle).armies.mine.units.any fun t => t.pos.x < home.x - 285 },
   { name := "急いで進む兵は、敵がいても止まらない"
     start := field #[soldier .bow (beforeHome (-90) 0)] #[worker (beforeHome (-150) 60) { side := .mine, number := 3 }]
     script := do

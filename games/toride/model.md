@@ -138,12 +138,12 @@ classDiagram
   class Game_Phase_Title["題名"]
   class Game_Phase_Playing["戦っている"]
   class Game_Phase_Over["終わり"]
+  class Game_Both["両陣営"]
   class Game_Fallen["倒れた駒"]
   class Game_Side["陣営"]
   class Game_Battle["戦い"]
   class Game_Verdict["勝ち負け"]
   class Game_Kind["作れる駒"]
-  class Game_Both["両陣営"]
   class Game_Army["軍"]
   class Game_Shot["矢"]
   class Game_Desk["手元"]
@@ -181,6 +181,7 @@ classDiagram
   Game_Phase *-- "1" Game_Phase_Title
   Game_Phase *-- "1" Game_Phase_Playing
   Game_Phase *-- "1" Game_Phase_Over
+  Game_Effects *-- "1" Game_Both : 被弾の光
   Game_Effects *-- "*" Game_Fallen : 倒れていく駒
   Game_Effects *-- "*" Game_Side : とりでへの傷
   Game_Phase_Playing *-- "1" Game_Battle : 戦い
@@ -260,7 +261,7 @@ classDiagram
 
 ### 演出(Effects)
 
-- 被弾の光: `Trail 6 Nat`
+- 被弾の光: `Both fun x => Trail 6 Nat`
 - 倒れていく駒: `Trail 24 Fallen`
 - 命じた場所: `Trail 26 Vec2`
 - とりでへの傷: `Trail 10 Side`
@@ -277,6 +278,11 @@ classDiagram
 
 - 最後の様子: `Battle`
 - 勝ち負け: `Verdict`
+
+### 両陣営(Both)
+
+- 自分: `f Side.mine`
+- 相手: `f Side.theirs`
 
 ### 倒れた駒(Fallen)
 
@@ -309,11 +315,6 @@ classDiagram
 
 - 働き手
 - 兵
-
-### 両陣営(Both)
-
-- 自分: `f Side.mine`
-- 相手: `f Side.theirs`
 
 ### 軍(Army)
 

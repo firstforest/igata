@@ -9,7 +9,7 @@ def hear : Cue → Sound
   | .refused => slide .square 150 120 0.09 0.05
   | .order _ => slide .triangle 440 330 0.07 0.1
   | .shoot => slide .noise 2600 900 0.05 0.04
-  | .wound _ => slide .noise 1400 500 0.05 0.05
+  | .wound .. => slide .noise 1400 500 0.05 0.05
   | .keepHurt _ => slide .sine 110 60 0.12 0.12
   | .fallen _ => slide .triangle 260 90 0.16 0.09
   | .income => slide .sine 980 1240 0.05 0.04

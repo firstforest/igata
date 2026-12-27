@@ -18,7 +18,7 @@ stage signal (c : @& Commanded) (s : @& Scene names) (toll : @& Toll names) (o :
   let when (b : Bool) (cue : Cue) : Array Cue := if b then #[cue] else #[]
   let fallen := toll.units.mine.left ++ toll.units.theirs.left
   c.said ++ when s.fired .shoot ++ when (s.income > 0) .income ++ when s.born.mine.isSome .born
-    ++ when (!toll.hurt.isEmpty) (.wound toll.hurt) ++ toll.hurtKeeps.map .keepHurt ++ when (!fallen.isEmpty) (.fallen fallen)
+    ++ (#[Side.mine, .theirs].filterMap fun side => let hurt := toll.hurt.get side; if hurt.isEmpty then none else some (.wound side hurt)) ++ toll.hurtKeeps.map .keepHurt ++ when (!fallen.isEmpty) (.fallen fallen)
     ++ match o with | .ongoing _ => #[] | .settled _ .won => #[.won] | .settled _ .lost => #[.lost]
 
 /-- 1ステップ -/

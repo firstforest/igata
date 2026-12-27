@@ -174,7 +174,7 @@ def Phase.battle? : Phase → Option Battle
 inductive Cue
   | start | choose | queued | refused | shoot | income | born | won | lost
   | order (place : Vec2)
-  | wound (names : Array Nat)
+  | wound (side : Side) (names : Array Nat)
   | keepHurt (side : Side)
   | fallen (units : Array Fallen)
 end Game

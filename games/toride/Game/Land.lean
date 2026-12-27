@@ -121,7 +121,11 @@ end OreId
 
 def clearBetween (a b : Vec2) : Bool :=
   let n := (Vec2.dist a b / 12).toUInt32.toNat + 1
-  (List.range (n + 1)).all fun k => (Tile.under (Vec2.mix a b (k.fastFloat / n.fastFloat))).isOpen
+  go ((b - a) * (1 / n.fastFloat)) n
+where
+  go (stride : Vec2) : Nat → Bool
+    | 0 => (Tile.under a).isOpen
+    | k + 1 => (Tile.under (a + stride * (k + 1).fastFloat)).isOpen && go stride k
 
 def slideAlongRocks (start goal : Vec2) : Vec2 :=
   let free (p : Vec2) := (Tile.under p).isOpen

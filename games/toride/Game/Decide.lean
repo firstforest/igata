@@ -13,15 +13,13 @@ stage command (heard : Ui.Received DeskAct Action) (b : Battle) : Commanded :=
     | .rest action => b.handle action
   { battle := b.plot, said }
 
-def nearestWithin (grid : @& Grid names) (p : Vec2) (reach : Float) : Option (Float × Ref names) :=
+def nearestWithin (grid : @& Grid names) (p : Vec2) (reach : Float) (visible : Vec2 → Bool := fun _ => true) : Option (Float × Ref names) :=
   grid.foldNear p reach none fun best r q =>
     let d := Vec2.dist2 p q
-    if best.any (fun b => b.1 < d || (b.1 == d && b.2.isBefore r)) then best else some (d, r)
+    if best.any (fun b => b.1 < d || (b.1 == d && b.2.isBefore r)) || !visible q then best else some (d, r)
 
 def Soldier.target (s : Soldier) (pos : Vec2) (foe : Side) (foes : @& Grid names) : Option (Mark names × Vec2 × Float) :=
-  let seen := (nearestWithin foes pos s.arms.sight).bind fun (_, r) =>
-    let p := foes.pos r
-    if clearBetween pos p then some (.unit r, p, s.arms.reach) else none
+  let seen := (nearestWithin foes pos s.arms.sight (clearBetween pos)).map fun (_, r) => (.unit r, foes.pos r, s.arms.reach)
   let keep := keepPlace foe
   seen <|> if Vec2.dist pos keep < s.arms.sight + keepRadius then some (.keep, keep, s.arms.reach + keepRadius) else none
 

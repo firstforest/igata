@@ -101,8 +101,8 @@ def drawField (b : Battle) (fx : Effects) : Draw Unit := do
   for side in [Side.mine, .theirs] do drawKeep side (b.armies.get side).keep (shaken side)
   for (d, age) in fx.dying do posed (collapse.during age .speedUp) d.pos do drawBody d.pos d.was (d.side.color.mix paper 0.5)
   let chosen := b.chosen.foldl (·.set · true) (.fill b.names.mine false)
-  drawArmy .theirs b.armies.theirs b.armies.mine.units b.shots.theirs (fx.flash.lit b.names.theirs) (.fill _ false) camera
-  drawArmy .mine b.armies.mine b.armies.theirs.units b.shots.mine (fx.flash.lit b.names.mine) chosen camera
+  drawArmy .theirs b.armies.theirs b.armies.mine.units b.shots.theirs (fx.flash.theirs.lit b.names.theirs) (.fill _ false) camera
+  drawArmy .mine b.armies.mine b.armies.theirs.units b.shots.mine (fx.flash.mine.lit b.names.mine) chosen camera
   for (p, age) in fx.orders do posed (gather.during age .slowDown) p do circle p 26 leaf 4
   if let .stretching s := b.desk.grip then
     if Vec2.dist s.start s.now > tapSize then
