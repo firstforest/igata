@@ -1,6 +1,7 @@
 import Lean
 import Igata
 import Inside
+import Gives
 open Lean Elab Compiler.LCNF Inside
 
 namespace Serve
@@ -357,6 +358,24 @@ partial def typesFrom (env : Environment) (root : Name) (todo : List Name) (seen
 
 def knobsJson (knobs : Array Igata.Model.KnobInfo) : Json := toJson (knobs.map fun k => Json.mkObj [("name", k.name), ("label", k.label), ("lo", toJson k.lo), ("hi", toJson k.hi), ("default", toJson k.default), ("color", toJson k.color)])
 
+def giftsJson (env : Environment) (rule : Igata.Model.SystemInfo) : IO Json := do
+  let ctx : Core.Context := { fileName := "<model>", fileMap := default }
+  let gifts ← try Prod.fst <$> ((Gives.giftsOf rule).run').toIO ctx { env } catch _ => pure Gives.unread
+  let named (n : Name) : IO (List (String × Json)) := return [("name", n.toString), ("label", toJson (← label env n))]
+  return toJson (← gifts.mapM fun g => do
+    let parts ← g.parts.mapM fun part => part.mapM (·.mapM fun c => return Json.mkObj ((← named c.name) ++ [("value", toJson c.value)]))
+    return Json.mkObj [("maker", toJson (← g.maker.mapM fun n => return Json.mkObj (← named n))), ("parts", toJson parts)])
+
+def actionsJson (env : Environment) : IO Json := do
+  let listed := match env.find? `Game.Action.listed with
+    | some (.defnInfo d) => match d.value.getLambdaBody with | .lit (.strVal s) => s | _ => ""
+    | _ => ""
+  let lines := (listed.splitOn "\n").map (·.splitOn "\t")
+  let inputs (action : String) : List String := (lines.findSome? fun
+    | name :: _ :: written :: _ => if name == action || name == action ++ ".left" then some (written.splitOn " ") else none
+    | _ => none).getD []
+  return toJson ((← fieldsOf env `Game `Game.Action.mk (some `Game.Action)).map fun f => (fieldJson f).setObjVal! "inputs" (toJson (inputs f.name)))
+
 def modelJson (env : Environment) : IO Json := do
   let ms := (Igata.Model.machines env)
   let machines ← ms.mapM fun m => do
@@ -364,9 +383,9 @@ def modelJson (env : Environment) : IO Json := do
     let trans ← m.transitions.mapM fun t => do return Json.mkObj [("name", t.name.toString), ("label", toJson (← label env t.name)),
       ("from", toJson (t.source.map (·.toString))), ("to", toJson (t.targets.map fun x => x.map (·.toString)))]
     return Json.mkObj [("name", m.name.toString), ("label", toJson (← label env m.name)), ("states", toJson states), ("transitions", toJson trans)]
-  let types ← typesFrom env `Game [`Game.World, `Game.Action] {} #[]
+  let types ← typesFrom env `Game [`Game.World] {} #[]
   let stages ← (Igata.Model.stages env).mapM fun s => do
-    let systems ← ((Igata.Model.systems env).filter (·.goal == s.name)).mapM fun x => return Json.mkObj [("name", x.name.toString), ("label", toJson (← label env x.name)), ("reads", toJson (x.reads.map (·.label)))]
+    let systems ← ((Igata.Model.systems env).filter (·.goal == s.name)).mapM fun x => return Json.mkObj [("name", x.name.toString), ("label", toJson (← label env x.name)), ("reads", toJson (x.reads.map (·.label))), ("gives", ← giftsJson env x)]
     return Json.mkObj [("name", s.name.toString), ("label", toJson s.label), ("systems", toJson systems)]
   let flows := (Igata.Model.flows env).map fun f => Json.mkObj [("name", f.name.toString), ("label", toJson f.label), ("stages", toJson (f.stages.map (·.toString))),
     ("handovers", toJson (f.handovers.map fun h => Json.mkObj [("from", toJson (h.giver.map (·.toString))), ("to", toJson (h.taker.map (·.toString))), ("type", h.type)]))]
@@ -374,7 +393,7 @@ def modelJson (env : Environment) : IO Json := do
     let deeds ← t.actions.mapM fun a => return Json.mkObj [("name", a.name.toString), ("label", toJson (← label env (t.name ++ a.name)))]
     let fields ← fieldsOf env `Game (t.name ++ `Self ++ `mk) (some (t.name ++ `Self))
     return Json.mkObj [("name", t.name.toString), ("label", toJson (← label env t.name)), ("fields", toJson (fields.map fieldJson)), ("actions", toJson deeds)]
-  return Json.mkObj [("machines", toJson machines), ("types", toJson types), ("traits", toJson traits), ("stages", toJson stages), ("flows", toJson flows), ("knobs", knobsJson (Igata.Model.knobs env))]
+  return Json.mkObj [("machines", toJson machines), ("types", toJson types), ("traits", toJson traits), ("stages", toJson stages), ("flows", toJson flows), ("actions", ← actionsJson env), ("knobs", knobsJson (Igata.Model.knobs env))]
 
 def contract : List (Name × String) := [
   (`Game.init, "UInt32 → Game.World"),

@@ -33,7 +33,7 @@ function holdClock() {
     async ready() {
       while (document.readyState === 'loading') await new Promise(ok => setTimeout(ok, 10));
       const errors = document.getElementById('errors'), game = document.getElementById('canvas');
-      for (let t = 0; t < (game ? 2000 : 1000); t++) { const looping = tick(0); if (game ? looping || errors?.hidden === false : document.querySelector('svg')) return; await new Promise(ok => setTimeout(ok, 10)); }
+      for (let t = 0; t < (game ? 2000 : 5000); t++) { const looping = tick(0); if (game ? looping || errors?.hidden === false : document.querySelector('[data-shown]')) return; await new Promise(ok => setTimeout(ok, 10)); }
       throw new Error(game ? 'ゲームが始まりません' : '図が出ません');
     },
     where(what) {
@@ -106,7 +106,7 @@ export const verbs = `  wait N            Nステップ進める(60で1秒)
   drag 横,縦 横,縦   押したまま動かして離す
   set 相手 値        つまみなどに値を入れる
   load 記録.json     記録を開く。続けて set #seek N で、その時点へ飛ぶ
-  open 場所          ほかの画面を開く。/model.html はモデルの図
+  open 場所          ほかの画面を開く。/model.html はモデルの図、/model.html?since=main は変更前との差分
   shot [名前]        いまの画面を撮る。--size より長いページは全部入る
   film 枚数 間隔     間隔のステップごとに続けて撮る`;
 

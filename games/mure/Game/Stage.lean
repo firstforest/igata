@@ -3,7 +3,9 @@ namespace Game
 open Igata
 
 inductive Target (names : Array Nat)
+  /-- 敵 -/
   | foe (ref : Ref names)
+  /-- 主人公 -/
   | hero
 
 instance : Coe (Ref names) (Target names) := ⟨.foe⟩

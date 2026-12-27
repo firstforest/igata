@@ -4,6 +4,7 @@ import path from 'node:path';
 import { root, buildEngine, Compiler } from './build.mjs';
 import { inGame, inRoot } from './games.mjs';
 import { modelMarkdown } from './model.mjs';
+import { forkPoint, modelAt, nameOfCommit } from './before.mjs';
 import { withinRange } from '../host/core.js';
 
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.wasm': 'application/wasm' };
@@ -58,8 +59,8 @@ export function serve(project, { port = 5180, onPainted, shot } = {}) {
   const pages = new Set(), waits = new Map();
   const send = m => { for (const p of pages) p.write(`data: ${JSON.stringify(m)}\n\n`); };
   const server = http.createServer(async (q, r) => {
-    const url = new URL(q.url, 'http://localhost').pathname;
-    const reply = (data, type = 'application/json') => { r.writeHead(200, { 'content-type': type, 'cache-control': 'no-store' }); r.end(typeof data === 'string' || Buffer.isBuffer(data) ? data : JSON.stringify(data)); };
+    const { pathname: url, searchParams } = new URL(q.url, 'http://localhost');
+    const reply = (data, type = 'application/json', status = 200) => { r.writeHead(status, { 'content-type': type, 'cache-control': 'no-store' }); r.end(typeof data === 'string' || Buffer.isBuffer(data) ? data : JSON.stringify(data)); };
     try {
       if (!/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(q.headers.host ?? '')) { r.writeHead(403); return r.end(); }
       if (q.method === 'POST') {
@@ -75,6 +76,10 @@ export function serve(project, { port = 5180, onPainted, shot } = {}) {
       if (url === '/events') { r.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' }); r.write(`data: ${JSON.stringify({ ...project.state, kind: 'code', quiet: true, game: project.game })}\n\n`); pages.add(r); q.on('close', () => pages.delete(r)); return; }
       if (url === '/state') return reply({ ...project.state, kind: 'code', game: project.game });
       if (url === '/model.json') return reply(project.model ?? {});
+      if (url === '/model-before.json') {
+        try { const commit = forkPoint(searchParams.get('since') || 'main'); return reply({ commit: nameOfCommit(commit), model: await modelAt(project.game, commit) }); }
+        catch (e) { return reply({ error: e.message }, types['.json'], 409); }
+      }
       if (url === '/shot-input') return reply(shot?.input ?? {});
       if (url === '/runtime.wasm') return reply(fs.readFileSync(path.join(root, 'runtime/rt.wasm')), types['.wasm']);
       if (project.wasm.has(url)) return reply(project.wasm.get(url), types['.wasm']);

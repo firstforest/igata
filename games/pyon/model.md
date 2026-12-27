@@ -62,6 +62,14 @@ stateDiagram-v2
   Game_Phase_Cleared --> Game_Phase_Choosing : 道のりを選びに戻る
 ```
 
+## 操作
+
+| 操作 | 受け取る値 | 入力 |
+|---|---|---|
+| 走る(run) | `Vec2` | 矢印<br>WASD<br>指でずらす |
+| 跳ぶ(jump) | `Option Holding` | Space<br>Z<br>K<br>右側にふれる |
+| 道のりをえらぶ(leave) | `Bool` | Esc |
+
 ## 種類をまたぐ性質
 
 | 性質 | 持つ欄 | できること | 持っている物 |
@@ -96,7 +104,6 @@ flowchart TD
 ```mermaid
 classDiagram
   class Game_World["世界"]
-  class Game_Action["遊びの操作"]
   class Game_Phase["場面"]
   class Game_Best["道のりの一番良い成績"]
   class Game_Effects["演出"]
@@ -168,12 +175,6 @@ classDiagram
 - 場面: `Phase`
 - 道のりごとの成績: `Records Best`
 - 演出: `Effects`
-
-### 遊びの操作(Action)
-
-- 走る: `Vec2`
-- 跳ぶ: `Option Holding`
-- 道のりをえらぶ: `Bool`
 
 ### 場面(Phase)
 

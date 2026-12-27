@@ -26,3 +26,50 @@ export function flowParts(model, flow) {
   const stages = new Map(model.stages.map(s => [s.name, s]));
   return { stages: flow.stages.map(s => stages.get(s)), links: flow.handovers.map(h => ({ from: h.from ?? 'start', to: h.to ?? 'end', text: h.type })) };
 }
+
+const spokenInputs = { arrows: '矢印', wasd: 'WASD', drag: '指でずらす', swipe: 'はらう', rightSide: '右側にふれる', pointer: '指すか触れる', rightButton: '右ボタン', escape: 'Esc' };
+export const spokenInput = s => spokenInputs[s] ?? s.replace(/^(key|digit)/, '').replace(/^./, c => c.toUpperCase());
+
+const withoutNote = label => label.replace(/\([^()]*\)$/, '');
+const spokenPart = part => part === null ? '(読み取れない)' : part.map(c => withoutNote(nameOf(c)) + (c.value === null ? '' : ` ${c.value}`)).join('、') || 'なし';
+export const giftText = g => (g.maker ? `${nameOf(g.maker)}: ` : '') + g.parts.map(spokenPart).join(' ← ');
+
+const line = text => ({ text }), typed = (name, type) => ({ text: `${name}: ${type}`, name, type }), lines = texts => texts.map(t => typeof t === 'string' ? line(t) : t);
+const rowsOf = (model, t) => t.kind === 'choice' ? t.variants.map(v => line('・' + variantName(model, v)))
+  : [...traitsOf(model, t).map(x => ({ text: `◇ ${nameOf(x)}`, style: 'trait' })), ...t.variants[0].fields.filter(f => !traitFields(model, t).has(f.name)).map(f => f.proof ? { text: `条件: ${f.label ?? f.name}(${f.type})`, style: 'proof' } : line(`${f.label ?? f.name}: ${f.type}`))];
+
+function joined(links) {
+  const out = new Map();
+  for (const { from, to, text } of links) { const k = `${from} ${to}`; if (out.has(k)) out.get(k).lines.push(line(text)); else out.set(k, { from, to, lines: [line(text)] }); }
+  return [...out.values()];
+}
+
+function machineSheet(model, m) {
+  const boxes = [], types = new Map(model.types.map(t => [t.name, t]));
+  if (m.transitions.some(t => !t.from)) boxes.push({ id: 'start', kind: 'start', rows: [] });
+  for (const s of m.states) {
+    const own = m.transitions.filter(t => t.from === s.name && t.to.includes(s.name)).map(nameOf), t = types.get(s.name);
+    boxes.push({ id: s.name, title: nameOf(s), kind: 'state', rows: [...(t ? rowsOf(model, t) : []), ...own.map(n => ({ text: `↻ ${n}`, style: 'on', loop: n }))] });
+  }
+  if (m.transitions.some(t => t.to.includes(null))) boxes.push({ id: 'end', kind: 'end', rows: [] });
+  const moves = m.transitions.flatMap(t => t.to.filter(to => to !== t.from).map(to => ({ from: t.from ?? 'start', to: to ?? 'end', text: nameOf(t) })));
+  return { id: m.name, title: nameOf(m), boxes, links: joined(moves) };
+}
+
+function flowSheet(model, f) {
+  const { stages, links } = flowParts(model, f), rows = s => s.systems.map(x => line(`・${nameOf(x)}`));
+  return { id: f.name, title: nameOf(f), links: joined(links),
+    boxes: [{ id: 'start', kind: 'start', rows: [] }, ...stages.map(s => ({ id: s.name, title: nameOf(s), rows: rows(s) })), { id: 'end', kind: 'end', rows: [] }] };
+}
+
+const table = (id, title, columns, things, cells) => ({ id, title, columns, rows: things.map(x => ({ id: x.name, title: nameOf(x), cells: cells(x).map(lines) })) });
+
+export const sheetOf = model => ({
+  machines: model.machines.map(m => machineSheet(model, m)),
+  flows: model.flows.map(f => flowSheet(model, f)),
+  rules: model.stages.filter(s => s.systems.length).map(s => table(s.name, nameOf(s), ['規則', '読む物', '与える物'], s.systems, x => [x.reads, x.gives.map(giftText)])),
+  actions: table('actions', '操作', ['操作', '受け取る値', '入力'], model.actions, a => [[{ text: a.type, type: a.type }], a.inputs.map(spokenInput)]),
+  traits: table('traits', '種類をまたぐ性質', ['性質', '持つ欄', 'できること', '持っている物'], model.traits, t => [t.fields.map(f => typed(f.label ?? f.name, f.type)), t.actions.map(nameOf), holdersOf(model, t)]),
+  types: { id: 'types', title: '何が何を持つか', boxes: model.types.map(t => ({ id: t.name, title: nameOf(t), rows: rowsOf(model, t) })), links: ownership(model).map(e => ({ ...e, lines: [line(counts[e.how])] })) },
+});
+export const emptyModel = { machines: [], types: [], traits: [], stages: [], flows: [], actions: [], knobs: [] };
