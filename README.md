@@ -68,6 +68,7 @@ host/(ブラウザ)                 描画、音、記録と巻き戻し
 | `Game/Effects.lean` | 演出の状態。起きたことから作る |
 | `Game/World.lean` | 場面と演出を合わせた全体 |
 | `Game/Tuning.lean` | つまみで動かす値 |
+| `Game/Palette.lean` | 色の役割と配色 |
 | `Game/Actions.lean` | 遊びの操作と、割り当てるキーと指の動き |
 | `Game/Stage.lean` | 1ステップの中で受け渡す物 |
 | `Game/Move.lean`、`Game/Strike.lean`、`Game/Settle.lean` | 動く、当てる、受けて入れ替わる |
@@ -102,6 +103,7 @@ host/(ブラウザ)                 描画、音、記録と巻き戻し
 | `Game/Traits.lean`、`Game/Frog.lean`、`Game/Bug.lean` | 走る性質、カエルと虫の状態と遷移 |
 | `Game/Phase.lean` | 場面と道の途中。起きたことの一覧 |
 | `Game/Effects.lean`、`Game/World.lean`、`Game/Tuning.lean` | 演出とカメラ、全体、つまみ |
+| `Game/Palette.lean` | 色の役割と配色 |
 | `Game/Actions.lean` | 遊びの操作と、割り当てるキーと指の動き |
 | `Game/Move.lean`、`Game/Meet.lean` | 動く、触れる。1ステップの段と、そのつなぎ |
 | `Game/Step.lean` | 場面を進める |

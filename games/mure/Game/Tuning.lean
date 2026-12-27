@@ -24,10 +24,4 @@ tuning Tuning where
   zoom : 0.4 .. 2.5 := 1.0
   /-- 札を配る長さ(ステップ) -/
   dealSteps : 1 .. 60 := 26
-  /-- 地面の色 -/
-  ground : color := 0x141c2f
-  /-- 主人公の色 -/
-  heroColor : color := 0x5eead4
-  /-- 敵の色 -/
-  foeColor : color := 0xb5446e
 end Game

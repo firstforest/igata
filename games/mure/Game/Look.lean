@@ -14,12 +14,12 @@ def drawGround (seen : Area) : Draw Unit := do
   let count (length : Float) : Nat := (length / gap).toUInt32.toNat + 3
   for i in [0:count seen.size.x] do
     for j in [0:count seen.size.y] do
-      box ⟨(first seen.corner.x + i.fastFloat) * gap, (first seen.corner.y + j.fastFloat - 0.5) * gap⟩ ⟨3, 3⟩ 0x2a3654 1
+      box ⟨(first seen.corner.x + i.fastFloat) * gap, (first seen.corner.y + j.fastFloat - 0.5) * gap⟩ ⟨3, 3⟩ speck 1
 
 def ailmentTint [Victim α] (a : α) (base : Color) : Color :=
-  if Burnable.burning a then base.mix 0xff7b00 0.6
-  else if Freezable.frozen a then base.mix ice 0.6
-  else if Poisonable.poisoned a then base.mix toxic 0.55
+  if Burnable.burning a then flame
+  else if Freezable.frozen a then ice
+  else if Poisonable.poisoned a then toxic
   else base
 
 def foeTint (e : Enemy.Alive) (lit : Bool) (base : Color) : Color := if lit then paper else ailmentTint e base
@@ -27,29 +27,29 @@ def foeTint (e : Enemy.Alive) (lit : Bool) (base : Color) : Color := if lit then
 def drawBody (pos : Vec2) (body : Body) (face : Float) (tint : Color → Color) : Draw Unit := do
   match body with
   | .grunt =>
-    circle pos 11 (tint foeColor)
+    circle pos 11 (tint berry)
     circle (pos + Vec2.polar 4 face) 3.5 ink
   | .swift =>
-    polygon 3 pos 13 (tint 0xff9f1c) face
+    polygon 3 pos 13 (tint amber) face
   | .brute act =>
     match act with
     | .windup w =>
       let k := 1 - w.left.val.fastFloat / 36
-      box pos ⟨34 - 6 * k, 34 + 6 * k⟩ (tint 0xd7263d) 6 face
-    | .dash d => box pos ⟨46, 26⟩ (tint 0xff3b3b) 8 d.dir.angle
-    | .rest _ => box pos ⟨32, 32⟩ (tint 0x7b3b52) 6 face
-    | .approach _ => box pos ⟨34, 34⟩ (tint 0xa4243b) 6 face
+      box pos ⟨34 - 6 * k, 34 + 6 * k⟩ (tint alarm) 6 face
+    | .dash d => box pos ⟨46, 26⟩ (tint flare) 8 d.dir.angle
+    | .rest _ => box pos ⟨32, 32⟩ (tint dusk) 6 face
+    | .approach _ => box pos ⟨34, 34⟩ (tint crimson) 6 face
     circle (pos + Vec2.polar 7 face) 5 ink
   | .spitter spit =>
     let swell := match spit with | .swell s => 1 - s.left.val.fastFloat / 30 | .prowl _ => 0
-    circle pos (13 + 7 * swell) (tint 0x6a994e)
+    circle pos (13 + 7 * swell) (tint moss)
     circle (pos + Vec2.polar (8 + 5 * swell) face) (4 + 3 * swell) ink
   | .mender =>
-    circle pos 13 (tint 0xe8f1f2)
+    circle pos 13 (tint paper)
     box pos ⟨14, 4⟩ rose
     box pos ⟨4, 14⟩ rose
   | .bomb =>
-    circle pos 13 (tint 0x3d405b)
+    circle pos 13 (tint slate)
     circle (pos + ⟨0, -13⟩) 4 gold
 
 def drawOmen (e : Enemy.Alive) : Draw Unit :=
@@ -114,7 +114,7 @@ def drawHero (b : Battle) : Draw Unit := do
   let blink := match h.guard with | some g => g.val / 4 % 2 == 1 | none => false
   circle (h.pos + ⟨0, 13⟩) 10 (ink.fade 0.5)
   unless blink do
-    circle h.pos 13 (ailmentTint h heroColor)
+    circle h.pos 13 (ailmentTint h mint)
     circle (h.pos + h.facing * (5 : Float) + ⟨0, -2⟩) 4 ink
   let n := h.arsenal.blades.val
   for i in [0:n] do
@@ -163,8 +163,8 @@ def drawWorld (w : World) : Draw Unit := do
   match w.phase with
   | .title s =>
     for i in [0:12] do
-      circle (center + Vec2.polar 190 (i.fastFloat * 0.5236)) 10 (foeColor.fade 0.8)
-    circle center 26 heroColor
+      circle (center + Vec2.polar 190 (i.fastFloat * 0.5236)) 10 (berry.fade 0.8)
+    circle center 26 mint
     s.screen.draw
   | .playing s => drawBattle s.battle w.effects; drawHud s.battle
   | .dealing s =>
@@ -180,5 +180,5 @@ def drawWorld (w : World) : Draw Unit := do
     rect .zero ⟨960, 540⟩ (ink.fade 0.7)
     s.screen.draw
 
-@[export game_draw] def look [Tuning] (w : World) : FloatArray := render (drawWorld w)
+@[export game_draw] def look [Tuning] (w : World) : FloatArray := renderIn Theme.night (drawWorld w)
 end Game

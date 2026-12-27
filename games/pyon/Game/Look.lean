@@ -29,8 +29,8 @@ def drawClouds (eye : Camera) (clock : Nat) : Draw Unit := do
 
 def drawSky (eye : Camera) (clock : Nat) : Draw Unit := do
   drawClouds eye clock
-  drawHills eye 0.2 260 230 (skyColor.mix leaf 0.22)
-  drawHills eye 0.4 210 160 (skyColor.mix leaf 0.42)
+  drawHills eye 0.2 260 230 farHill
+  drawHills eye 0.4 210 160 nearHill
 
 def drawTile (field : Field) (x y : Int) : Draw Unit := do
   let p : Vec2 := ⟨edge x + tile / 2, edge y + tile / 2⟩
@@ -38,20 +38,20 @@ def drawTile (field : Field) (x y : Int) : Draw Unit := do
   match field.tileAt x y with
   | .air => pure ()
   | .soil =>
-    box p ⟨tile + 1, tile + 1⟩ soilColor
+    box p ⟨tile + 1, tile + 1⟩ soil
     if bare then
-      box (p + ⟨0, -14⟩) ⟨tile + 1, 14⟩ grassColor
-      for i in [0:3] do circle (p + ⟨-13 + 13 * i.fastFloat, -7⟩) 6.5 grassColor
-    else circle (p + ⟨if (x + y) % 2 = 0 then -8 else 9, if x % 3 = 0 then 8 else -6⟩) 3 (soilColor.mix ink 0.25)
+      box (p + ⟨0, -14⟩) ⟨tile + 1, 14⟩ grass
+      for i in [0:3] do circle (p + ⟨-13 + 13 * i.fastFloat, -7⟩) 6.5 grass
+    else circle (p + ⟨if (x + y) % 2 = 0 then -8 else 9, if x % 3 = 0 then 8 else -6⟩) 3 bark
   | .branch =>
-    box (p + ⟨0, -13⟩) ⟨tile + 2, 13⟩ (soilColor.mix ink 0.15) 5
-    circle (p + ⟨-8, -20⟩) 5 grassColor
-    circle (p + ⟨10, -5⟩) 5 grassColor
+    box (p + ⟨0, -13⟩) ⟨tile + 2, 13⟩ bark 5
+    circle (p + ⟨-8, -20⟩) 5 grass
+    circle (p + ⟨10, -5⟩) 5 grass
   | .thorn =>
-    for i in [0:3] do polygon 3 (p + ⟨-13 + 13 * i.fastFloat, 11⟩) 12 (if bare then 0x8a3b5c else 0x6d2f4a) (-1.5708)
+    for i in [0:3] do polygon 3 (p + ⟨-13 + 13 * i.fastFloat, 11⟩) 12 (if bare then thorn else deepThorn) (-1.5708)
   | .mushroom =>
     box (p + ⟨0, 8⟩) ⟨18, 26⟩ paper 6
-    box (p + ⟨0, -9⟩) ⟨44, 22⟩ 0xe4572e 11
+    box (p + ⟨0, -9⟩) ⟨44, 22⟩ mushroom 11
     for d in [(-12 : Float), 1, 13] do circle (p + ⟨d, -11⟩) 3.5 paper
 
 def drawField (field : Field) (eye : Camera) : Draw Unit := do
@@ -77,34 +77,34 @@ def drawBud (spot : Spot) (open_ : Float) : Draw Unit := do
   circle (p + ⟨7, 6⟩) 5 leaf
   if open_ > 0 then
     for i in [0:6] do circle (p + ⟨0, -20⟩ + Vec2.polar (10 * open_) (i.fastFloat * 1.0472)) (4 + 4 * open_) petal
-    circle (p + ⟨0, -20⟩) 6 0xffd166
-  else box (p + ⟨0, -20⟩) ⟨12, 18⟩ (petal.mix leaf 0.35) 6
+    circle (p + ⟨0, -20⟩) 6 pollen
+  else box (p + ⟨0, -20⟩) ⟨12, 18⟩ bud 6
 
 def drawPond (spot : Spot) (clock : Nat) : Draw Unit := do
   let p := spot.center + ⟨0, 18⟩
   box p ⟨100, 18⟩ water 9
   box (p + ⟨6 * (clock.fastFloat * 0.05).sin, -3⟩) ⟨56, 4⟩ (paper.fade 0.5) 2
   segment (p + ⟨38, 0⟩) (p + ⟨38, -52⟩) 4 leaf
-  box (p + ⟨38, -56⟩) ⟨10, 26⟩ (soilColor.mix ink 0.2) 5
+  box (p + ⟨38, -56⟩) ⟨10, 26⟩ bark 5
   segment (p + ⟨30, 0⟩) (p + ⟨24, -40⟩) 3 leaf
-  box (p + ⟨-30, -8⟩) ⟨26, 8⟩ grassColor 4
+  box (p + ⟨-30, -8⟩) ⟨26, 8⟩ grass 4
 
 def drawBugBody (p : Vec2) (species : Species) (side : LeftRight) (crouch : Float) : Draw Unit := do
   let s := side.sign
   match species with
   | .ladybug =>
     circle (p + ⟨s * 11, 3⟩) 7 ink
-    box p ⟨28, 22⟩ 0xd7362f 11
+    box p ⟨28, 22⟩ ladybug 11
     box (p + ⟨0, 9⟩) ⟨26, 6⟩ ink 3
     segment (p + ⟨0, -10⟩) (p + ⟨0, 6⟩) 2 ink
     circle (p + ⟨-7, -2⟩) 3 ink
     circle (p + ⟨7, -2⟩) 3 ink
   | .hopper =>
     let knee := -16 + 8 * crouch
-    segment (p + ⟨-s * 4, 2⟩) (p + ⟨-s * 13, knee⟩) 4 0x7c9a1f
-    segment (p + ⟨-s * 13, knee⟩) (p + ⟨-s * 15, 11⟩) 4 0x7c9a1f
-    box (p + ⟨0, 2⟩) ⟨30, 13⟩ 0xa3c437 6
-    circle (p + ⟨s * 13, -1⟩) 7 0xa3c437
+    segment (p + ⟨-s * 4, 2⟩) (p + ⟨-s * 13, knee⟩) 4 hopperLeg
+    segment (p + ⟨-s * 13, knee⟩) (p + ⟨-s * 15, 11⟩) 4 hopperLeg
+    box (p + ⟨0, 2⟩) ⟨30, 13⟩ hopper 6
+    circle (p + ⟨s * 13, -1⟩) 7 hopper
     circle (p + ⟨s * 15, -3⟩) 2.5 ink
 
 def drawBug (b : Bug) : Draw Unit :=
@@ -123,15 +123,14 @@ def drawFrogBody (p : Vec2) (side : LeftRight) (stance : Stance) : Draw Unit := 
   let size := stance.size
   let foot := p.y + Frog.half.y
   let body : Vec2 := ⟨p.x, foot - size.y / 2 - stance.legs⟩
-  let dark := frogColor.mix ink 0.25
   for d in [(-9 : Float), 9] do
-    segment ⟨p.x + d, body.y + size.y * 0.3⟩ ⟨p.x + d * 1.2, foot - 2⟩ 6 dark
-    box ⟨p.x + d * 1.2 + s * 3, foot - 2⟩ ⟨13, 5⟩ dark 2.5
-  box body size frogColor (min size.x size.y / 2)
-  box (body + ⟨s * 3, size.y * 0.18⟩) ⟨size.x * 0.6, size.y * 0.5⟩ 0xd9efb5 (size.y * 0.22)
+    segment ⟨p.x + d, body.y + size.y * 0.3⟩ ⟨p.x + d * 1.2, foot - 2⟩ 6 frogShade
+    box ⟨p.x + d * 1.2 + s * 3, foot - 2⟩ ⟨13, 5⟩ frogShade 2.5
+  box body size frogSkin (min size.x size.y / 2)
+  box (body + ⟨s * 3, size.y * 0.18⟩) ⟨size.x * 0.6, size.y * 0.5⟩ belly (size.y * 0.22)
   for d in [(-7 : Float), 8] do
     let eye := body + ⟨s * 3 + d, -size.y / 2 - 1⟩
-    circle eye 6.5 frogColor
+    circle eye 6.5 frogSkin
     circle eye 4.5 paper
     if stance.smiling then circle (eye + ⟨s * 1.5, 0⟩) 2.4 ink else segment (eye + ⟨-2, 0⟩) (eye + ⟨2, 0⟩) 1.6 ink
 
@@ -173,7 +172,7 @@ def drawTrip (t : Trip) (fx : Effects) (frog : Draw Unit) : Draw Unit := do
     for d in t.drops do if onScreen d.center then drawDrop d.center (t.clock.fastFloat * 0.08 + d.x.fastFloat)
     for (d, age) in fx.gathered do posed (soar.during age .slowDown) d.center do drawDrop d.center 0
     for b in t.bugs do if onScreen b.pos then drawBug b
-    for (b, age) in fx.squashed do posed (flatten.during age .speedUp) b.pos do box (b.pos + ⟨0, 7⟩) ⟨36, 9⟩ (match b.species with | .ladybug => 0xd7362f | .hopper => 0xa3c437) 4
+    for (b, age) in fx.squashed do posed (flatten.during age .speedUp) b.pos do box (b.pos + ⟨0, 7⟩) ⟨36, 9⟩ (match b.species with | .ladybug => ladybug | .hopper => hopper) 4
     for (p, age) in fx.dust do
       for d in [(-12 : Float), 0, 12] do posed (puff.during age .slowDown) (p + ⟨d, -3⟩) do circle (p + ⟨d, -3⟩) 6 paper
     frog
@@ -183,10 +182,10 @@ def dance (left : Pos) : Vec2 := ⟨0, -26 * (left.val.fastFloat * 0.16).sin.abs
 
 def drawHome : Draw Unit := do
   drawSky { focus := ⟨500, 270⟩, zoom } 0
-  rect ⟨0, 500⟩ ⟨960, 40⟩ grassColor
+  rect ⟨0, 500⟩ ⟨960, 40⟩ grass
 
 def drawWorld (w : World) : Draw Unit := do
-  clear skyColor
+  clear sky
   match w.phase with
   | .choosing c => drawHome; (c.screen w.records).draw
   | .playing p => drawTrip p.trip w.effects (drawFrog p.trip.frog w.effects p.trip.clock); p.screen.draw
@@ -197,5 +196,5 @@ def drawWorld (w : World) : Draw Unit := do
     text "池についた！" ⟨480, 170⟩ 54 leaf
   | .cleared c => drawHome; c.screen.draw
 
-@[export game_draw] def look [Tuning] (w : World) : FloatArray := render (drawWorld w)
+@[export game_draw] def look [Tuning] (w : World) : FloatArray := renderIn Theme.day (drawWorld w)
 end Game
