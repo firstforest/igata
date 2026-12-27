@@ -12,7 +12,7 @@ function fit() {
 }
 if (query.has('shot')) screen.resize(W, H); else new ResizeObserver(fit).observe($('stage'));
 
-const down = new Set(), tapped = new Set(); let pointer = { x: W / 2, y: H / 2 };
+const down = new Set(), tapped = new Set(), touching = new Set(); let pointer = { x: W / 2, y: H / 2 };
 const typing = e => e.target instanceof HTMLInputElement && e.target.type !== 'range';
 addEventListener('keydown', e => {
   speaker.wakeOnUserGesture(); if (typing(e) || e.ctrlKey || e.metaKey) return;
@@ -22,21 +22,26 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => down.delete(e.code.replace('Numpad', 'Digit'))); addEventListener('blur', () => down.clear());
 const aim = e => { const r = canvas.getBoundingClientRect(); pointer = { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; };
-let grip = null; const stick = new Set(), STICK_LENGTH = 14, SWIPE_LENGTH = 24;
+const grips = new Map(), STICK_LENGTH = 14, SWIPE_LENGTH = 24;
 function drag(e) {
-  if (grip?.id !== e.pointerId) return; const x = e.clientX - grip.x, y = e.clientY - grip.y, a = Math.abs(x), b = Math.abs(y), across = x > 0 ? 'Right' : 'Left', along = y > 0 ? 'Down' : 'Up';
+  const grip = grips.get(e.pointerId); if (!grip || grip.right) return; const x = e.clientX - grip.x, y = e.clientY - grip.y, a = Math.abs(x), b = Math.abs(y), across = x > 0 ? 'Right' : 'Left', along = y > 0 ? 'Down' : 'Up';
   if (!grip.swiped && Math.hypot(x, y) >= SWIPE_LENGTH) { grip.swiped = true; tapped.add(`Swipe${a > b ? across : along}`); }
-  stick.clear(); if (!grip.finger || Math.hypot(x, y) < STICK_LENGTH) return;
-  if (a > b * 0.41) stick.add(`Drag${across}`); if (b > a * 0.41) stick.add(`Drag${along}`);
+  grip.signals = !grip.finger || Math.hypot(x, y) < STICK_LENGTH ? [] : [...a > b * 0.41 ? [`Drag${across}`] : [], ...b > a * 0.41 ? [`Drag${along}`] : []];
 }
-const stopSwipe = () => { if (grip) grip.swiped = true; };
-const release = () => { grip = null; stick.clear(); down.delete('Pointer'); };
+const stopSwipe = () => { for (const grip of grips.values()) grip.swiped = true; };
+const release = e => { touching.delete(e.pointerId); grips.delete(e.pointerId); if (!touching.size) down.delete('Pointer'); };
+const usesRightSide = () => session?.actions.some(a => a.signals.includes('RightSide'));
+function takeGrip(e) {
+  if (screen.overPressArea(pointer)) return;
+  const finger = e.pointerType === 'touch', right = finger && pointer.x > W / 2 && usesRightSide(), signals = right ? ['RightSide'] : [];
+  grips.set(e.pointerId, { x: e.clientX, y: e.clientY, finger, right, swiped: false, signals }); for (const s of signals) tapped.add(s);
+}
 canvas.addEventListener('pointermove', e => { aim(e); drag(e); });
 canvas.addEventListener('pointerdown', e => {
-  aim(e); grip = screen.overPressArea(pointer) ? null : { id: e.pointerId, x: e.clientX, y: e.clientY, finger: e.pointerType === 'touch', swiped: false }; canvas.setPointerCapture(e.pointerId);
+  aim(e); touching.add(e.pointerId); takeGrip(e); canvas.setPointerCapture(e.pointerId);
   speaker.wakeOnUserGesture(); canvas.focus(); down.add('Pointer'); tapped.add('Pointer'); });
-addEventListener('pointerup', e => { drag(e); release(); }); addEventListener('pointercancel', release);
-function read() { const now = held(session.actions, new Set([...down, ...stick, ...tapped])); tapped.clear(); return { held: now, ...pointer }; }
+addEventListener('pointerup', e => { drag(e); release(e); }); addEventListener('pointercancel', release);
+function read() { const now = held(session.actions, new Set([...down, ...[...grips.values()].flatMap(g => g.signals), ...tapped])); tapped.clear(); return { held: now, ...pointer }; }
 const nextInput = () => { if (session.live) return read(); tapped.clear(); return null; };
 
 const arrivalWaiters = [];
@@ -105,7 +110,7 @@ function showKnobs() {
     l.append(k.label, o, i); return l;
   }));
 }
-const spoken = { arrows: '矢印', wasd: 'WASD', drag: '指でずらす', swipe: 'はらう', escape: 'Esc' };
+const spoken = { arrows: '矢印', wasd: 'WASD', drag: '指でずらす', swipe: 'はらう', rightSide: '右側にふれる', escape: 'Esc' };
 const showActions = () => $('actions').replaceChildren(...session.actions.filter(a => !/\.(right|up|down)$/.test(a.name)).flatMap(a => [['dt', a.label], ['dd', a.sources.map(s => spoken[s] ?? s.replace(/^(key|digit)/, '').replace(/^./, c => c.toUpperCase())).join('、')]].map(([tag, words]) => { const e = document.createElement(tag); e.textContent = words; return e; })));
 const post = (url, body) => fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
 $('store').onclick = () => post('/tuning', changed);

@@ -7,7 +7,7 @@ import { Runtime, Session, tuningValues } from '../host/core.js';
 const HOLD_DIRECTION = 0.35, TAP_OTHERS = 0.03;
 
 function* fumble(seed, actions) {
-  const aims = c => c.signals.some(s => s.startsWith('Arrow')), steering = actions.filter(aims).map(c => c.bit), others = [1, ...actions.filter(c => !aims(c)).map(c => c.bit)];
+  const lasting = c => c.kind === 'hold' || c.signals.some(s => s.startsWith('Arrow')), steering = actions.filter(lasting).map(c => c.bit), others = [1, ...actions.filter(c => !lasting(c)).map(c => c.bit)];
   let s = Math.imul(seed, 0x9E3779B1) >>> 0;
   const random = () => { s = (s + 0x6D2B79F5) >>> 0; let t = Math.imul(s ^ s >>> 15, s | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   for (; ;) {

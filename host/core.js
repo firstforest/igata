@@ -76,7 +76,7 @@ export class Runtime {
 
 const TICKS_PER_MARK = 60;
 const TOUCH = 1;
-const readActions = text => text.split('\n').filter(Boolean).map((line, i) => { const [name, label, sources, signals] = line.split('\t'); return { name, label, sources: sources.split(' '), signals: signals.split(' '), bit: 2 << i }; });
+const readActions = text => text.split('\n').filter(Boolean).map((line, i) => { const [name, label, sources, signals, kind] = line.split('\t'); return { name, label, sources: sources.split(' '), signals: signals.split(' '), kind, bit: 2 << i }; });
 
 export const held = (actions, signals) => actions.reduce((h, c) => c.signals.some(s => signals.has(s)) ? h | c.bit : h, signals.has('Pointer') ? TOUCH : 0) >>> 0;
 const translator = (from, actions) => {

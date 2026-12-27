@@ -3,8 +3,10 @@ import Igata.Stage
 namespace Igata.Model
 open Lean Elab Command Parser Parser.Command
 
-inductive Kind | move | step | press
+inductive Kind | move | step | press | hold
 deriving BEq
+
+private def Kind.name : Kind → String | .move => "move" | .step => "step" | .press => "press" | .hold => "hold"
 
 structure Source where
   written : String
@@ -19,15 +21,16 @@ def sources : List Source :=
   [ { written := "arrows", signals := sides "Arrow", fits := [.move, .step] },
     { written := "wasd", signals := ["KeyA", "KeyD", "KeyW", "KeyS"], fits := [.move, .step] },
     { written := "drag", signals := sides "Drag", fits := [.move] },
-    { written := "swipe", signals := sides "Swipe", fits := [.step] } ]
-    ++ keys.map fun k => { written := k.decapitalize, signals := [k], fits := [.press] }
+    { written := "swipe", signals := sides "Swipe", fits := [.step] },
+    { written := "rightSide", signals := ["RightSide"], fits := [.press, .hold] } ]
+    ++ keys.map fun k => { written := k.decapitalize, signals := [k], fits := [.press, .hold] }
 
 def keyName (signal : String) : String :=
   if signal == "Escape" then "Esc" else ((signal.dropPrefix "Key").toString.dropPrefix "Digit").toString
 
-private def linesOf (name label : String) (chosen : List Source) : List String :=
+private def linesOf (kind : Kind) (name label : String) (chosen : List Source) : List String :=
   let written := " ".intercalate (chosen.map (·.written))
-  let line (name : String) (signals : List String) := s!"{name}\t{label}\t{written}\t{" ".intercalate signals}"
+  let line (name : String) (signals : List String) := s!"{name}\t{label}\t{written}\t{" ".intercalate signals}\t{kind.name}"
   if chosen.all (·.signals.length == 4) then
     ["left", "right", "up", "down"].zipIdx.map fun (side, k) => line s!"{name}.{side}" (chosen.filterMap (·.signals[k]?))
   else [line name (chosen.flatMap (·.signals))]
@@ -35,7 +38,7 @@ private def linesOf (name label : String) (chosen : List Source) : List String :
 private def named (names : List String) : List Source := sources.filter fun s => names.contains s.written
 
 def linesOfUi : List String :=
-  linesOf "ui.move" "選択を動かす" (named ["arrows", "wasd"]) ++ linesOf "ui.accept" "決める" (named ["enter", "space"])
+  linesOf .step "ui.move" "選択を動かす" (named ["arrows", "wasd"]) ++ linesOf .press "ui.accept" "決める" (named ["enter", "space"])
 
 def mostSignals : Nat := 31
 
@@ -47,7 +50,8 @@ private def kindOf (k : Ident) : CommandElabM Kind :=
   | `Move => return .move
   | `Step => return .step
   | `Press => return .press
-  | other => throwErrorAt k "`{other}` という種類は無い。使えるのは Move, Step, Press"
+  | `Hold => return .hold
+  | other => throwErrorAt k "`{other}` という種類は無い。使えるのは Move, Step, Press, Hold"
 
 elab_rules : command
   | `($[$doc:docComment]? actions $m:ident where $rows:action*) => do
@@ -73,16 +77,18 @@ elab_rules : command
           taken := taken.push (signal, n.getId)
         chosen := chosen ++ [source]
       let place := lines.length
-      lines := lines ++ linesOf n.getId.toString ((labelOf (← getDocStringText d)).replace "\t" " ") chosen
+      lines := lines ++ linesOf kind n.getId.toString ((labelOf (← getDocStringText d)).replace "\t" " ") chosen
       let c := mkIdent (held.getId ++ n.getId)
       let (type, read) ← match kind with
         | .move => pure (← `(Vec2), ← `(Input.move i $(quote place)))
         | .step => pure (← `(Option Dir), ← `(Input.step i $(quote place)))
         | .press => pure (← `(Bool), ← `(Input.press i $(quote place)))
+        | .hold => pure (← `(Option Holding), ← `(Input.hold i $(quote place)))
       fields := fields.push (← `(structSimpleBinder| $d:docComment $n:ident : $type))
       reads := reads.push read
       if kind == .press then
         presses := presses.push (n, place, keyName (((chosen.head?.bind (·.signals.head?))).getD ""))
+      if kind == .press || kind == .hold then
         helds := helds.push (← `(ctor| | $n:ident))
         heldBits := heldBits.push (← `(Term.matchAltExpr| | $c:ident => Input.signal $(quote place)))
       else
