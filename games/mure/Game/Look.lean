@@ -174,7 +174,7 @@ def drawWorld (w : World) : Draw Unit := do
   | .choosing s =>
     drawBattle s.battle w.effects; drawHud s.battle
     posed (dim.pose w.effects.scene.steps) center do rect .zero ⟨960, 540⟩ (ink.fade 0.7)
-    (s.screen w.effects.scene.steps).draw
+    (s.screen w.effects).draw
   | .over s =>
     drawBattle s.battle w.effects; drawHud s.battle
     rect .zero ⟨960, 540⟩ (ink.fade 0.7)

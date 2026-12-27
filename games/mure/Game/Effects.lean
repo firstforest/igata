@@ -26,6 +26,8 @@ structure Effects where
   scene : Since Nat
   /-- 最後に見た戦いの時刻 -/
   clock : Nat := 0
+  /-- 説明を開け閉めしてから -/
+  detail : Since Fold := .start .closed
   /-- 倒れていく敵 -/
   dying : Trail 16 Enemy.Fallen := .empty
   /-- 被弾の光 -/
@@ -48,12 +50,13 @@ def Effects.start (p : Phase) : Effects := { scene := .start p.ctorIdx }
 
 def Effects.next (e : Effects) (after : @& Phase) (cues : @& Array Cue) : Effects :=
   let scene := e.scene.next after.ctorIdx
+  let detail := match after with | .choosing c => e.detail.next c.desk.detail | _ => .start .closed
   match after.clock? with
   | none => { scene }
   | some clock =>
-    if clock = e.clock then { e with scene } else
+    if clock = e.clock then { e with scene, detail } else
       let blows := cues.flatMap Cue.blows
-      { scene, clock
+      { scene, detail, clock
         dying := e.dying.next (cues.flatMap Cue.fallen)
         flash := e.flash.next (blows.map (·.foe))
         glows := e.glows.next (cues.flatMap Cue.glows)

@@ -33,6 +33,10 @@ instance : Listed Upgrade where
 def Upgrade.label : Upgrade → String
   | .more => "弾をふやす" | .power => "威力アップ" | .haste => "連射アップ" | .venom => "毒の弾"
   | .chill => "氷の弾" | .blade => "回る刃" | .heal => "傷を治す" | .thunder => "雷" | .wave => "衝撃波" | .spear => "貫く槍"
+def Upgrade.about : Upgrade → String
+  | .more => "一度に撃つ弾が増える" | .power => "弾の傷が深くなる" | .haste => "弾を撃つ間が短くなる" | .venom => "弾が当たった敵を毒にする"
+  | .chill => "弾が当たった敵を凍らせる" | .blade => "まわりを回る刃が増える" | .heal => "体力が戻る" | .thunder => "敵から敵へ渡る雷を落とす"
+  | .wave => "まわりの敵を押しのける" | .spear => "敵を貫いて進む槍を投げる"
 
 /-- 強化の選択肢 -/
 structure Offers where
@@ -45,8 +49,15 @@ structure Offers where
   /-- 重ならない -/
   distinct : a ≠ b ∧ b ≠ c ∧ a ≠ c
 
-inductive Pick | a | b | c
-deriving Nonempty
+/-- 札の位置 -/
+inductive Pick
+  /-- 左 -/
+  | a
+  /-- 中 -/
+  | b
+  /-- 右 -/
+  | c
+deriving Nonempty, DecidableEq
 
 instance : Listed Pick where
   all := #[.a, .b, .c]

@@ -91,6 +91,23 @@ inductive Outcome
   | levelUp (battle : Battle) (offers : Offers)
   | dead (battle : Battle)
 
+/-- 説明の開き方 -/
+inductive Fold
+  /-- 閉じている -/
+  | closed
+  /-- 開いている -/
+  | opened
+deriving BEq, Nonempty
+
+/-- 強化画面の見方 -/
+structure Desk where
+  /-- 選択中 -/
+  focus : Pick
+  /-- 説明 -/
+  detail : Fold
+
+def Desk.fresh : Desk := { focus := .a, detail := .closed }
+
 /-- 場面 -/
 machine Phase where
   /-- 題名 -/
@@ -105,6 +122,8 @@ machine Phase where
     battle : Battle
     /-- 選択肢 -/
     offers : Offers
+    /-- 見方 -/
+    desk : Desk
   /-- 負け -/
   state Over where
     /-- 最後の様子 -/
@@ -117,8 +136,10 @@ machine Phase where
   transition advance (_p : Playing) (o : Outcome) : Playing | Choosing | Over :=
     match o with
     | .ongoing battle => .playing { battle }
-    | .levelUp battle offers => .choosing { battle, offers }
+    | .levelUp battle offers => .choosing { battle, offers, desk := .fresh }
     | .dead battle => .over { battle }
+  /-- 見方を変える -/
+  transition regard (c : Choosing) (desk : Desk) : Choosing := { c with desk }
   /-- 強化を選んだ -/
   transition choose (c : Choosing) (pick : Pick) : Playing :=
     { battle := { c.battle with hero := c.battle.hero.improve (c.offers.get pick) } }

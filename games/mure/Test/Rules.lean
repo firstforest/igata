@@ -120,6 +120,32 @@ def scenarios : Array Scenario := #[
       wait 8
       hold [.three] 1
       expect (← choosing).isNone },
+  { name := "選択中を動かして、決定で選ぶ"
+    start := arena (gems := #[{ pos := .zero, worth := 8 }])
+    script := do
+      waitFor "レベルが上がる" 2 fun _ cues => cues.any (· matches .levelUp)
+      wait 30
+      hold [.right] 1
+      wait 1
+      hold [.right] 1
+      expect (← choosing).any (·.desk.focus == .c)
+      hold [.confirm] 1
+      expect (← choosing).isNone },
+  { name := "説明を開いても、選択中は変わらない"
+    start := arena (gems := #[{ pos := .zero, worth := 8 }])
+    script := do
+      waitFor "レベルが上がる" 2 fun _ cues => cues.any (· matches .levelUp)
+      wait 30
+      hold [.right] 1
+      hold [.up] 1
+      expect (← choosing).any fun c => c.desk.focus == .b && c.desk.detail matches .opened },
+  { name := "選択中でも、カードが見えるまで決定で選べない"
+    start := arena (gems := #[{ pos := .zero, worth := 8 }])
+    script := do
+      waitFor "レベルが上がる" 2 fun _ cues => cues.any (· matches .levelUp)
+      hold [.right] 1
+      hold [.confirm] 1
+      expect (← choosing).isSome },
   { name := "止まってから押せる形では、動いている間は押せない"
     start := arena
     script := do

@@ -61,6 +61,7 @@ stateDiagram-v2
   Game_Phase_Playing --> Game_Phase_Playing : 1ステップ戦う
   Game_Phase_Playing --> Game_Phase_Choosing : 1ステップ戦う
   Game_Phase_Playing --> Game_Phase_Over : 1ステップ戦う
+  Game_Phase_Choosing --> Game_Phase_Choosing : 見方を変える
   Game_Phase_Choosing --> Game_Phase_Playing : 強化を選んだ
   Game_Phase_Over --> Game_Phase_Title : もう一度
 ```
@@ -124,16 +125,19 @@ classDiagram
   class Game_Phase_Playing["戦闘中"]
   class Game_Phase_Choosing["強化を選ぶ"]
   class Game_Phase_Over["負け"]
+  class Game_Fold["説明の開き方"]
   class Game_Enemy_Fallen["倒れた"]
   class Game_Glow["残光の形"]
   class Game_Pop["浮かぶ数字"]
   class Game_Battle["戦い"]
   class Game_Offers["強化の選択肢"]
+  class Game_Desk["強化画面の見方"]
   class Game_Body["敵の種類"]
   class Game_Hero["主人公"]
   class Game_Enemy_Alive["生存"]
   class Game_Props["場の物"]
   class Game_Upgrade["強化の種類"]
+  class Game_Pick["札の位置"]
   class Game_Act["突進型の行動"]
   class Game_Spit["毒吐きの行動"]
   class Game_Health["体力"]
@@ -158,18 +162,22 @@ classDiagram
   Game_Phase *-- "1" Game_Phase_Playing
   Game_Phase *-- "1" Game_Phase_Choosing
   Game_Phase *-- "1" Game_Phase_Over
+  Game_Effects *-- "1" Game_Fold : 説明を開け閉めしてから
   Game_Effects *-- "*" Game_Enemy_Fallen : 倒れていく敵
   Game_Effects *-- "*" Game_Glow : 残光
   Game_Effects *-- "*" Game_Pop : 浮かぶ数字
   Game_Phase_Playing *-- "1" Game_Battle : 戦い
   Game_Phase_Choosing *-- "1" Game_Battle : 止まっている戦い
   Game_Phase_Choosing *-- "1" Game_Offers : 選択肢
+  Game_Phase_Choosing *-- "1" Game_Desk : 見方
   Game_Phase_Over *-- "1" Game_Battle : 最後の様子
   Game_Enemy_Fallen *-- "1" Game_Body : 倒れた種類
   Game_Battle *-- "1" Game_Hero : 主人公
   Game_Battle *-- "*" Game_Enemy_Alive : 生きている敵
   Game_Battle *-- "1" Game_Props : 場の物
   Game_Offers *-- "1" Game_Upgrade : 選択肢1、選択肢2、選択肢3
+  Game_Desk *-- "1" Game_Pick : 選択中
+  Game_Desk *-- "1" Game_Fold : 説明
   Game_Body *-- "1" Game_Act
   Game_Body *-- "1" Game_Spit
   Game_Hero *-- "1" Game_Health : 体力
@@ -211,6 +219,7 @@ classDiagram
 
 - 場面が変わってから: `Since Nat`
 - 最後に見た戦いの時刻: `Nat`
+- 説明を開け閉めしてから: `Since Fold`
 - 倒れていく敵: `Trail 16 Enemy.Fallen`
 - 被弾の光: `Trail 5 Nat`
 - 残光: `Trail 14 Glow`
@@ -228,10 +237,16 @@ classDiagram
 
 - 止まっている戦い: `Battle`
 - 選択肢: `Offers`
+- 見方: `Desk`
 
 ### 負け(Over)
 
 - 最後の様子: `Battle`
+
+### 説明の開き方(Fold)
+
+- 閉じている
+- 開いている
 
 ### 倒れた(Fallen)
 
@@ -267,6 +282,11 @@ classDiagram
 - 選択肢2: `Upgrade`
 - 選択肢3: `Upgrade`
 - 条件: 重ならない: `a ≠ b ∧ b ≠ c ∧ a ≠ c`
+
+### 強化画面の見方(Desk)
+
+- 選択中: `Pick`
+- 説明: `Fold`
 
 ### 敵の種類(Body)
 
@@ -312,6 +332,12 @@ classDiagram
 - 雷を落とす
 - 衝撃波
 - 貫く槍
+
+### 札の位置(Pick)
+
+- 左
+- 中
+- 右
 
 ### 突進型の行動(Act)
 

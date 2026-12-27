@@ -32,7 +32,7 @@ stage signal (s : @& Scene names) (toll : @& Toll names) (settled : @& Settled) 
 flow stepBattle : Input → Battle → Rand (Outcome × Array Cue) :=
   move → strike → suffer → turnOver → judge → signal
 
-def stepPhase (p : Phase) (shown : Nat) (i : Input) : Rand (Phase × Array Cue) := do
+def stepPhase (p : Phase) (fx : @& Effects) (i : Input) : Rand (Phase × Array Cue) := do
   match p with
   | .title s => return match s.screen.pressed i with
     | some .start => (.playing s.begin, #[.start])
@@ -40,8 +40,9 @@ def stepPhase (p : Phase) (shown : Nat) (i : Input) : Rand (Phase × Array Cue) 
   | .playing s =>
     let (o, cues) ← stepBattle i s.battle
     return ((s.advance o).any, cues)
-  | .choosing s => return match (s.screen shown).pressed i with
-    | some pick => (.playing (s.choose pick), #[.choose])
+  | .choosing s => return match (s.screen fx).pressed i with
+    | some (.act pick) => (.playing (s.choose pick), #[.choose])
+    | some (.look desk) => (.choosing (s.regard desk), #[])
     | none => (.choosing s, #[])
   | .over s => return if i.pressed .confirm || i.pressed .fire then (.title s.retry, #[]) else (.over s, #[])
 
@@ -51,6 +52,6 @@ def stepPhase (p : Phase) (shown : Nat) (i : Input) : Rand (Phase × Array Cue) 
 
 @[export game_step] def step [Tuning] (w : World) (i : Input) : World × Array Cue :=
   let { rng, phase, effects } := w
-  let ((phase, cues), rng) := stepPhase phase effects.scene.steps i rng
+  let ((phase, cues), rng) := stepPhase phase effects i rng
   ({ rng, effects := effects.next phase cues, phase }, cues)
 end Game
