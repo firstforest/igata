@@ -48,14 +48,24 @@ initialize flowExt : SimplePersistentEnvExtension FlowInfo (Array FlowInfo) ←
     addEntryFn := Array.push
     addImportedFn := fun as => as.foldl (· ++ ·) #[] }
 
-private def latest {α : Type} (nameOf : α → Name) (all : Array α) : Array α :=
+variable {α : Type}
+
+private def latest (nameOf : α → Name) (all : Array α) : Array α :=
   let place (a : α) := all.findIdx? (nameOf · == nameOf a)
   let newest := all.foldl (init := ({} : NameMap α)) fun m a => m.insert (nameOf a) a
   all.zipIdx.filterMap fun (a, k) => if place a == some k then newest.find? (nameOf a) else none
 
-def flows (env : Environment) : Array FlowInfo := latest (·.name) ((flowExt.getState env).filter (env.contains ·.name))
-def stages (env : Environment) : Array StageInfo := latest (·.name) (stageExt.getState env)
-def systems (env : Environment) : Array SystemInfo := latest (·.name) ((systemExt.getState env).filter (env.contains ·.name))
+private def declaration (kind name : Name) : Name := name ++ `declared ++ kind
+
+private def declareAs (kind name : Name) : CommandElabM Unit := do
+  elabCommand (← `(command| theorem $(mkIdent (`_root_ ++ declaration kind name)):ident : True := trivial))
+
+private def declaredAs (kind : Name) (nameOf : α → Name) (env : Environment) (all : Array α) : Array α :=
+  latest nameOf (all.filter fun a => env.contains (declaration kind (nameOf a)))
+
+def flows (env : Environment) : Array FlowInfo := declaredAs `flow (·.name) env (flowExt.getState env)
+def stages (env : Environment) : Array StageInfo := declaredAs `stage (·.name) env (stageExt.getState env)
+def systems (env : Environment) : Array SystemInfo := declaredAs `system (·.name) env (systemExt.getState env)
 def stagesSince (before after : Environment) : Array StageInfo := (stageExt.getState after).extract (stageExt.getState before).size
 def systemsSince (before after : Environment) : Array SystemInfo := (systemExt.getState after).extract (systemExt.getState before).size
 
@@ -148,8 +158,12 @@ private def Product.join (known : Array Product) (new : Product) : TermElabM (Ar
     if ← isDefEqGuarded old.type new.type then throwErrorAt new.source "`{← spoken new.type}` は、もう前にある。段の順が1つに決まるように、別の型にする"
   return known.push new
 
-private def Product.find (known : Array Product) (type : Expr) : TermElabM (Option Product) :=
-  known.findM? fun p => isDefEqGuarded p.type type
+private def Product.find (at_ : Syntax) (known : Array Product) (type : Expr) : TermElabM (Option Product) := do
+  let fitting ← known.filterM fun p => withoutModifyingState <| isDefEqGuarded p.type type
+  if fitting.size > 1 then throwErrorAt at_ "`{← spoken type}` に合う物が、前に{fitting.size}つある。1つに決まる型にする"
+  let some p := fitting[0]? | return none
+  discard <| isDefEqGuarded p.type type
+  return some p
 
 private partial def components (type : Expr) : MetaM (Array Expr) := do
   let type ← instantiateMVars type
@@ -164,12 +178,12 @@ private def connect (stages : Array Ident) (expected : Expr) : TermElabM (Expr �
     let carried ← carries result
     let returned ← components (carried.getD result)
     let mut start : Array Product := #[]
-    for x in inputs do start ← Product.join start { type := ← inferType x, value := x, source := ← getRef, giver := none }
+    for x in inputs do if (← x.fvarId!.getBinderInfo).isExplicit then start ← Product.join start { type := ← inferType x, value := x, source := ← getRef, giver := none }
     let rec go (left : List Ident) (known : Array Product) (read : Array FVarId) : TermElabM Expr := do
       match left with
       | [] =>
         let parts ← returned.mapM fun t => do
-          let some p ← Product.find known t | throwError "`{← spoken t}` を出す段が無い"
+          let some p ← Product.find (← getRef) known t | throwError "`{← spoken t}` を出す段が無い"
           hand p none
           return p.value
         let read := read ++ parts.map (·.fvarId!)
@@ -186,7 +200,7 @@ private def connect (stages : Array Ident) (expected : Expr) : TermElabM (Expr �
         for (arg, kind) in args.zip kinds do
           if kind != .default then continue
           let want ← instantiateMVars (← inferType arg)
-          let some p ← Product.find known want | throwErrorAt one "`{one.getId}` は `{← spoken want}` を受け取るが、それより前の段は出していない"
+          let some p ← Product.find one known want | throwErrorAt one "`{one.getId}` は `{← spoken want}` を受け取るが、それより前の段は出していない"
           hand p (some name)
           arg.mvarId!.assign p.value
           read := read.push p.value.fvarId!
@@ -213,12 +227,15 @@ elab_rules : command
     match body with
     | some body =>
       elabCommand (← `(command| $[$doc:docComment]? def $name:ident $bs:bracketedBinder* : $gives $body:declVal))
-      if (← getEnv).contains full then modifyEnv (stageExt.addEntry · { name := full, label, gathers := none })
+      unless (← getEnv).contains full do return
+      declareAs `stage full
+      modifyEnv (stageExt.addEntry · { name := full, label, gathers := none })
     | none =>
       let #[one] := bs | throwErrorAt name "規則を集める段が受け取るのは、1つだけ"
       let `(bracketedBinder| ($_:ident : $takes)) := one | throwErrorAt one "段が受け取る物は `(名前 : 型)` の形で書く"
       elabCommand (← `(command| example (_ : $takes) : $gives := Emits.gather (pure ())))
       if (← get).messages.hasErrors then return
+      declareAs `stage full
       modifyEnv (stageExt.addEntry · { name := full, label, gathers := some (withoutPlace takes, withoutPlace gives) })
 
   | `($[$doc:docComment]? flow $name:ident : $type:term := $stages:ident→*) => do
@@ -232,7 +249,8 @@ elab_rules : command
     elabCommand (← `(command| $[$doc:docComment]? def $name:ident : $type := flowing% [$(stages.getElems),*]))
     let full := (← getCurrNamespace) ++ name.getId
     if (← get).messages.hasErrors || !(← getEnv).contains full then return
-    let (_, handovers) ← runTermElabM fun _ => do connect stages.getElems (← instantiateMVars (← Term.elabType type))
+    let (_, handovers) ← liftTermElabM do connect stages.getElems (← getConstInfo full).type
+    declareAs `flow full
     modifyEnv (flowExt.addEntry · { name := full, label := (← getDocStringText label).trimAscii.toString, stages := names, handovers })
 
   | `($[$doc:docComment]? system $n:ident in $goal:ident $[reads $paths,*]? $body:declValSimple) => do
@@ -248,6 +266,7 @@ elab_rules : command
     let some info := (← getEnv).find? (st.name ++ n.getId) | return
     let some struct := sceneOf info.type | return
     let reads ← paths.mapM (readingOf struct ·.getId)
+    declareAs `system (st.name ++ n.getId)
     modifyEnv (systemExt.addEntry · { goal := st.name, name := st.name ++ n.getId, reads })
 
   | `(assemble $goal:ident) => do

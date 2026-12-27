@@ -139,6 +139,24 @@ const changes = [
   { name: '前の規則を消して、規則を足す', before: staged, change: both(swap('Use', '/-- 1つ目 -/\nsystem first in sum reads seen := emit (twice seen)\n\n', ''), swap('Use', 'assemble sum', `${third}assemble sum`)), moves: true },
   { name: '組み立て忘れた段', before: staged, change: swap('Use', 'def table', '/-- 別の合計 -/\nstage other (scene : Scene) : Nat\n\ndef table'), wrong: ['Use', 'other'] },
   { name: '段を流れから外す', before: staged, change: both(swap('Use', 'sum → double', 'sum'), swap('Use', 'count : Scene → Total', 'count : Scene → Nat'), swap('Use', '(count ⟨5, 6⟩).sum', 'count ⟨5, 6⟩')), wrong: ['Use', 'double'] },
+  { name: '流れに並べたまま、段をやめる', before: staged, change: swap('Use', '/-- 倍にする -/\nstage double', 'def double'), wrong: ['Use', 'stage'] },
+  { name: '流れをやめて、段をじかに呼ぶ', before: staged, change: swap('Use', '/-- 数える -/\nflow count : Scene → Total := sum → double', 'def count (s : Scene) : Total := double (sum s)'), wrong: ['Use', '段'] },
+  { name: '当てはまる物が2つある段', before: staged, change: swap('Use', 'def table', `structure Slot (n : Nat) where
+  held : Nat
+
+/-- 1つ目を作る -/
+stage one (seed : Nat) : Slot 1 := ⟨seed⟩
+
+/-- 2つ目を作る -/
+stage two (seed : Nat) : Slot 2 := ⟨seed⟩
+
+/-- 開ける -/
+stage unwrap (slot : Slot n) : String := toString slot.held
+
+/-- 開けて終わる -/
+flow opened : Nat → String := one → two → unwrap
+
+def table`), wrong: ['Use', '2つ'] },
   { name: '段をやめて、じかに呼ぶ', before: staged, change: both(swap('Use', '/-- 倍にする -/\nstage double', 'def double'), swap('Use', 'sum → double', 'sum'), swap('Use', 'count : Scene → Total', 'count : Scene → Nat'), swap('Use', '(count ⟨5, 6⟩).sum', '(double (count ⟨5, 6⟩)).sum')) },
   { name: '書き手ごとに名前の違う型', before: staged, change: both(swap('Use', 'def table', `structure Kept (n : Nat) where
   items : Array (Fin (n + 1))
@@ -154,6 +172,9 @@ stage recount (kept : Kept n) : String := toString kept.items.size
 
 /-- 選んで数える -/
 flow picked : Nat → String := choose → keep → recount
+
+/-- 数えるだけ -/
+flow counted : Kept n → String := recount
 
 def table`)) },
   { name: '組み立てた後の規則', before: staged, change: swap('Use', 'def table', `${third}def table`), wrong: ['Use', 'assemble'] },
