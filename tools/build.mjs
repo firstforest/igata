@@ -49,7 +49,7 @@ class MadeBefore {
 }
 
 const runtimeParts = ['Igata.Basic', 'Igata.Traits', 'Igata.Crowd', 'Igata.Trail', 'Igata.Grid', 'Igata.Emits', 'Igata.Color', 'Igata.Draw', 'Igata.Ui', 'Igata.Sound', 'Igata.Test', 'Igata.Knob', 'Igata'];
-const engineParts = ['Igata.Basic', 'Igata.Trait', 'Igata.Traits', 'Igata.Crowd', 'Igata.Trail', 'Igata.Grid', 'Igata.Emits', 'Igata.Color', 'Igata.Draw', 'Igata.Ui', 'Igata.Sound', 'Igata.Test', 'Igata.Model', 'Igata.Stage', 'Igata.Knob', 'Igata.Tuning', 'Igata'];
+const engineParts = ['Igata.Basic', 'Igata.Trait', 'Igata.Traits', 'Igata.Crowd', 'Igata.Trail', 'Igata.Grid', 'Igata.Emits', 'Igata.Color', 'Igata.Draw', 'Igata.Ui', 'Igata.Sound', 'Igata.Test', 'Igata.Model', 'Igata.Stage', 'Igata.Knob', 'Igata.Tuning', 'Igata.Actions', 'Igata'];
 const file = m => m.replaceAll('.', '/');
 
 export async function buildEngine(log = () => {}) {

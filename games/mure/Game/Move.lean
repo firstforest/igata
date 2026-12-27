@@ -1,4 +1,5 @@
 import Game.Stage
+import Game.Actions
 namespace Game
 open Igata
 
@@ -77,12 +78,12 @@ def spew (foes : @& Crowd names Enemy.Alive) : Array Glob :=
   foes.filterMap fun e => e.spewing.map fun dir => { pos := e.pos, dir, left := 150 }
 
 /-- 動く -/
-stage move (i : Input) (b : Battle) : Scene b.names :=
+stage move (action : Action) (b : Battle) : Scene b.names :=
   match b with
   | { clock, hero, names, foes, props, nextName, cooldown, kills } =>
     let { shots, globs, pools, spears, fuses, gems } := props
     let clock := clock + 1
-    let hero := hero.steer i.direction
+    let hero := hero.steer action.walk
     let foesBeforeMove := Grid.build 20 foes
     let foes := foes.mapRef (moveFoe hero.pos foesBeforeMove)
     let before := shots.size

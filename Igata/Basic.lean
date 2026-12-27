@@ -82,9 +82,21 @@ def below (n : Nat) (h : 0 < n := by decide) : Rand (Fin n) := do return ⟨(←
 def chance (p : Float) : Rand Bool := do return (← unit) < p
 end Rand
 
-inductive Button
-  | left | right | up | down | fire | confirm | one | two | three | click
-deriving Repr, BEq
+inductive Dir | left | right | up | down
+deriving DecidableEq, Repr
+
+instance : Listed Dir where
+  all := #[.left, .right, .up, .down]
+  complete d := by cases d <;> simp
+
+namespace Dir
+def place : Dir → Nat | .left => 0 | .right => 1 | .up => 2 | .down => 3
+def vec : Dir → Vec2 | .left => ⟨-1, 0⟩ | .right => ⟨1, 0⟩ | .up => ⟨0, -1⟩ | .down => ⟨0, 1⟩
+end Dir
+
+inductive UiKey
+  | move (dir : Dir)
+  | accept
 
 structure Input where
   held : UInt32
@@ -94,17 +106,42 @@ deriving Repr, Inhabited
 
 @[export igata_input] private def Input.make (held fresh : UInt32) (x y : Float) : Input := { held, fresh, pointer := ⟨x, y⟩ }
 
-namespace Button
-def mask : Button → UInt32
-  | .left => 1 | .right => 2 | .up => 4 | .down => 8 | .fire => 16
-  | .confirm => 32 | .one => 64 | .two => 128 | .three => 256 | .click => 512
-end Button
-
 namespace Input
-def isDown (i : Input) (b : Button) : Bool := i.held &&& b.mask != 0
-def pressed (i : Input) (b : Button) : Bool := i.fresh &&& b.mask != 0
-def direction (i : Input) : Vec2 :=
-  let axis (neg pos : Button) : Float := (if i.isDown pos then 1 else 0) - (if i.isDown neg then 1 else 0)
-  Vec2.unit ⟨axis .left .right, axis .up .down⟩
+def touch : UInt32 := 1
+def signal (place : Nat) : UInt32 := 2 <<< place.toUInt32
+def fourWay (place : Nat) (dir : Dir) : UInt32 := signal (place + dir.place)
+def firstOfActions : Nat := 5
+
+def holds (i : Input) (bits : UInt32) : Bool := i.held &&& bits != 0
+def starts (i : Input) (bits : UInt32) : Bool := i.fresh &&& bits != 0
+
+def move (i : Input) (place : Nat) : Vec2 :=
+  ((Listed.all : Array Dir).foldl (fun v dir => if i.holds (fourWay place dir) then v + dir.vec else v) Vec2.zero).unit
+def step (i : Input) (place : Nat) : Option Dir := (Listed.all : Array Dir).find? (i.starts <| fourWay place ·)
+def press (i : Input) (place : Nat) : Bool := i.starts (signal place)
+
+def bitsOf {α : Type} (bit : α → UInt32) (all : List α) : UInt32 := all.foldl (· ||| bit ·) 0
+
+def clicked (pointer : Vec2) : Input := { held := touch, fresh := touch, pointer }
 end Input
+
+def UiKey.bits : UiKey → UInt32
+  | .move dir => Input.fourWay 0 dir
+  | .accept => Input.signal 4
+
+def Input.ui (keys : List UiKey) : Input :=
+  let bits := bitsOf UiKey.bits keys
+  { held := bits, fresh := bits, pointer := .zero }
+
+class Actions (action : outParam Type) where
+  read : Input → action
+
+class Shortcuts (press : outParam Type) where
+  bits : press → UInt32
+  key : press → String
+
+class Holds (held : outParam Type) where
+  bits : held → UInt32
+
+def Input.withoutScreen {action : Type} [Actions action] (i : Input) : action := Actions.read i
 end Igata

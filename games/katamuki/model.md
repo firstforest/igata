@@ -4,18 +4,6 @@
 
 ## 状態と遷移
 
-### 指(Finger)
-
-```mermaid
-stateDiagram-v2
-  Game_Finger_Up : 離れている
-  Game_Finger_Down : 触れている
-  Game_Finger_Swept : はらい終えた
-  [*] --> Game_Finger_Up : 離す
-  Game_Finger_Up --> Game_Finger_Down : 触れる
-  Game_Finger_Down --> Game_Finger_Swept : はらう
-```
-
 ### 場面(Phase)
 
 ```mermaid
@@ -28,7 +16,6 @@ stateDiagram-v2
   [*] --> Game_Phase_Choosing : 起動
   Game_Phase_Choosing --> Game_Phase_Choosing : 選択中を動かす
   Game_Phase_Choosing --> Game_Phase_Playing : 面を始める
-  Game_Phase_Playing --> Game_Phase_Playing : 指を動かす
   Game_Phase_Playing --> Game_Phase_Playing : かたむける
   Game_Phase_Playing --> Game_Phase_Settling : かたむける
   Game_Phase_Playing --> Game_Phase_Playing : 一手もどす
@@ -72,6 +59,7 @@ flowchart TD
 ```mermaid
 classDiagram
   class Game_World["世界"]
+  class Game_Action["遊びの操作"]
   class Game_Phase["場面"]
   class Game_Progress["解けた面"]
   class Game_Effects["演出"]
@@ -81,18 +69,13 @@ classDiagram
   class Game_Phase_Cleared["解けた"]
   class Game_Phase_Lost["玉を落とした"]
   class Game_Slide["転がった駒"]
-  class Game_Dir["向き"]
   class Game_Play["解いている途中"]
-  class Game_Finger["指"]
   class Game_Board["盤"]
   class Game_Ending["終わり方"]
   class Game_Piece["駒"]
   class Game_Spot["升"]
   class Game_Fate["転がった先"]
   class Game_Puzzle["解きかけの盤"]
-  class Game_Finger_Up["離れている"]
-  class Game_Finger_Down["触れている"]
-  class Game_Finger_Swept["はらい終えた"]
   class Game_Cell["升の中身"]
   class Game_Tint["色"]
   Game_World *-- "1" Game_Phase : 場面
@@ -104,9 +87,7 @@ classDiagram
   Game_Phase *-- "1" Game_Phase_Cleared
   Game_Phase *-- "1" Game_Phase_Lost
   Game_Effects *-- "*" Game_Slide : 転がっている駒
-  Game_Effects *-- "*" Game_Dir : かたむいた盤
   Game_Phase_Playing *-- "1" Game_Play : 解いている途中
-  Game_Phase_Playing *-- "1" Game_Finger : 指
   Game_Phase_Settling *-- "1" Game_Board : 終わりの盤
   Game_Phase_Settling *-- "1" Game_Ending : 終わり方
   Game_Phase_Cleared *-- "1" Game_Board : 終わりの盤
@@ -117,9 +98,6 @@ classDiagram
   Game_Slide *-- "1" Game_Fate : 転がった先
   Game_Play *-- "1" Game_Puzzle : 今の盤
   Game_Play *-- "*" Game_Puzzle : 前の盤(新しい順)
-  Game_Finger *-- "1" Game_Finger_Up
-  Game_Finger *-- "1" Game_Finger_Down
-  Game_Finger *-- "1" Game_Finger_Swept
   Game_Board *-- "1" Game_Cell : 升目
   Game_Ending *-- "1" Game_Play
   Game_Piece *-- "1" Game_Tint
@@ -133,6 +111,13 @@ classDiagram
 - 場面: `Phase`
 - 解けた面: `Progress`
 - 演出: `Effects`
+
+### 遊びの操作(Action)
+
+- かたむける: `Option Dir`
+- 一手もどす: `Bool`
+- やりなおす: `Bool`
+- 面をえらぶ: `Bool`
 
 ### 場面(Phase)
 
@@ -158,7 +143,6 @@ classDiagram
 ### 解いている(Playing)
 
 - 解いている途中: `Play`
-- 指: `Finger`
 
 ### 転がり終わるのを待つ(Settling)
 
@@ -186,24 +170,11 @@ classDiagram
 - 転がった先: `Fate`
 - 着くまで: `Pos`
 
-### 向き(Dir)
-
-- 左
-- 右
-- 上
-- 下
-
 ### 解いている途中(Play)
 
 - 面: `LevelId`
 - 今の盤: `Puzzle`
 - 前の盤(新しい順): `List Puzzle`
-
-### 指(Finger)
-
-- 離れている
-- 触れている
-- はらい終えた
 
 ### 盤(Board)
 
@@ -234,18 +205,6 @@ classDiagram
 
 - 盤: `Board`
 - 条件: 玉が残っている: `0 < board.balls`
-
-### 離れている(Up)
-
-- (中身なし)
-
-### 触れている(Down)
-
-- 触れた所: `Vec2`
-
-### はらい終えた(Swept)
-
-- (中身なし)
 
 ### 升の中身(Cell)
 

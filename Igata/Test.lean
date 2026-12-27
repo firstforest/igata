@@ -32,7 +32,7 @@ def Rules.broken (r : Rules World Cue) (before after : World) (cues : Array Cue)
 abbrev Script (World Cue : Type) := ReaderT (Rules World Cue) (StateT (Play World Cue) (ExceptT String (StateM Nat)))
 
 namespace Script
-variable {World Cue : Type}
+variable {World Cue held : Type} [Holds held]
 
 private def press (held : UInt32) : Script World Cue Unit := do
   let p ← get
@@ -43,12 +43,14 @@ private def press (held : UInt32) : Script World Cue Unit := do
   if let some e := (← read).broken p.world world cues then throw (e.replace "\t" ": ")
   set { world, tick, held, lastCues := cues : Play World Cue }
 
-private def mask (buttons : List Button) : UInt32 := buttons.foldl (· ||| ·.mask) 0
+def hold (keys : List held) (steps : Nat) : Script World Cue Unit := do
+  for _ in [0:steps] do press (Input.bitsOf Holds.bits keys)
 
-def hold (buttons : List Button) (steps : Nat) : Script World Cue Unit := do
-  for _ in [0:steps] do press (mask buttons)
+def ui (keys : List UiKey) (steps : Nat) : Script World Cue Unit := do
+  for _ in [0:steps] do press (Input.bitsOf UiKey.bits keys)
 
-def wait (steps : Nat) : Script World Cue Unit := hold [] steps
+def wait (steps : Nat) : Script World Cue Unit := do
+  for _ in [0:steps] do press 0
 
 def waitFor (what : String) (steps : Nat) (happens : World → Array Cue → Bool) : Script World Cue Unit := do
   for _ in [0:steps] do

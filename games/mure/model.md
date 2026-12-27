@@ -87,7 +87,7 @@ stateDiagram-v2
 
 ```mermaid
 flowchart TD
-  start([始まり]) -- "Input" --> Game_move["動く"]
+  start([始まり]) -- "Action" --> Game_move["動く"]
   start([始まり]) -- "Battle" --> Game_move["動く"]
   Game_move["動く"] -- "Scene" --> Game_strike["当てる"]
   Game_move["動く"] -- "Scene" --> Game_suffer["受ける"]
@@ -122,6 +122,7 @@ flowchart TD
 ```mermaid
 classDiagram
   class Game_World["世界"]
+  class Game_Action["遊びの操作"]
   class Game_Phase["場面"]
   class Game_Effects["演出"]
   class Game_Phase_Title["題名"]
@@ -214,6 +215,13 @@ classDiagram
 - 乱数: `Rng`
 - 場面: `Phase`
 - 演出: `Effects`
+
+### 遊びの操作(Action)
+
+- 歩く: `Vec2`
+- 左の札を選ぶ: `Bool`
+- 中の札を選ぶ: `Bool`
+- 右の札を選ぶ: `Bool`
 
 ### 場面(Phase)
 

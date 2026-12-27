@@ -75,9 +75,17 @@ export class Runtime {
 }
 
 const TICKS_PER_MARK = 60;
+const TOUCH = 1;
+const readActions = text => text.split('\n').filter(Boolean).map((line, i) => { const [name, label, sources, signals] = line.split('\t'); return { name, label, sources: sources.split(' '), signals: signals.split(' '), bit: 2 << i }; });
+
+export const held = (actions, signals) => actions.reduce((h, c) => c.signals.some(s => signals.has(s)) ? h | c.bit : h, signals.has('Pointer') ? TOUCH : 0) >>> 0;
+const translator = (from, actions) => {
+  const pairs = from.map((name, i) => [2 << i, actions.find(c => c.name === name)?.bit ?? 0]);
+  return ([held, ...rest]) => [pairs.reduce((h, [was, now]) => held & was ? h | now : h, held & TOUCH) >>> 0, ...rest];
+};
 
 export class Session {
-  constructor(runtime, seed = 1) { this.rt = runtime; this.seed = seed >>> 0; this.log = []; this.marks = []; this.tick = 0; this.state = 0; this.values = null; this.fingerprint = null; this.code = null; this.modules = []; }
+  constructor(runtime, seed = 1) { this.rt = runtime; this.seed = seed >>> 0; this.log = []; this.marks = []; this.tick = 0; this.state = 0; this.values = null; this.fingerprint = null; this.code = null; this.modules = []; this.actions = []; }
 
   get live() { return this.tick >= this.log.length; }
 
@@ -92,16 +100,21 @@ export class Session {
     const { rt } = this, had = this.values, grown = this.code?.whole === code.whole && this.code.patches.every((p, i) => p === code.patches[i]);
     const running = grown ? this.modules : [], next = [...running];
     for (const url of grown ? code.patches.slice(this.code.patches.length) : [code.whole, ...code.patches]) next.push(await rt.link(await read(url), next));
-    const old = this.game, undo = [];
+    const old = this.game, undo = []; let actions;
     try {
       for (let i = running.length; i < next.length; i++) { if (i) undo.push(rt.takeOver(next.slice(0, i), next[i])); rt.boot(next[i]); }
-      this.game = next[0].own; if (!this.tune(values ?? had)) throw new Error('調整値が範囲の外にあります');
+      this.game = next[0].own; if (!this.tune(values ?? had)) throw new Error('調整値が範囲の外にあります'); actions = readActions(rt.string(this.game.actions()));
     } catch (e) { rt.x.__stack_pointer.value = rt.stack; this.game = old; undo.reverse().forEach(f => f()); throw e; }
-    this.game.forgetCues(); this.code = code; this.modules = next;
+    this.adopt(actions); this.game.forgetCues(); this.code = code; this.modules = next;
     const same = !!this.state && fingerprint !== null && fingerprint === this.fingerprint;
     this.fingerprint = fingerprint;
     if (!same) this.restart();
     return same;
+  }
+
+  adopt(actions) {
+    const was = this.actions.map(c => c.name); this.actions = actions;
+    if (was.join() !== this.actions.map(c => c.name).join()) this.log = this.log.map(translator(was, this.actions));
   }
 
   restart() {
@@ -149,12 +162,13 @@ export class Session {
   save() {
     const runs = [];
     for (const e of this.log) { const l = runs.at(-1); if (l && l[1] === e[0] && l[2] === e[1] && l[3] === e[2]) l[0]++; else runs.push([1, ...e]); }
-    return { seed: this.seed, ticks: this.log.length, tuning: this.values, runs };
+    return { seed: this.seed, ticks: this.log.length, tuning: this.values, actions: this.actions.map(c => c.name), runs };
   }
   open(data) {
+    if (!data.actions) throw new Error('操作の名前が無い、古い記録です');
     const log = data.runs.flatMap(([n, ...e]) => Array.from({ length: n }, () => e));
     if (data.tuning) { if (data.tuning.length !== this.values.length) throw new Error('記録のつまみの数が、いまのゲームと違います'); this.mustTune(data.tuning); }
-    this.seed = data.seed >>> 0; this.log = log; this.restart();
+    this.seed = data.seed >>> 0; this.log = log.map(translator(data.actions, this.actions)); this.restart();
   }
 }
 

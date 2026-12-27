@@ -3,13 +3,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 
-const names = { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown', enter: 'Enter', space: 'Space' };
-const numbers = { ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Enter: 13, Space: 32, Comma: 188, Period: 190 };
+const names = { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown', enter: 'Enter', space: 'Space', escape: 'Escape', backspace: 'Backspace', tab: 'Tab', shift: 'ShiftLeft' };
+const numbers = { ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Enter: 13, Space: 32, Escape: 27, Backspace: 8, Tab: 9, ShiftLeft: 16, Comma: 188, Period: 190 };
 const texts = { Enter: '\r', Space: ' ', Comma: ',', Period: '.' };
 function keyOf(word) {
   const code = names[word.toLowerCase()] ?? (/^[a-z]$/i.test(word) ? 'Key' + word.toUpperCase() : /^\d$/.test(word) ? 'Digit' + word : word);
   const letter = code.match(/^(?:Key|Digit)(.)$/)?.[1], text = texts[code] ?? letter?.toLowerCase();
-  if (!letter && !numbers[code]) throw new Error(`キー ${word} を知りません。left、right、up、down、enter、space、英字、数字で書きます。`);
+  if (!letter && !numbers[code]) throw new Error(`キー ${word} を知りません。left、right、up、down、enter、space、escape、backspace、tab、shift、英字、数字で書きます。`);
   return { code, key: code === 'Enter' ? 'Enter' : text ?? code, text, windowsVirtualKeyCode: numbers[code] ?? letter.charCodeAt(0) };
 }
 
@@ -99,9 +99,10 @@ async function removeOnceUnused(dir) {
 }
 
 export const verbs = `  wait N            Nステップ進める(60で1秒)
-  tap キー           1回押す。left right up down enter space、英字、数字
+  tap キー           1回押す。left right up down enter space escape backspace tab shift、英字、数字
   hold キー+キー N   押したままNステップ進める
   click 相手         ボタンの文字、CSSの指定、「横,縦」のどれかを押す
+  drag 横,縦 横,縦   押したまま動かして離す
   set 相手 値        つまみなどに値を入れる
   load 記録.json     記録を開く。続けて set #seek N で、その時点へ飛ぶ
   open 場所          ほかの画面を開く。/model.html はモデルの図
@@ -123,6 +124,8 @@ export async function drive({ exe, url, script, out, size: [width, height], log 
     const { data } = await tab.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: c.height > height || c.width > width, clip: { x: 0, y: 0, width: Math.max(width, c.width), height: Math.max(height, c.height), scale: 1 } });
     fs.writeFileSync(file, Buffer.from(data, 'base64')); const { tick } = await tab.call('state'); log(file + (tick === undefined ? '' : `  ステップ ${tick}`));
   };
+  const mouse = (type, at) => tab.send('Input.dispatchMouseEvent', { type, ...at, button: type === 'mouseMoved' ? 'none' : 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 });
+  const spotOf = word => { const spot = word?.match(/^(\d+),(\d+)$/); if (!spot) throw new Error('場所を「横,縦」で書きます'); return { x: +spot[1], y: +spot[2] }; };
   const acts = {
     wait: n => advance(natural(n, 'ステップ数')),
     async tap(k) { await key('keyDown', k); await key('keyUp', k); await tab.call('wait', 1); },
@@ -132,6 +135,10 @@ export async function drive({ exe, url, script, out, size: [width, height], log 
       for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await tab.send('Input.dispatchMouseEvent', { type, ...at, button: type === 'mouseMoved' ? 'none' : 'left', clickCount: 1 });
       await tab.call('settle', 100);
       if (tab.opened) throw new Error(`別のタブで開きました。代わりに open ${new URL(tab.opened).pathname} と書きます`);
+    },
+    async drag(start, goal) {
+      const [a, b] = [start, goal].map(spotOf);
+      for (const [type, at] of [['mousePressed', a], ['mouseMoved', b], ['mouseReleased', b]]) { await mouse(type, at); await tab.call('wait', 1); }
     },
     async set(...words) { const value = words.pop(); await tab.call('set', words.join(' '), value); await tab.call('settle', 50); },
     async load(...words) {

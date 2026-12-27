@@ -54,23 +54,6 @@ inductive Turn
   | ongoing (next : Play)
   | ended (level : LevelId) (board : Board) (ending : Ending) (wait : Pos)
 
-/-- 指 -/
-machine Finger where
-  /-- 離れている -/
-  state Up
-  /-- 触れている -/
-  state Down where
-    /-- 触れた所 -/
-    start : Vec2
-  /-- はらい終えた -/
-  state Swept
-  /-- 離す -/
-  entry release : Up := {}
-  /-- 触れる -/
-  transition touch (_u : Up) (start : Vec2) : Down := { start }
-  /-- はらう -/
-  transition sweep (_d : Down) : Swept := {}
-
 /-- 場面 -/
 machine Phase where
   /-- 面を選ぶ -/
@@ -81,8 +64,6 @@ machine Phase where
   state Playing where
     /-- 解いている途中 -/
     play : Play
-    /-- 指 -/
-    finger : Finger
   /-- 転がり終わるのを待つ -/
   state Settling has Timed where
     /-- 面 -/
@@ -110,19 +91,17 @@ machine Phase where
   /-- 選択中を動かす -/
   transition regard (_c : Choosing) (focus : LevelId) : Choosing := { focus }
   /-- 面を始める -/
-  transition begin (_c : Choosing) (level : LevelId) : Playing := { play := .start level, finger := .up .release }
-  /-- 指を動かす -/
-  transition feel (p : Playing) (finger : Finger) : Playing := { p with finger }
+  transition begin (_c : Choosing) (level : LevelId) : Playing := { play := .start level }
   /-- かたむける -/
   transition tilt (p : Playing) (turn : Turn) : Playing | Settling :=
     match turn with
     | .still => .playing p
-    | .ongoing play => .playing { p with play }
+    | .ongoing play => .playing { play }
     | .ended level board ending wait => .settling { level, board, ending, left := wait }
   /-- 一手もどす -/
-  transition undo (p : Playing) : Playing := { play := p.play.undo.getD p.play, finger := .up .release }
+  transition undo (p : Playing) : Playing := { play := p.play.undo.getD p.play }
   /-- やりなおす -/
-  transition restart (p : Playing) : Playing := { play := .start p.play.level, finger := .up .release }
+  transition restart (p : Playing) : Playing := { play := .start p.play.level }
   /-- 面を選びに戻る -/
   transition leave (p : Playing) : Choosing := { focus := p.play.level }
   /-- 落ち着く -/
@@ -132,13 +111,13 @@ machine Phase where
     | none, .solved moves => .cleared { level := s.level, board := s.board, moves }
     | none, .fell before => .lost { board := s.board, before }
   /-- 次の面か、もう一度 -/
-  transition begin (_c : Cleared) (level : LevelId) : Playing := { play := .start level, finger := .up .release }
+  transition begin (_c : Cleared) (level : LevelId) : Playing := { play := .start level }
   /-- 面を選びに戻る -/
   transition leave (c : Cleared) : Choosing := { focus := c.level }
   /-- 落とす前にもどす -/
-  transition takeBack (l : Lost) : Playing := { play := l.before, finger := .up .release }
+  transition takeBack (l : Lost) : Playing := { play := l.before }
   /-- やりなおす -/
-  transition restart (l : Lost) : Playing := { play := .start l.before.level, finger := .up .release }
+  transition restart (l : Lost) : Playing := { play := .start l.before.level }
   /-- 面を選びに戻る -/
   transition leave (l : Lost) : Choosing := { focus := l.before.level }
 

@@ -29,7 +29,7 @@ stage signal (s : @& Scene names) (toll : @& Toll names) (settled : @& Settled) 
     ++ match o with | .ongoing _ => #[] | .levelUp .. => #[.levelUp] | .dead _ => #[.dead]
 
 /-- 1ステップ -/
-flow stepBattle : Input → Battle → Rand (Outcome × Array Cue) :=
+flow stepBattle : Action → Battle → Rand (Outcome × Array Cue) :=
   move → strike → suffer → turnOver → judge → signal
 
 def stepPhase (p : Phase) (i : Input) : Rand (Phase × Array Cue) := do
@@ -38,14 +38,16 @@ def stepPhase (p : Phase) (i : Input) : Rand (Phase × Array Cue) := do
     | some .start => (.playing s.begin, #[.start])
     | none => (.title s, #[])
   | .playing s =>
-    let (o, cues) ← stepBattle i s.battle
+    let (o, cues) ← stepBattle i.withoutScreen s.battle
     return ((s.advance o).any, cues)
   | .dealing s => return (s.deal.any, #[])
   | .choosing s => return match s.screen.pressed i with
     | some (.act pick) => (.playing (s.choose pick), #[.choose])
     | some (.look view) => (.choosing (s.regard view), #[])
     | none => (.choosing s, #[])
-  | .over s => return if i.pressed .confirm || i.pressed .fire || i.pressed .click then (.title s.retry, #[]) else (.over s, #[])
+  | .over s => return match s.screen.pressed i with
+    | some .retry => (.title s.retry, #[])
+    | none => (.over s, #[])
 
 @[export game_init] def init (seed : UInt32) : World := { rng := ⟨seed⟩, phase := .title .boot, effects := {} }
 

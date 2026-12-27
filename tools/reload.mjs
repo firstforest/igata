@@ -29,7 +29,14 @@ tuning Tuning where
   /-- 広さ -/
   width : 0 .. 9 := 3
 `),
-  Base: file(['Game.Tuning'], `def limit : Nat := 8
+  Actions: file(['Igata'], `/-- 操作 -/
+actions Action where
+  /-- 歩く -/
+  walk : Move := arrows, wasd
+  /-- もどす -/
+  undo : Press := keyZ, backspace
+`),
+  Base: file(['Game.Tuning', 'Game.Actions'], `def limit : Nat := 8
 
 abbrev Life := { n : Nat // n < limit }
 
@@ -223,6 +230,7 @@ def table`)) },
   { name: 'simpの付け外し', change: swap('Base', '@[simp] theorem', 'theorem'), wrong: ['Ward1', 'simp'] },
   { name: '名前の指す先', change: both(swap('Base', 'def spare', 'def Use.spare'), swap('Use', 'open Igata', 'open Igata Use')), },
   { name: 'variable', change: swap('Use', '(extra : Nat)', '(extra : String)'), wrong: ['Use', ''] },
+  { name: '操作', change: swap('Actions', 'backspace', 'backspace\n  /-- 戻る -/\n  back : Press := escape') },
   { name: 'つまみ', change: swap('Tuning', '広さ -/\n  width : 0 .. 9 := 3', '広さ -/\n  width : 0 .. 9 := 3\n  /-- 重さ -/\n  weight : 0 .. 9 := 1') },
   { name: 'ファイルを足す', change: files => swap('Step', 'grow step1', 'grow more')(swap('Step', 'import Game.World', 'import Game.World\nimport Game.More')({ ...files, More: file(['Game.Base'], 'def more : Nat := 3') })) },
   { name: 'ほかのファイルで使う記法', change: both(swap('Base', 'macro "seven"', 'infixl:65 " +++ " => Nat.add\n\nmacro "seven"'), swap('Use', ':= seven', ':= seven +++ 1')) },
@@ -267,6 +275,11 @@ def table`)) },
   { name: 'モデルから色を使う', change: beforeTotal('def lone : Color := 7') },
   { name: '欄の表示名が無い', change: swap('Ward1', '  /-- 命 -/\n', ''), wrong: ['Ward1', 'Game.Ward1.life'] },
   { name: '遷移の表示名が無い', change: swap('Use', '  /-- 点ける -/\n', ''), wrong: ['Use', 'Game.Lamp.Dark.light'] },
+  { name: '操作の表示名が無い', change: swap('Actions', '  /-- もどす -/\n', ''), wrong: ['Actions', '表示名'] },
+  { name: '無い入力を使う', change: swap('Actions', 'keyZ', 'keyZed'), wrong: ['Actions', '`keyZed` という入力は無い'] },
+  { name: '1つの入力を2つの操作に使う', change: swap('Actions', 'keyZ', 'keyW'), wrong: ['Actions', '`keyW` は、もう `walk`'] },
+  { name: 'はらいで歩く', change: swap('Actions', 'wasd', 'swipe'), wrong: ['Actions', '`swipe` は `Move` に割り当てられない'] },
+  { name: '入力の中身を読む', change: beforeTotal('def raw (i : Input) : UInt32 := i.held'), wrong: ['Use', 'Igata.Input'] },
   { name: 'つまみの表示名が無い', change: swap('Tuning', '  /-- 広さ -/\n', ''), wrong: ['Tuning', 'Game.Tuning.width'] },
   { name: 'モデルに加えた型の表示名が無い', before: beforeTotal('structure Plain where\n  one : Nat := 1\nderiving Repr'), change: swap('World', 'where\n', 'where\n  /-- 札 -/\n  plain : Plain := {}\n'), wrong: ['Use', 'Game.Plain'] },
 ];

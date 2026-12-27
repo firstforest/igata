@@ -5,33 +5,12 @@ open Igata
 
 variable [Tuning]
 
-def swiped (v : Vec2) : Option Dir :=
-  if v.len < swipeLength.val then none
-  else if v.x.abs > v.y.abs then some (if v.x < 0 then .left else .right)
-  else some (if v.y < 0 then .up else .down)
-
-def Finger.sense (f : Finger) (i : Input) : Finger × Option Dir :=
-  let down := i.isDown .click
-  let lifted : Finger := .up .release
-  match f with
-  | .up u => (if i.pressed .click then .down (u.touch i.pointer) else .up u, none)
-  | .down d => match swiped (i.pointer - d.start) with
-    | some dir => (if down then .swept d.sweep else lifted, some dir)
-    | none => (if down then .down d else lifted, none)
-  | .swept s => (if down then .swept s else lifted, none)
-
-def arrow (i : Input) : Option Dir :=
-  if i.isDown .click then none else (Listed.all : Array Dir).find? (i.pressed ·.key)
-
 def stepPlaying (p : Phase.Playing) (i : Input) : Phase × Array Cue :=
-  match p.screen.pressed i with
-  | some .undo => (.playing p.undo, if p.play.past.isEmpty then #[] else #[.undo])
-  | some .restart => (.playing p.restart, #[.start])
-  | some .leave => (.choosing p.leave, #[.leave])
-  | none =>
-    let (finger, dir) := p.finger.sense i
-    let p := p.feel finger
-    match dir <|> arrow i with
+  match p.screen.receive i with
+  | .act .undo => (.playing p.undo, if p.play.past.isEmpty then #[] else #[.undo])
+  | .act .restart => (.playing p.restart, #[.start])
+  | .act .leave => (.choosing p.leave, #[.leave])
+  | .rest action => match action.tilt with
     | none => (.playing p, #[])
     | some dir => let (turn, cues) := takeTurn dir p.play; ((p.tilt turn).any, cues)
 

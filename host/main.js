@@ -1,4 +1,4 @@
-import { Runtime, Session, tuningValues, withinRange } from './core.js';
+import { Runtime, Session, held, tuningValues, withinRange } from './core.js';
 import { Screen, W, H } from './gl.js';
 import { Speaker } from './audio.js';
 
@@ -12,28 +12,32 @@ function fit() {
 }
 if (query.has('shot')) screen.resize(W, H); else new ResizeObserver(fit).observe($('stage'));
 
-const bits = { ArrowLeft: 1, KeyA: 1, ArrowRight: 2, KeyD: 2, ArrowUp: 4, KeyW: 4, ArrowDown: 8, KeyS: 8, Space: 16, Pointer: 512, Enter: 32, Digit1: 64, Digit2: 128, Digit3: 256, Numpad1: 64, Numpad2: 128, Numpad3: 256 };
 const down = new Set(), tapped = new Set(); let pointer = { x: W / 2, y: H / 2 };
 const typing = e => e.target instanceof HTMLInputElement && e.target.type !== 'range';
 addEventListener('keydown', e => {
   speaker.wakeOnUserGesture(); if (typing(e) || e.ctrlKey || e.metaKey) return;
-  if (e.code in bits) { down.add(e.code); tapped.add(e.code); if (e.target === document.body || e.target === canvas || e.code.startsWith('Arrow')) e.preventDefault(); return; }
+  const code = e.code.replace('Numpad', 'Digit');
+  if (session?.actions.some(c => c.signals.includes(code))) { if (!e.repeat) stopSwipe(); down.add(code); tapped.add(code); if (e.target === document.body || e.target === canvas || e.code.startsWith('Arrow')) e.preventDefault(); return; }
   const act = { KeyP: 'toggle', Comma: 'prev', Period: 'next', KeyB: 'back', KeyL: 'loop' }[e.code]; if (act && !e.repeat || act === 'prev' || act === 'next') $(act).click();
 });
-addEventListener('keyup', e => down.delete(e.code)); addEventListener('blur', () => down.clear());
+addEventListener('keyup', e => down.delete(e.code.replace('Numpad', 'Digit'))); addEventListener('blur', () => down.clear());
 const aim = e => { const r = canvas.getBoundingClientRect(); pointer = { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; };
-let touch = null; const stick = new Set();
+let grip = null; const stick = new Set(), STICK_LENGTH = 14, SWIPE_LENGTH = 24;
 function drag(e) {
-  if (touch?.id !== e.pointerId) return; const x = e.clientX - touch.x, y = e.clientY - touch.y; stick.clear(); if (Math.hypot(x, y) < 14) return;
-  const a = Math.abs(x), b = Math.abs(y); if (a > b * 0.41) stick.add(x > 0 ? 'KeyD' : 'KeyA'); if (b > a * 0.41) stick.add(y > 0 ? 'KeyS' : 'KeyW');
+  if (grip?.id !== e.pointerId) return; const x = e.clientX - grip.x, y = e.clientY - grip.y, a = Math.abs(x), b = Math.abs(y), across = x > 0 ? 'Right' : 'Left', along = y > 0 ? 'Down' : 'Up';
+  if (!grip.swiped && Math.hypot(x, y) >= SWIPE_LENGTH) { grip.swiped = true; tapped.add(`Swipe${a > b ? across : along}`); }
+  stick.clear(); if (!grip.finger || Math.hypot(x, y) < STICK_LENGTH) return;
+  if (a > b * 0.41) stick.add(`Drag${across}`); if (b > a * 0.41) stick.add(`Drag${along}`);
 }
-const lift = () => { touch = null; stick.clear(); down.delete('Pointer'); };
+const stopSwipe = () => { if (grip) grip.swiped = true; };
+const release = () => { grip = null; stick.clear(); down.delete('Pointer'); };
 canvas.addEventListener('pointermove', e => { aim(e); drag(e); });
 canvas.addEventListener('pointerdown', e => {
-  if (e.pointerType === 'touch') { touch = { id: e.pointerId, x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); }
-  speaker.wakeOnUserGesture(); aim(e); canvas.focus(); down.add('Pointer'); tapped.add('Pointer'); });
-addEventListener('pointerup', lift); addEventListener('pointercancel', lift);
-function read() { let held = 0; for (const k of [...down, ...stick, ...tapped]) held |= bits[k]; tapped.clear(); return { held, ...pointer }; }
+  aim(e); grip = screen.overPressArea(pointer) ? null : { id: e.pointerId, x: e.clientX, y: e.clientY, finger: e.pointerType === 'touch', swiped: false }; canvas.setPointerCapture(e.pointerId);
+  speaker.wakeOnUserGesture(); canvas.focus(); down.add('Pointer'); tapped.add('Pointer'); });
+addEventListener('pointerup', e => { drag(e); release(); }); addEventListener('pointercancel', release);
+function read() { const now = held(session.actions, new Set([...down, ...stick, ...tapped])); tapped.clear(); return { held: now, ...pointer }; }
+const nextInput = () => { if (session.live) return read(); tapped.clear(); return null; };
 
 const arrivalWaiters = [];
 const arrived = () => arrivalWaiters.splice(0).forEach(f => f());
@@ -43,7 +47,7 @@ function guard(f) {
     crashed = true; pause(true); session.recover(); report([{ text: `計算が止まりました。最後の控えに戻して止めています。\n${e.message}` }], stopped); $('busy').hidden = true; arrived(); return false;
   }
 }
-function pause(on) { paused = on; $('toggle').textContent = on ? '▶' : '⏸'; $('toggle').title = on ? '動かす(P)' : '止める(P)'; }
+function pause(on) { paused = on; if (!on) tapped.clear(); $('toggle').textContent = on ? '▶' : '⏸'; $('toggle').title = on ? '動かす(P)' : '止める(P)'; }
 let before = performance.now(), debt = 0, average = 0;
 function frame(now) {
   requestAnimationFrame(frame); if (!session?.state) return;
@@ -54,7 +58,7 @@ function frame(now) {
   while (debt >= STEP - 0.5) {
     debt -= STEP;
     if (loop && session.tick >= loop.to) { session.seek(loop.from); }
-    const input = session.live ? read() : null, t = performance.now();
+    const input = nextInput(), t = performance.now();
     if (guard(() => { session.step(input); return true; }) === false) break;
     average = average * 0.95 + (performance.now() - t) * 0.05; stepped = true;
     if (session.game.cueCount()) speaker.play(session.sounds());
@@ -62,11 +66,12 @@ function frame(now) {
   if (stepped) { guard(paint); status(); }
 }
 function chase() {
+  tapped.clear();
   const done = guard(() => session.seek(session.goal, 24)); if (crashed) return;
   $('busy').hidden = done; $('busy').textContent = `記録を再生しています ${(session.tick / 60).toFixed(0)} / ${((session.goal ?? session.tick) / 60).toFixed(0)}秒`;
   if (done) { before = performance.now(); guard(paint); status(); arrived(); }
 }
-const go = tick => new Promise(ok => { const done = guard(() => session.seek(tick, 24)); if (done) { guard(paint); status(); ok(); } else if (session.goal === undefined) ok(); else arrivalWaiters.push(ok); });
+const go = tick => new Promise(ok => { tapped.clear(); const done = guard(() => session.seek(tick, 24)); if (done) { guard(paint); status(); ok(); } else if (session.goal === undefined) ok(); else arrivalWaiters.push(ok); });
 
 let slow = 0;
 function status() {
@@ -77,7 +82,7 @@ function status() {
 
 $('toggle').onclick = () => { crashed = false; pause(!paused); };
 $('prev').onclick = () => { pause(true); go(session.tick - 1); };
-$('next').onclick = () => { pause(true); guard(() => { session.step(session.live ? read() : null); paint(); }); status(); };
+$('next').onclick = () => { pause(true); guard(() => { session.step(nextInput()); paint(); }); status(); };
 $('seek').oninput = e => { pause(true); go(+e.target.value); };
 $('back').onclick = () => { go(session.tick - 180); pause(false); };
 $('cut').onclick = () => { setLoop(null); session.cut(); pause(false); status(); canvas.focus(); };
@@ -100,6 +105,8 @@ function showKnobs() {
     l.append(k.label, o, i); return l;
   }));
 }
+const spoken = { arrows: '矢印', wasd: 'WASD', drag: '指でずらす', swipe: 'はらう', escape: 'Esc' };
+const showActions = () => $('actions').replaceChildren(...session.actions.filter(a => !/\.(right|up|down)$/.test(a.name)).flatMap(a => [['dt', a.label], ['dd', a.sources.map(s => spoken[s] ?? s.replace(/^(key|digit)/, '').replace(/^./, c => c.toUpperCase())).join('、')]].map(([tag, words]) => { const e = document.createElement(tag); e.textContent = words; return e; })));
 const post = (url, body) => fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
 $('store').onclick = () => post('/tuning', changed);
 $('defaults').onclick = () => { changed = {}; apply(); showKnobs(); };
@@ -138,7 +145,7 @@ async function update(m) {
   knobs = m.knobs; if (!session.values || tuningSolved) changed = { ...m.tuning }; dropOutOfRange();
   const at = session.log.length ? session.tick : 0;
   const kept = await session.load(m.code, bytes, m.fingerprint, tuningValues(knobs, changed));
-  crashed = false; if (m.edition !== edition || trouble.game.title !== stopped) report([]); reportTuning(m.tuningProblem); showKnobs();
+  crashed = false; if (m.edition !== edition || trouble.game.title !== stopped) report([]); reportTuning(m.tuningProblem); showKnobs(); showActions();
   if (!kept && at) await go(at);
   else if (loop && !m.quiet) session.seek(loop.from);
   shown = m.id; edition = m.edition; guard(paint); await painted();
@@ -160,7 +167,7 @@ async function start() {
     canvas.toBlob(b => fetch('/shot', { method: 'POST', headers: { 'content-type': 'image/png' }, body: b })); return;
   }
   if (!alone) {
-    const left = sessionStorage[recordOfThisGame()]; if (left) { const d = JSON.parse(left); if (d.ticks) { session.open({ ...d, tuning: null }); await go(d.ticks); } }
+    const left = sessionStorage[recordOfThisGame()]; if (left) { const d = JSON.parse(left); if (d.ticks && d.actions) { session.open({ ...d, tuning: null }); await go(d.ticks); } }
     setInterval(stash, 2000); addEventListener('pagehide', stash);
     const es = new EventSource('/events');
     es.onmessage = e => { const m = JSON.parse(e.data); if (m.game && m.game !== game) return location.reload(); inOrder(async () => {

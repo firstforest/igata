@@ -1,6 +1,6 @@
 # ゲーム内の画面の書き方
 
-見本は `games/mure/Game/Screen.lean`。`Ui Pick` は、起こせる操作が `Pick` だけの画面。`Look` は `s.screen.draw`、`Step` は `s.screen.pressed i` を呼ぶ。演出の見え方は `Look` だけが渡す。
+見本は `games/mure/Game/Screen.lean`。`Ui Pick` は、起こせる操作が `Pick` だけの画面。`Look` は `s.screen.draw`、`Step` は `s.screen.pressed i` か、残りの操作も使うなら `s.screen.receive i` を呼ぶ。演出の見え方は `Look` だけが渡す。
 
 | 部品 | すること |
 |---|---|
@@ -8,8 +8,10 @@
 | `row`、`column` | 横、縦に並べる |
 | `frame` | 大きさの決まった枠。中身は真ん中に縦に並ぶ |
 | `picture 大きさ fun 中心 => …` | 決まった大きさの場所に、ゲームの絵を描く |
-| `button 操作 キー` | 中身の場所のクリックか、`キー` で押せる。`.click` を入れると、どこをクリックしても押せる |
-| `onKey 操作 キー` | 中身のどの部品よりも先に、`キー` を受ける |
+| `button 操作` | 中身の場所のクリックで押せる。`(focused := true)` なら「決める」でも押せる |
+| `shortcut 操作 キー` | `button` に、[actions.md](actions.md)の `Press` の操作を足す。キーの名前は `Shortcuts.key` で出す |
+| `anywhere 操作` | どこをクリックしても、「決める」でも押せる |
+| `onMove fun 向き => 操作` | 「選択を動かす」を、中身のどの部品よりも先に受ける |
 | `posed 見え方` | 中身を動かす。中は押せない。書き方は[motion.md](motion.md) |
 
 - 押せる場所を字体で変えないため、文字の幅は字数で見積もる。`button` には `frame` を入れる。
