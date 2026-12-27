@@ -1,6 +1,7 @@
 import { Runtime, Session, held, tuningValues, withinRange } from './core.js';
 import { Screen, W, H } from './gl.js';
 import { Speaker } from './audio.js';
+import { spokenInput } from './shape.js';
 
 const $ = id => document.getElementById(id), canvas = $('canvas'), query = new URLSearchParams(location.search);
 const STEP = 1000 / 60, screen = new Screen(canvas), speaker = new Speaker();
@@ -105,8 +106,7 @@ function showKnobs() {
     l.append(k.label, o, i); return l;
   }));
 }
-const spoken = { arrows: '矢印', wasd: 'WASD', drag: '指でずらす', swipe: 'はらう', escape: 'Esc' };
-const showActions = () => $('actions').replaceChildren(...session.actions.filter(a => !/\.(right|up|down)$/.test(a.name)).flatMap(a => [['dt', a.label], ['dd', a.sources.map(s => spoken[s] ?? s.replace(/^(key|digit)/, '').replace(/^./, c => c.toUpperCase())).join('、')]].map(([tag, words]) => { const e = document.createElement(tag); e.textContent = words; return e; })));
+const showActions = () => $('actions').replaceChildren(...session.actions.filter(a => !/\.(right|up|down)$/.test(a.name)).flatMap(a => [['dt', a.label], ['dd', a.sources.map(spokenInput).join('、')]].map(([tag, words]) => { const e = document.createElement(tag); e.textContent = words; return e; })));
 const post = (url, body) => fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
 $('store').onclick = () => post('/tuning', changed);
 $('defaults').onclick = () => { changed = {}; apply(); showKnobs(); };

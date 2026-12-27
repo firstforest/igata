@@ -22,7 +22,7 @@ export function crossings() {
   const names = new RegExp(`games/(${games().join('|')})\\b`);
   return engine().flatMap(f => fs.readFileSync(path.join(root, f), 'utf8').split('\n').flatMap((line, i) => {
     const imported = f.endsWith('.lean') && line.match(/^(?:public |meta )*import (?:all )?(\S+)/)?.[1];
-    const bad = imported && !/^(Igata|Inside|Serve|Lean|Init|Std)(\.|$)/.test(imported) ? `${imported} を読み込んでいる` : line.match(names) ? `ゲーム ${line.match(names)[1]} を名指ししている` : null;
+    const bad = imported && !/^(Igata|Inside|Gives|Serve|Lean|Init|Std)(\.|$)/.test(imported) ? `${imported} を読み込んでいる` : line.match(names) ? `ゲーム ${line.match(names)[1]} を名指ししている` : null;
     return bad ? [`${f}:${i + 1} エンジンが${bad}`] : [];
   }));
 }

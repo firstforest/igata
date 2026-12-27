@@ -78,7 +78,7 @@ async function buildParts(log) {
     }
     newest = Math.max(newest, mtime(olean));
   }
-  for (const m of ['Inside', 'Serve']) {
+  for (const m of ['Inside', 'Gives', 'Serve']) {
     const src = at('tools', `${m}.lean`), olean = path.join(lib, `${m}.olean`);
     if (!fresh || Math.max(newest, mtime(src)) > mtime(olean)) await run(tool('lean'), ['-o', olean, src], { env: leanEnv });
     newest = mtime(olean);

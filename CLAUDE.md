@@ -52,7 +52,7 @@ mise igata same --game 名前 --hold walk.left --tick 2600   # 再生が一致�
 
 - 規則を変えない整理では、`same` の指紋が前後で同じことを確かめる。
 - 規則を足したり直したりしたら、筋書きも足す。型で防げることは書かない。書き方は[docs/test.md](docs/test.md)。
-- モデルを変えたら、`model.md` の差分も見て、一緒にコミットする。
+- モデルを変えたら、`model.md` の差分も見て、一緒にコミットする。PRの本文には `mise igata diff` の結果を貼る。
 - 見た目は `shot`、`host/` と操作は `page`(出てきた絵を必ず見る)、速さは `bench --game mure --set maxFoes=10000,spawnCount=200,spawnEvery=1` で確かめる。
 - 反映の仕組み(`tools/Serve.lean`、`tools/Inside.lean`、`tools/patch.mjs`、`host/core.js` の読み込み)を変えたら、`node igata.mjs reload` を通す。
 - `tools/Serve.lean` を触る前に[docs/reload.md](docs/reload.md)、Leanの版を上げる前に[docs/lean-upgrade.md](docs/lean-upgrade.md)を読む。
