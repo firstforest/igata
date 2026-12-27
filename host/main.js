@@ -31,8 +31,8 @@ function drag(e) {
 }
 const stopSwipe = () => { if (grip) grip.swiped = true; };
 const press = { Pointer(e) { down.add('Pointer'); tapped.add('Pointer'); grip = screen.overPressArea(pointer) ? null : { id: e.pointerId, x: e.clientX, y: e.clientY, finger: e.pointerType === 'touch', swiped: false }; }, RightButton() { down.add('RightButton'); tapped.add('RightButton'); } };
-const lift = { Pointer() { grip = null; stick.clear(); down.delete('Pointer'); }, RightButton() { down.delete('RightButton'); } }, release = () => { lift.Pointer(); lift.RightButton(); };
-function followButtons(e) { for (const [name, bit] of [['Pointer', 1], ['RightButton', 2]]) if (!!(e.buttons & bit) !== down.has(name)) (e.buttons & bit ? press : lift)[name](e); }
+const lift = { Pointer() { grip = null; stick.clear(); down.delete('Pointer'); }, RightButton() { down.delete('RightButton'); } }, release = () => { pushed = 0; lift.Pointer(); lift.RightButton(); };
+let pushed = 0; function followButtons(e) { const turned = e.buttons ^ pushed; pushed = e.buttons; for (const [name, bit] of [['Pointer', 1], ['RightButton', 2]]) if (turned & bit) (e.buttons & bit ? press : lift)[name](e); }
 canvas.addEventListener('pointermove', e => { aim(e); drag(e); if (e.pointerType === 'mouse' && canvas.hasPointerCapture(e.pointerId)) followButtons(e); });
 canvas.addEventListener('pointerdown', e => {
   aim(e); canvas.setPointerCapture(e.pointerId); speaker.wakeOnUserGesture(); canvas.focus();
