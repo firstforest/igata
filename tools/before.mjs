@@ -12,7 +12,8 @@ const isAncestor = (a, b) => { try { git('merge-base', '--is-ancestor', a, b); r
 export function forkPoint(since) {
   const commits = [commitOf(since), /^(HEAD|@)/.test(since) ? null : commitOf(`origin/${since}`)].filter(Boolean); if (!commits.length) throw new Error(`比べる相手 ${since} が、Gitにありません`);
   const forks = commits.flatMap(c => { try { return [git('merge-base', 'HEAD', c).trim()]; } catch { return []; } }); if (!forks.length) throw new Error(`${since} と、共通の元がありません`);
-  return forks.reduce((a, b) => isAncestor(a, b) ? b : a);
+  const head = commitOf('HEAD'), behind = forks.filter(f => f !== head);
+  return behind.length ? behind.reduce((a, b) => isAncestor(a, b) ? b : a) : head;
 }
 
 export const nameOfCommit = commit => git('log', '-1', '--format=%h %s', commit).trim();
