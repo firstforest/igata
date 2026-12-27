@@ -31,29 +31,37 @@ machine Door where
 
 ### 状態からほかの駒を指す
 
-`machine` に名簿を渡すと、状態の欄に `Ref` を書けます。
+`machine` に名簿を渡すと、状態の欄に `Ref` を書けます。相手が消えた時の片付け方を、欄ごとに `lost` で書きます。無いとエラーになります。
 
 ```lean
-/-- 務め -/
-machine Duty (foes : Array Nat) where
+/-- 護衛 -/
+machine Duty (allies foes : Array Nat) where
   /-- 守る -/
   state Guard
   /-- 追う -/
   state Chase where
     /-- 狙う敵 -/
-    target : Ref foes
+    target : Ref foes, lost => Guard
+  /-- かばう -/
+  state Cover where
+    /-- 守る相手 -/
+    ward : Ref allies, lost => Chase { target }
+    /-- 狙う敵 -/
+    target : Ref foes, lost => Guard
+    /-- 当たった相手 -/
+    struck : Array (Ref foes), lost => forget
   /-- 立つ -/
   entry stand : Guard := {}
-  /-- 命じられて追う -/
-  entry pursue (target : Ref foes) : Chase := { target }
-  /-- 見失う -/
-  lost lose (_c : Chase) : Guard := {}
 ```
 
-- `lost` は、指す相手が消えた時の遷移です。`Ref` を持つ状態に無いと、エラーになります。行き先は `|` で並べられ、`gone` も書けます。
-- 群れを減らした後は、`duty.follow remap` で新しい名簿へ移します。移し忘れも、別の名簿で移すのも、型エラーです。名簿が2つなら、`remap` も同じ順に2つ渡します。
-- `Option (Ref foes)` は `none` になり、`Array (Ref foes)` は消えた相手だけが抜けます。どちらも状態は変わらず、`lost` は要りません。
-- `lost` が受け取る状態の `Ref` は、古い名簿のものです。新しい状態へは入れられません。
+| 書き方 | 相手が消えると | 書ける欄 |
+|---|---|---|
+| `lost => 状態 { … }` | その状態へ移る。`{ … }` では、ほかの欄を名前で使える。欄の無い状態なら省ける | `Ref` |
+| `lost => gone` | 自分も消える。`follow` の結果が `Option` になる | `Ref` |
+| `lost => forget` | `Array` からは抜け、`Option` は `none` になる | `Array (Ref …)`、`Option (Ref …)` |
+
+- 相手が2つとも消えた時は、上の欄から片付けます。移った先の状態でも、消えた相手の `lost` が続けて働きます。行き先が一回りする書き方はエラーです。
+- 群れを減らした後は、`duty.follow alliesRemap foesRemap` で新しい名簿へ移します。移し忘れも、別の名簿で移すのも、型エラーです。
 - `Ref` を包む自作の型は、`型名.follow` を書くと欄に使えます。相手が消えると続けられない型は、結果を `Option` にします。
 
 ## 種類をまたぐ性質の書き方

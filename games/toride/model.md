@@ -33,7 +33,7 @@ stateDiagram-v2
   [*] --> Game_Duty_March : 命じられて進む
   Game_Duty_March --> Game_Duty_Guard : 着いた
   [*] --> Game_Duty_Chase : 命じられて追う
-  Game_Duty_Chase --> Game_Duty_Guard : 見失う
+  Game_Duty_Chase --> Game_Duty_Guard : 狙う敵が消える
 ```
 
 ### 作る所(Forge)

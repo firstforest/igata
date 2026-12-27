@@ -99,7 +99,7 @@ machine Duty (foes : Array Nat) where
   /-- 追う -/
   state Chase where
     /-- 狙う敵 -/
-    target : Ref foes
+    target : Ref foes, lost => Guard
   /-- 立つ -/
   entry stand : Guard := {}
   /-- 命じられて進む -/
@@ -108,8 +108,6 @@ machine Duty (foes : Array Nat) where
   transition arrive (_m : March) : Guard := {}
   /-- 命じられて追う -/
   entry pursue (target : Ref foes) : Chase := { target }
-  /-- 見失う -/
-  lost lose (_c : Chase) : Guard := {}
 
 /-- 兵種 -/
 inductive Arms

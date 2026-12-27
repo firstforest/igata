@@ -106,19 +106,24 @@ deriving Repr
 const swap = (name, from, to) => files => { if (!files[name].includes(from)) throw new Error(`${name} に「${from}」が無い`); return { ...files, [name]: files[name].replace(from, () => to) }; };
 const both = (...fs) => files => fs.reduce((x, f) => f(x), files);
 const computing = what => both(swap('Use', 'def total', `def lone : Nat := ${what}\n\ndef total`), swap('Look', '+ total', '+ total + lone'));
-const chasing = lost => `/-- 務め -/
+const chasing = (one, many) => `/-- 務め -/
 machine Duty (foes : Array Nat) where
   /-- 休む -/
   state Rest
+  /-- また追う -/
+  state Again where
+    /-- 相手 -/
+    target : Ref foes, lost => Rest
   /-- 追う -/
   state Chase where
     /-- 相手 -/
-    target : Ref foes
+    target : Ref foes${one}
+    /-- 当たった相手 -/
+    struck : Array (Ref foes)${many}
   /-- 始め -/
   entry rest : Rest := {}
   /-- 狙う -/
-  entry hunt (target : Ref foes) : Chase := { target }
-${lost}`;
+  entry hunt (target : Ref foes) : Chase := { target, struck := #[] }`;
 const beforeTotal = code => swap('Use', 'def total', `${code}\n\ndef total`);
 const saving = both(beforeTotal('/-- 札 -/\nstructure Plain where\n  /-- 1 -/\n  one : Nat := 1\nderiving Repr, Savable'), swap('World', 'where\n', 'where\n  /-- 札 -/\n  kept : Records Plain := .blank\n'), swap('World', 'end Game', 'saves World.kept\nend Game'), swap('Look', '+ total)', '+ total) ++ saved w'));
 const each = f => files => Object.keys(files).filter(n => /^Ward/.test(n)).reduce((x, n) => f(n)(x), files);
@@ -277,11 +282,13 @@ def table`)) },
   { name: '同じファイルで状態を書き換える', change: beforeTotal('def lone (l : Lamp.Lit) : Lamp.Lit := { l with oil := 1 }'), wrong: ['Use', '状態 Game.Lamp.Lit'] },
   { name: 'opaqueで状態を作る', change: beforeTotal('opaque lone : Lamp.Lit := { oil := 1 }'), wrong: ['Use', '状態 Game.Lamp.Lit'] },
   { name: 'ほかのmachineの遷移の中で状態を作る', change: beforeTotal('/-- 棚 -/\nmachine Shelf where\n  /-- 有 -/\n  state Full where\n    /-- 灯り -/\n    lamp : Lamp.Lit\n  /-- 置く -/\n  entry fill : Full := { lamp := { oil := 1 } }'), wrong: ['Use', '状態 Game.Lamp.Lit'] },
-  { name: '名簿を受け取るmachine', change: both(beforeTotal(chasing('  /-- 見失う -/\n  lost lose (_c : Chase) : Rest := {}\n')), beforeTotal('def moved (m : @& Crowd.Remap old new) (d : Duty old) : Duty new := d.follow m')) },
-  { name: '見失った時の行き先を書かない', change: beforeTotal(chasing('')), wrong: ['Use', '`lost`'] },
-  { name: '見失った相手を指し続ける', change: beforeTotal(chasing('  /-- 見失う -/\n  lost lose (c : Chase) : Chase := { target := c.target }\n')), wrong: ['Use', 'Ref'] },
-  { name: '見失う遷移の表示名が無い', change: beforeTotal(chasing('  lost lose (_c : Chase) : Rest := {}\n')), wrong: ['Use', 'Game.Duty.Chase.lose'] },
-  { name: '名簿を受け取る状態を外で作る', change: beforeTotal(`${chasing('  /-- 見失う -/\n  lost lose (_c : Chase) : Rest := {}\n')}\n\ndef lone (r : Ref foes) : Duty.Chase foes := { target := r }`), wrong: ['Use', '状態 Game.Duty.Chase'] },
+  { name: '名簿を受け取るmachine', change: beforeTotal(`${chasing(', lost => Rest', ', lost => forget')}\n\ndef moved (m : @& Crowd.Remap old new) (d : Duty old) : Duty new := d.follow m`) },
+  { name: '相手が消えた時の行き先を変える', before: beforeTotal(chasing(', lost => Rest', ', lost => forget')), change: swap('Use', 'lost => Rest\n    /-- 当たった相手', 'lost => gone\n    /-- 当たった相手') },
+  { name: '相手が消えた時を書かない', change: beforeTotal(chasing('', ', lost => forget')), wrong: ['Use', '`target` の相手が消えた時'] },
+  { name: '列の相手が消えた時を書かない', change: beforeTotal(chasing(', lost => Rest', '')), wrong: ['Use', '`struck` の相手が消えた時'] },
+  { name: '消えた相手を、次の状態でも指す', change: beforeTotal(chasing(', lost => Again { target }', ', lost => forget')), wrong: ['Use', '`target` の相手は消えた'] },
+  { name: '相手が消えた時の行き先が回る', change: beforeTotal(chasing(', lost => Chase { target := struck, struck }', ', lost => forget')), wrong: ['Use', '一回り'] },
+  { name: '名簿を受け取る状態を外で作る', change: beforeTotal(`${chasing(', lost => Rest', ', lost => forget')}\n\ndef lone (r : Ref foes) : Duty.Again foes := { target := r }`), wrong: ['Use', '状態 Game.Duty.Again'] },
   { name: '状態を読む', change: beforeTotal('deriving instance Repr, BEq for Lamp.Lit\n\ndef lone (l : Lamp.Lit) : Nat := l.oil') },
   { name: '群れの中の配列を読む', change: beforeTotal('def lone (c : Crowd names Nat) : Array Nat := c.items'), wrong: ['Use', 'Igata.Crowd.items'] },
   { name: '参照の番号を読む', change: beforeTotal('def lone (r : Ref names) : Nat := r.index'), wrong: ['Use', 'Igata.Ref.index'] },

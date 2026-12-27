@@ -24,9 +24,11 @@ initialize machineExt : SimplePersistentEnvExtension Machine (Array Machine) ←
 
 def machines (env : Environment) : Array Machine := machineExt.getState env
 
+syntax lostClause := ", " &"lost" " => " ident (ppSpace Lean.Parser.Term.structInst)?
+syntax stateField := modelField (lostClause)?
 declare_syntax_cat machineItem (behavior := both)
-syntax (docComment)? &"state " ident (hasTraits)? (&" where" manyIndent(ppLine modelField))? : machineItem
-syntax transitionKind := &"transition " <|> &"entry " <|> &"lost "
+syntax (docComment)? &"state " ident (hasTraits)? (&" where" manyIndent(ppLine stateField))? : machineItem
+syntax transitionKind := &"transition " <|> &"entry "
 syntax (docComment)? transitionKind ident (ppSpace bracketedBinder)* " : " sepBy1(ident, " | ") Lean.Parser.Command.declValSimple : machineItem
 syntax (docComment)? "machine " ident (ppSpace bracketedBinder)* &" where" manyIndent(ppLine machineItem) : command
 
@@ -45,7 +47,7 @@ private def hidden (xs : Array Ident) : CommandElabM (Array (TSyntax ``bracketed
 
 private inductive Following
   | unchanged
-  | always (go : Term)
+  | always (forgets : Bool) (go : Term)
   | whileThere (go : Term)
 
 private partial def following (remaps : Array (Expr × Ident)) (type : Expr) : MetaM Following := do
@@ -55,8 +57,8 @@ private partial def following (remaps : Array (Expr × Ident)) (type : Expr) : M
   let inside (t : Expr) (always whileThere : Term → MetaM Term) : MetaM Following := do
     match ← following remaps t with
     | .unchanged => return .unchanged
-    | .always go => return .always (← always go)
-    | .whileThere go => return .always (← whileThere go)
+    | .always forgets go => return .always forgets (← always go)
+    | .whileThere go => return .always true (← whileThere go)
   match type.getAppFnArgs with
   | (``Ref, #[roster]) => if let some m := remapOf roster then return .whileThere (← `(Crowd.Remap.current $m))
   | (``Option, #[t]) => return ← inside t (fun go => `(Option.map $go)) (fun go => `(fun x => Option.bind x $go))
@@ -64,96 +66,152 @@ private partial def following (remaps : Array (Expr × Ident)) (type : Expr) : M
   | (head, args) =>
     if let some info := (← getEnv).find? (head ++ `follow) then
       let go ← `($(mkIdent (`_root_ ++ head ++ `follow)) $((args.filterMap remapOf).map fun x => (⟨x.raw⟩ : Term))*)
-      return if info.type.getForallBody.isAppOf ``Option then .whileThere go else .always go
+      return if info.type.getForallBody.isAppOf ``Option then .whileThere go else .always false go
   throwError "`{type}` を、入れ替わった後の名簿へ移せない。`follow` を書く"
 
 private structure Loss where
-  name : Name
-  targets : Array (Option Name)
+  state : Name
+  field : Ident
+  goal : Ident
+  body : Term
 
-private def followState (full : Name) (rosters : Array Ident) (canVanish : Bool) (state : Ident) (loss : Option Loss) : CommandElabM Term := do
+private def Loss.lost (l : Loss) : Name := l.field.getId.appendAfter "Lost"
+
+private structure Roster where
+  owner : Ident
+  names : Array Ident
+  canVanish : Bool
+
+namespace Roster
+def before (r : Roster) : Array Ident := r.names.map (suffixed "Before")
+def remaps (r : Roster) : Array Ident := r.names.map (suffixed "Remap")
+def kept (r : Roster) (t : Term) : CommandElabM Term := if r.canVanish then `(some $t) else return t
+
+def define (r : Roster) (name : Name) (from_ : Name) (body : Term) : CommandElabM Unit := do
+  let now : Term ← `($r.owner $r.names*)
+  let result ← if r.canVanish then `(Option $now) else pure now
+  let remaps ← ((r.before.zip r.names).zip r.remaps).mapM fun ((old, new), remap) => `(bracketedBinder| ($remap : @& Crowd.Remap $old $new))
+  elabCommand (← `(command| def $(mkIdent name):ident $(← hidden (r.before ++ r.names)):bracketedBinder* $remaps:bracketedBinder* ($(mkIdent `s) : $(mkIdent from_) $r.before*) : $result := $body))
+end Roster
+
+private partial def namesRead (s : Syntax) : Array Syntax :=
+  if s.isIdent then #[s]
+  else if s.isOfKind ``Term.structInstField && !s[1].isNone then namesRead s[1]
+  else s.getArgs.flatMap namesRead
+
+private def Loss.define (r : Roster) (l : Loss) : CommandElabM Unit := do
+  let full := (← getCurrNamespace) ++ r.owner.getId
+  let own := r.owner.getId ++ l.state
+  let reads := namesRead l.body
+  let others := (getStructureFields (← getEnv) (full ++ l.state)).filter fun f => f != l.field.getId && reads.any (·.getId.getRoot == f)
+  if let some lost := reads.find? (·.getId.getRoot == l.field.getId) then
+    throwErrorAt lost "`{l.field.getId}` の相手は消えたので、行き先では使えない"
+  let short := own ++ l.lost
+  let body ← others.foldrM (init := l.body) fun f body => `(let $(mkIdent f):ident := $(mkIdent (`s ++ f)); $body)
+  withRef l.goal do elabCommand (← `(command| def $(mkIdent short):ident $(← hidden r.names):bracketedBinder* ($(mkIdent `s) : $(mkIdent own) $r.names*) : $(mkIdentFrom l.goal (r.owner.getId ++ l.goal.getId)) $r.names* := $body))
+
+private def followState (r : Roster) (losses : Array Loss) (state : Ident) (typed : Array Ident) : CommandElabM Unit := do
   let env ← getEnv
-  let name := full ++ state.getId
-  let kept (t : Term) : CommandElabM Term := if canVanish then `(some $t) else return t
+  let name := (← getCurrNamespace) ++ r.owner.getId ++ state.getId
   let fields := getStructureFields env name
   let ways ← liftTermElabM <| Meta.forallTelescope (getStructureCtor env name).type fun xs _ => do
-    let remaps := (xs.extract 0 rosters.size).zip (rosters.map (suffixed "Remap"))
-    (xs.extract rosters.size xs.size).mapM fun x => do following remaps (← Meta.inferType x)
-  let mut now : Array Term := #[]; let mut pointing : Array (Ident × Term) := #[]
+    let remaps := (xs.extract 0 r.names.size).zip r.remaps
+    (xs.extract r.names.size xs.size).mapM fun x => do following remaps (← Meta.inferType x)
+  let s := mkIdent `s
+  let mut now : Array Term := #[]; let mut pointing : Array (Ident × Term × Term) := #[]
   for f in fields, way in ways do
     let old : Term := ⟨mkIdent (`s ++ f)⟩
-    match way with
-    | .unchanged => now := now.push old
-    | .always go => now := now.push (← `($go $old))
-    | .whileThere go => now := now.push (mkIdent f); pointing := pointing.push (mkIdent f, ← `($go $old))
+    let loss := losses.find? fun l => l.state == state.getId && l.field.getId == f
+    let place : Syntax := ((typed.find? (·.getId == f)).map (·.raw)).getD state
+    match way, loss with
+    | .unchanged, none => now := now.push old
+    | .always false go, none => now := now.push (← `($go $old))
+    | .unchanged, some l | .always false _, some l => throwErrorAt l.goal "`{f}` に、消える相手はいない。`lost` は要らない"
+    | .always true go, some l =>
+      unless l.goal.getId == `forget do throwErrorAt l.goal "`{f}` は、相手が消えても空けられる。`lost => forget` と書く"
+      now := now.push (← `($go $old))
+    | .always true _, none => throwErrorAt place "`{f}` の相手が消えた時を書いていない。`, lost => forget` を付ける"
+    | .whileThere _, none => throwErrorAt place "`{f}` の相手が消えた時を書いていない。`, lost => 行き先の状態` か `, lost => gone` を付ける"
+    | .whileThere go, some l =>
+      if l.goal.getId == `forget then throwErrorAt l.goal "`{f}` は空にできないので、忘れられない。`Option` で包むか、行き先の状態を書く"
+      let away ← if l.goal.getId == `gone then `(none) else
+        `($(mkIdent (r.owner.getId ++ l.goal.getId ++ `follow)) $r.remaps* ($(mkIdent (r.owner.getId ++ state.getId ++ l.lost)) $s))
+      now := now.push (mkIdent f); pointing := pointing.push (mkIdent f, ← `($go $old), away)
   let names := fields.map Lean.mkIdent
-  let going ← kept (← `(.$(mkIdent (lower state.getId)):ident { $[$names:ident := $now],* }))
-  match pointing.isEmpty, loss with
-  | true, none => return going
-  | true, some loss => throwErrorAt state "`{state.getId}` は、相手が消えても続けられる。`lost {loss.name.getString!}` は要らない"
-  | false, none => throwErrorAt state "`{state.getId}` は、{"、".intercalate (pointing.toList.map fun (f, _) => s!"`{f.getId}`")} の相手が消えると続けられない。`lost` で、見失った時の行き先を書く"
-  | false, some loss =>
-    let lose := mkIdent (`_root_ ++ loss.name)
-    let next := mkIdent (`_root_ ++ loss.name ++ `Next)
-    let away ← match loss.targets with
-      | #[some only] => kept (← `(.$(mkIdent (lower only)):ident ($lose $(mkIdent `s))))
-      | targets => do
-        let ends ← targets.mapM fun
-          | none => `(Term.matchAltExpr| | .$(mkIdent `gone):ident => none)
-          | some t => do `(Term.matchAltExpr| | .$(mkIdent (lower t)):ident x => $(← kept (← `(.$(mkIdent (lower t)):ident x))))
-        `(match ($lose $(mkIdent `s) : $next $rosters*) with $ends:matchAlt*)
-    pointing.foldrM (init := going) fun (f, asked) going => `(match $asked:term with | some $f:ident => $going | none => $away)
+  let going ← r.kept (← `(.$(mkIdent (lower state.getId)):ident { $[$names:ident := $now],* }))
+  let body ← pointing.foldrM (init := going) fun (f, asked, away) going => `(match $asked:term with | some $f:ident => $going | none => $away)
+  r.define (r.owner.getId ++ state.getId ++ `follow) (r.owner.getId ++ state.getId) body
 
-private def defineFollow (m : Ident) (rosters states : Array Ident) (losses : Array (Name × Loss)) : CommandElabM Unit := do
-  let full := (← getCurrNamespace) ++ m.getId
-  let before := rosters.map (suffixed "Before")
-  let canVanish := losses.any (·.2.targets.contains none)
-  let s := mkIdent `s
-  let alts ← states.mapM fun state => do
-    let body ← followState full rosters canVanish state ((losses.find? (·.1 == state.getId)).map (·.2))
-    `(Term.matchAltExpr| | .$(mkIdent (lower state.getId)):ident $s:ident => $body)
-  let now : Term ← `($m $rosters*)
-  let result ← if canVanish then `(Option $now) else pure now
-  let remaps ← (before.zip rosters).mapM fun (old, new) => `(bracketedBinder| ($(suffixed "Remap" new) : @& Crowd.Remap $old $new))
-  elabCommand (← `(command| def $(mkIdent (m.getId ++ `follow)):ident $(← hidden (before ++ rosters)):bracketedBinder* $remaps:bracketedBinder* ($s : $m $before*) : $result :=
-    match $s:ident with $alts:matchAlt*))
+private def defineFollow (r : Roster) (states : Array (Ident × Array Ident)) (losses : Array Loss) : CommandElabM (Array Transition) := do
+  let moving := losses.filter fun l => l.goal.getId != `gone && l.goal.getId != `forget
+  let mut waiting := states
+  while !waiting.isEmpty do
+    let blocked (s : Ident) := moving.find? fun l => l.state == s.getId && waiting.any (·.1.getId == l.goal.getId)
+    let (later, ready) := waiting.partition fun (s, _) => (blocked s).isSome
+    if ready.isEmpty then
+      if let some l := later.findSome? fun (s, _) => blocked s then throwErrorAt l.goal "相手が消えた時の行き先が、一回りして終わらない"
+    for (s, _) in ready do for l in moving do if l.state == s.getId then l.define r
+    if (← get).messages.hasErrors then return #[]
+    for (s, typed) in ready do followState r losses s typed
+    if (← get).messages.hasErrors then return #[]
+    waiting := later
+  let full := (← getCurrNamespace) ++ r.owner.getId
+  let alts ← states.mapM fun (s, _) => do
+    `(Term.matchAltExpr| | .$(mkIdent (lower s.getId)):ident x => $(mkIdent (r.owner.getId ++ s.getId ++ `follow)) $r.remaps* x)
+  r.define (r.owner.getId ++ `follow) r.owner.getId (← `(match $(mkIdent `s):ident with $alts:matchAlt*))
+  (losses.filter (·.goal.getId != `forget)).mapM fun l => do
+    let source := full ++ l.state
+    let name := source ++ l.lost
+    let label := ((← findDocString? (← getEnv) (source ++ l.field.getId)).map (·.trimAscii.toString)).getD l.field.getId.toString
+    addDocStringCore name s!"{label}が消える"
+    return { name, source := some source, targets := #[if l.goal.getId == `gone then none else some (full ++ l.goal.getId)] }
 
 elab_rules : command
   | `($[$mdoc:docComment]? machine $m:ident $ps:bracketedBinder* where $items:machineItem*) => do
     let ns ← getCurrNamespace
     let full := ns ++ m.getId
     let rosters ← rostersOf ps
-    let before := rosters.map (suffixed "Before")
-    let applied (x : Ident) (to : Array Ident) : CommandElabM Term := if to.isEmpty then return ⟨x.raw⟩ else `($x $to*)
+    let applied (x : Ident) : CommandElabM Term := if rosters.isEmpty then return ⟨x.raw⟩ else `($x $rosters*)
     let mut states : Array Name := #[]
-    let mut stateNames : Array Ident := #[]
+    let mut stateFields : Array (Ident × Array Ident) := #[]
+    let mut losses : Array Loss := #[]
     let within (c : CommandElabM Unit) : CommandElabM Unit := do
       elabCommand (← `(namespace $m)); try c finally elabCommand (← `(end $m))
     for item in items do
-      if let `(machineItem| $[$doc:docComment]? state $s:ident $[$has:hasTraits]? $[where $fs:modelField*]?) := item then
+      if let `(machineItem| $[$doc:docComment]? state $s:ident $[$has:hasTraits]? $[where $given:stateField*]?) := item then
+        let mut fs : Array (TSyntax ``modelField) := #[]
+        for g in given.getD #[] do
+          let f : TSyntax ``modelField := ⟨g.raw[0]⟩
+          let named : Ident := ⟨f.raw[1]⟩
+          fs := fs.push f
+          if let some clause := g.raw[1].getArgs[0]? then
+            if rosters.isEmpty then throwErrorAt clause "`lost` を書けるのは、名簿を受け取る machine だけ"
+            let body : Term ← match clause[4].getArgs[0]? with
+              | some b => pure ⟨b⟩
+              | none => withRef clause[3] do return ⟨← `(Lean.Parser.Term.structInst| { })⟩
+            losses := losses.push { state := s.getId, field := named, goal := ⟨clause[3]⟩, body }
         let ids : Array Ident := match has with
           | some h => match h with | `(hasTraits| has $ids:ident,*) => ids.getElems | _ => #[]
           | none => #[]
         let ts ← findTraits ids
-        let fields := (← traitFields ids ts) ++ (← (fs.getD #[]).mapM fieldBinder)
+        let fields := (← traitFields ids ts) ++ (← fs.mapM fieldBinder)
         within do
           elabCommand (← `(command| $[$doc:docComment]? structure $s $ps:bracketedBinder* where private $(mkIdent `mk):ident :: $fields*))
           giveTraits s ps ids ts
-        stateNames := stateNames.push s
+        stateFields := stateFields.push (s, fs.map fun f => ⟨f.raw[1]⟩)
         states := states.push s.getId
     if states.isEmpty then throwErrorAt m "machine には state が1つ以上要る"
+    for l in losses do
+      unless l.goal.getId == `gone || l.goal.getId == `forget || states.contains l.goal.getId do
+        throwErrorAt l.goal "`{l.goal.getId}` は {m.getId} の状態ではない。`gone`、`forget`、状態のどれかを書く。状態: {states.toList}"
     let ctors ← states.mapM fun s => do
-      let c := mkIdent (lower s); let t ← applied (mkIdent (m.getId ++ s)) rosters
+      let c := mkIdent (lower s); let t ← applied (mkIdent (m.getId ++ s))
       `(Command.ctor| | $c:ident (state : $t))
     elabCommand (← `(command| $[$mdoc:docComment]? inductive $m $ps:bracketedBinder* where $ctors*))
     let mut transitions : Array Transition := #[]
-    let mut losses : Array (Name × Loss) := #[]
     for item in items do
       let `(machineItem| $[$doc:docComment]? $k:transitionKind $t:ident $bs:bracketedBinder* : $ds:ident|* $body:declValSimple) := item | continue
-      let kind := (k.raw.reprint.getD "").trimAscii
-      let isEntry := kind == "entry"
-      let isLost := kind == "lost"
-      if isLost && rosters.isEmpty then throwErrorAt k "`lost` を書けるのは、名簿を受け取る machine だけ"
+      let isEntry := ((k.raw.reprint.getD "").trimAscii == "entry")
       let mut targets : Array (Option Name) := #[]
       for d in ds.getElems do
         if d.getId == `gone then targets := targets.push none
@@ -165,10 +223,8 @@ elab_rules : command
           if source.isNone && states.contains ty.getId then source := some ty.getId
       if isEntry && source.isSome then throwErrorAt t "entry は状態を受け取れない。transition と書く"
       if !isEntry && source.isNone then throwErrorAt t "transition は、出発する状態を引数に取る"
-      if isLost && bs.size != 1 then throwErrorAt t "lost が受け取れるのは、見失う状態だけ"
-      if let some s := source then if isLost && losses.any (·.1 == s) then throwErrorAt t "`{s}` の `lost` は1つだけ"
       let bs ← bs.mapM fun b => return ⟨← b.raw.replaceM fun x => do
-        if x.isIdent && states.contains x.getId then return some (← applied ⟨x⟩ (if isLost then before else rosters)) else return none⟩
+        if x.isIdent && states.contains x.getId then return some (← applied ⟨x⟩) else return none⟩
       let t : Ident := match source with
         | some s => mkIdentFrom t (s ++ t.getId)
         | none => match ds.getElems with
@@ -176,22 +232,22 @@ elab_rules : command
           | _ => t
       let declName := full ++ t.getId
       let mut ret : Term := ⟨mkIdent `Unit⟩
-      if let #[some only] := targets then ret ← applied (mkIdent only) rosters
+      if let #[some only] := targets then ret ← applied (mkIdent only)
       else
         let next := mkIdent (t.getId ++ `Next)
         let cs ← targets.mapM fun
           | none => `(Command.ctor| | $(mkIdent `gone):ident)
-          | some s => do `(Command.ctor| | $(mkIdent (lower s)):ident (state : $(← applied (mkIdent s) rosters)))
+          | some s => do `(Command.ctor| | $(mkIdent (lower s)):ident (state : $(← applied (mkIdent s))))
         within do elabCommand (← `(command| inductive $next $ps:bracketedBinder* where $cs*))
-        ret ← applied next rosters
+        ret ← applied next
         unless targets.contains none do
           let alts ← targets.filterMapM fun tg => tg.mapM fun s => do
             let c := mkIdent (lower s)
             `(Term.matchAltExpr| | .$c:ident s => .$c:ident s)
           let any := mkIdent (t.getId ++ `Next ++ `any)
-          within do elabCommand (← `(command| def $any $(← hidden rosters):bracketedBinder* (n : $ret) : $(← applied (mkIdent full) rosters) := match n with $alts:matchAlt*))
+          within do elabCommand (← `(command| def $any $(← hidden rosters):bracketedBinder* (n : $ret) : $(← applied (mkIdent full)) := match n with $alts:matchAlt*))
       let errs := (← get).messages.hasErrors
-      within do elabCommand (← `(command| $[$doc:docComment]? def $t:ident $(← hidden (if isLost then before ++ rosters else rosters)):bracketedBinder* $bs:bracketedBinder* : $ret $body:declValSimple))
+      within do elabCommand (← `(command| $[$doc:docComment]? def $t:ident $(← hidden rosters):bracketedBinder* $bs:bracketedBinder* : $ret $body:declValSimple))
       let env ← getEnv
       let some info := env.find? declName | continue
       if !errs && (← get).messages.hasErrors then continue
@@ -201,8 +257,8 @@ elab_rules : command
           let c := declName ++ `Next ++ (match tg with | none => `gone | some s => lower s)
           unless used.contains c do throwErrorAt d "`{d.getId}` へ行くと宣言しているが、本体では一度も行かない"
       transitions := transitions.push { name := declName, source := source.map (full ++ ·), targets }
-      if let some s := source then if isLost then losses := losses.push (s, { name := declName, targets := targets.map (·.map fun t => .mkSimple t.getString!) })
-    if !rosters.isEmpty && !(← get).messages.hasErrors then defineFollow m rosters stateNames losses
+    if !rosters.isEmpty && !(← get).messages.hasErrors then
+      transitions := transitions ++ (← defineFollow { owner := m, names := rosters, canVanish := losses.any (·.goal.getId == `gone) } stateFields losses)
     modifyEnv (machineExt.addEntry · { name := full, states := states.map (full ++ ·), transitions })
 
 private partial def unprintable (top n : Name) : StateT (NameSet × Array Name) TermElabM Unit := do
