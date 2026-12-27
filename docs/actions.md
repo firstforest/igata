@@ -17,12 +17,27 @@ actions Action where
 | `Step` | `Option Dir`。押した瞬間の1方向 | `arrows`、`wasd`、`swipe` |
 | `Press` | `Bool`。押した瞬間か | `keyA`、`digit1`、`enter`、`space`、`backspace`、`escape`、`tab`、`shiftLeft`、`rightSide` など |
 | `Hold` | `Option Holding`。押した瞬間は `began`、押し続けている間は `going` | `Press` と同じ |
+| `Aim` | `Option Aimed`。押した瞬間は `began 場所`、押している間は `going 場所`。離すと無い | `pointer`、`rightButton` |
 
-`drag` は指を触れた所からずらしている間、`swipe` は指かマウスではらった時。どちらも、押せる部品の上から始めた時は起きない。`rightSide` は指が画面の右半分に触れている間で、使うゲームでは、右半分の指は `drag` と `swipe` にならない。数字はテンキーも含む。
+`drag` は指を触れた所からずらしている間、`swipe` は指かマウスではらった時。`rightSide` は指が画面の右半分に触れている間で、使うゲームでは、右半分の指は `drag` と `swipe` にならない。どれも、押せる部品の上から始めた時は起きない。数字はテンキーも含む。`pointer` は左ボタンか指、`rightButton` はマウスの右ボタン。`pointer` は、`drag`、`swipe`、`rightSide` と一緒には使えない。
 
 - `Action` は `tilt : Option Dir` と `undo : Bool` を持つ構造になる。規則は `Input` ではなく `Action` を受け取る。
 - 種類に合わない入力、無い入力、2つの操作に使った入力、表示名の無い操作は、型エラーになる。
 - 表示名と入力は、画面の右の「操作」に出る。
+
+## 場所を指す
+
+場所は画面の上の位置で届く。世界の位置には、描く時と同じ `Camera` で直す。
+
+```lean
+match action.order with
+| some (.began place) => march (camera.toWorld place)
+| _ => …
+```
+
+- 画面の枠やボタンの上で押し始めた時、`began` は届かない。範囲選択のような続く操作は、`began` で始まる状態を `machine` で持ち、始まっていない間の `going` は捨てる。
+- `camera.within 角 大きさ` は、世界の外を映さない所へ寄せる。`camera.sees 位置` は、画面に入るかを返す。
+- 指す場所の意味が変わるので、動かせるカメラは演出ではなく規則の側に置く。
 
 ## 画面との順
 

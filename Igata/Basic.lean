@@ -101,10 +101,16 @@ inductive UiKey
 inductive Holding | began | going
 deriving DecidableEq, Repr
 
+inductive Aimed
+  | began (place : Vec2)
+  | going (place : Vec2)
+deriving Repr
+
 structure Input where
   held : UInt32
   fresh : UInt32
   pointer : Vec2
+  covered : Bool := false
 deriving Repr, Inhabited
 
 @[export igata_input] private def Input.make (held fresh : UInt32) (x y : Float) : Input := { held, fresh, pointer := ⟨x, y⟩ }
@@ -124,6 +130,10 @@ def step (i : Input) (place : Nat) : Option Dir := (Listed.all : Array Dir).find
 def press (i : Input) (place : Nat) : Bool := i.starts (signal place)
 def hold (i : Input) (place : Nat) : Option Holding :=
   if i.starts (signal place) then some .began else if i.holds (signal place) then some .going else none
+def aim (i : Input) (place : Nat) : Option Aimed :=
+  if i.starts (signal place) && !i.covered then some (.began i.pointer)
+  else if i.holds (signal place) then some (.going i.pointer)
+  else none
 
 def bitsOf {α : Type} (bit : α → UInt32) (all : List α) : UInt32 := all.foldl (· ||| bit ·) 0
 
@@ -147,6 +157,7 @@ class Shortcuts (press : outParam Type) where
 
 class Holds (held : outParam Type) where
   bits : held → UInt32
+  pointed : UInt32
 
 def Input.withoutScreen {action : Type} [Actions action] (i : Input) : action := Actions.read i
 end Igata

@@ -22,6 +22,7 @@ mise igata test games/mure/replays/broken-3.json
 | 書き方 | すること |
 |---|---|
 | `wait n`、`hold [.walk .right] n`、`ui [.accept] n` | 何も押さず、ゲームの操作を、または画面の操作を押したまま、nステップ進める |
+| `aim .select [場所, 場所]`、`click 場所` | 指す操作で押し、場所を1ステップずつたどって離す。画面の部品を押す |
 | `waitFor "倒す" n fun world cues => …` | 1ステップ以上進め、起こるまで長くてnステップ待つ |
 | `expect a < b` | 成り立つか確かめる。破れたら両辺の値が出る |
 

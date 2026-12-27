@@ -29,17 +29,21 @@ function drag(e) {
   grip.signals = !grip.finger || Math.hypot(x, y) < STICK_LENGTH ? [] : [...a > b * 0.41 ? [`Drag${across}`] : [], ...b > a * 0.41 ? [`Drag${along}`] : []];
 }
 const stopSwipe = () => { for (const grip of grips.values()) grip.swiped = true; };
-const release = e => { touching.delete(e.pointerId); grips.delete(e.pointerId); if (!touching.size) down.delete('Pointer'); };
 const usesRightSide = () => session?.actions.some(a => a.signals.includes('RightSide'));
 function takeGrip(e) {
   if (screen.overPressArea(pointer)) return;
   const finger = e.pointerType === 'touch', right = finger && pointer.x > W / 2 && usesRightSide(), signals = right ? ['RightSide'] : [];
   grips.set(e.pointerId, { x: e.clientX, y: e.clientY, finger, right, swiped: false, signals }); for (const s of signals) tapped.add(s);
 }
-canvas.addEventListener('pointermove', e => { aim(e); drag(e); });
+const press = { Pointer(e) { touching.add(e.pointerId); down.add('Pointer'); tapped.add('Pointer'); takeGrip(e); }, RightButton() { down.add('RightButton'); tapped.add('RightButton'); } };
+const lift = { Pointer(e) { touching.delete(e.pointerId); grips.delete(e.pointerId); if (!touching.size) down.delete('Pointer'); }, RightButton() { down.delete('RightButton'); } };
+const release = e => { lift.Pointer(e); if (e.pointerType === 'mouse') { pushed = 0; lift.RightButton(); } };
+let pushed = 0; function followButtons(e) { const turned = e.buttons ^ pushed; pushed = e.buttons; for (const [name, bit] of [['Pointer', 1], ['RightButton', 2]]) if (turned & bit) (e.buttons & bit ? press : lift)[name](e); }
+canvas.addEventListener('pointermove', e => { aim(e); drag(e); if (e.pointerType === 'mouse' && canvas.hasPointerCapture(e.pointerId)) followButtons(e); });
 canvas.addEventListener('pointerdown', e => {
-  aim(e); touching.add(e.pointerId); takeGrip(e); canvas.setPointerCapture(e.pointerId);
-  speaker.wakeOnUserGesture(); canvas.focus(); down.add('Pointer'); tapped.add('Pointer'); });
+  aim(e); canvas.setPointerCapture(e.pointerId); speaker.wakeOnUserGesture(); canvas.focus();
+  if (e.pointerType === 'mouse') { pushed = 0; followButtons(e); } else press.Pointer(e); });
+canvas.addEventListener('contextmenu', e => { if (session?.actions.some(a => a.signals.includes('RightButton'))) e.preventDefault(); });
 addEventListener('pointerup', e => { drag(e); release(e); }); addEventListener('pointercancel', release);
 function read() { const now = held(session.actions, new Set([...down, ...[...grips.values()].flatMap(g => g.signals), ...tapped])); tapped.clear(); return { held: now, ...pointer }; }
 const nextInput = () => { if (session.live) return read(); tapped.clear(); return null; };
@@ -110,7 +114,7 @@ function showKnobs() {
     l.append(k.label, o, i); return l;
   }));
 }
-const spoken = { arrows: '矢印', wasd: 'WASD', drag: '指でずらす', swipe: 'はらう', rightSide: '右側にふれる', escape: 'Esc' };
+const spoken = { arrows: '矢印', wasd: 'WASD', drag: '指でずらす', swipe: 'はらう', rightSide: '右側にふれる', pointer: '指すか触れる', rightButton: '右ボタン', escape: 'Esc' };
 const showActions = () => $('actions').replaceChildren(...session.actions.filter(a => !/\.(right|up|down)$/.test(a.name)).flatMap(a => [['dt', a.label], ['dd', a.sources.map(s => spoken[s] ?? s.replace(/^(key|digit)/, '').replace(/^./, c => c.toUpperCase())).join('、')]].map(([tag, words]) => { const e = document.createElement(tag); e.textContent = words; return e; })));
 const post = (url, body) => fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
 $('store').onclick = () => post('/tuning', changed);
