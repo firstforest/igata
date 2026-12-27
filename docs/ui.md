@@ -10,6 +10,7 @@
 | `picture 大きさ fun 中心 => …` | 決まった大きさの場所に、ゲームの絵を描く |
 | `button 操作` | 中身の場所のクリックで押せる。`(focused := true)` なら「決める」でも押せる |
 | `shortcut 操作 キー` | `button` に、[actions.md](actions.md)の `Press` の操作を足す。キーの名前は `Shortcuts.key` で出す |
+| `pad fun 中心からの位置 => 操作` | `button` と同じで、押した場所も受け取る。地図など |
 | `anywhere 操作` | どこをクリックしても、「決める」でも押せる |
 | `onMove fun 向き => 操作` | 「選択を動かす」を、中身のどの部品よりも先に受ける |
 | `posed 見え方` | 中身を動かす。中は押せない。書き方は[motion.md](motion.md) |

@@ -3,7 +3,7 @@ namespace Igata
 
 structure Ui.Spot (Act : Type) where
   private mk ::
-  act : Act
+  act : (fromCenter : Vec2) → Act
   keys : UInt32
   center : Vec2
   size : Vec2
@@ -12,6 +12,7 @@ structure Ui.Placed (Act : Type) where
   private mk ::
   look : Draw Unit
   spots : Array (Ui.Spot Act)
+  solid : Array (Vec2 × Vec2) := #[]
 
 structure Ui.Part (Act : Type) where
   private mk ::
@@ -28,7 +29,7 @@ namespace Ui
 variable {Act Act' : Type}
 
 private def Placed.join (parts : Array (Placed Act)) : Placed Act :=
-  { look := parts.forM (·.look), spots := parts.flatMap (·.spots) }
+  { look := parts.forM (·.look), spots := parts.flatMap (·.spots), solid := parts.flatMap (·.solid) }
 
 private def add (p : Part Act) : Ui Act Unit := modify (·.push p)
 
@@ -69,65 +70,72 @@ def frame (size : Vec2) (fill edge : Color) (round : Float := 0) (inner : Ui Act
     let back : Draw Unit := do
       Draw.box center size fill round
       Draw.box center size edge round (outline := 2)
-    .join #[{ look := back, spots := #[] }, (line .down 0 inner).place center] }
+    .join #[{ look := back, spots := #[], solid := #[(center, size)] }, (line .down 0 inner).place center] }
 
 private def touchable (spot : Vec2 → Vec2 → Spot Act) (face : Ui Empty Unit) : Ui Act Unit :=
   let face := line .down 0 face
-  add { size := face.size, place center := { look := (face.place center).look, spots := #[spot center face.size] } }
+  add { size := face.size, place center := { look := (face.place center).look, spots := #[spot center face.size], solid := #[(center, face.size)] } }
+
+def pad (act : (fromCenter : Vec2) → Act) (face : Ui Empty Unit) : Ui Act Unit :=
+  touchable (fun center size => { act, keys := 0, center, size }) face
 
 private def acceptIf (focused : Bool) : UInt32 := if focused then UiKey.accept.bits else 0
 
 def button (act : Act) (face : Ui Empty Unit) (focused : Bool := false) : Ui Act Unit :=
-  touchable (fun center size => { act, keys := acceptIf focused, center, size }) face
+  touchable (fun center size => { act := fun _ => act, keys := acceptIf focused, center, size }) face
 
 def shortcut {press : Type} [Shortcuts press] (act : Act) (key : press) (face : Ui Empty Unit) (focused : Bool := false) : Ui Act Unit :=
-  touchable (fun center size => { act, keys := Shortcuts.bits key ||| acceptIf focused, center, size }) face
+  touchable (fun center size => { act := fun _ => act, keys := Shortcuts.bits key ||| acceptIf focused, center, size }) face
 
 def anywhere (act : Act) (face : Ui Empty Unit) : Ui Act Unit :=
-  touchable (fun center size => { act, keys := UiKey.accept.bits ||| Input.touch, center, size }) face
+  touchable (fun center size => { act := fun _ => act, keys := UiKey.accept.bits ||| Input.touch, center, size }) face
 
 def onMove (act : Dir → Act) (inner : Ui Act Unit) : Ui Act Unit :=
   let inner := line .down 0 inner
   add { size := inner.size, place center :=
-    let { look, spots } := inner.place center
-    { look, spots := (Listed.all : Array Dir).map (fun dir => { act := act dir, keys := (UiKey.move dir).bits, center, size := .zero }) ++ spots } }
+    let { look, spots, solid } := inner.place center
+    { look, solid, spots := (Listed.all : Array Dir).map (fun dir => { act := fun _ => act dir, keys := (UiKey.move dir).bits, center, size := .zero }) ++ spots } }
 
 def map (f : Act → Act') (inner : Ui Act Unit) : Ui Act' Unit :=
   let inner := line .down 0 inner
   add { size := inner.size, place center :=
-    let { look, spots } := inner.place center
-    { look, spots := spots.map fun { act, keys, center, size } => { act := f act, keys, center, size } } }
+    let { look, spots, solid } := inner.place center
+    { look, solid, spots := spots.map fun { act, keys, center, size } => { act := f ∘ act, keys, center, size } } }
 
 def posed (pose : Pose) (inner : Ui Act Unit) : Ui Act' Unit :=
   let inner := line .down 0 inner
-  add { size := inner.size, place center := { look := Draw.posed pose center (inner.place center).look, spots := #[] } }
+  add { size := inner.size, place center :=
+    let { look, solid, .. } := inner.place center
+    { look := Draw.posed pose center look, spots := #[], solid := if pose.hidden then #[] else solid.map fun (c, size) => (pose.apply center c, size * pose.scale) } }
 
 private def placed (ui : Ui Act Unit) : Placed Act := (line .down 0 ui).place Draw.center
 
 private def Spot.pressable (s : Spot Act) : Bool := s.size.x > 0 && s.keys &&& Input.touch == 0
 
 def draw (ui : Ui Act Unit) : Draw Unit := do
-  let { look, spots } := ui.placed
+  let { look, spots, .. } := ui.placed
   Draw.screen
   look
   for s in spots do if s.pressable then Draw.pressArea s.center s.size
 
-private def Spot.covers (s : Spot Act) (p : Vec2) : Bool :=
-  (p.x - s.center.x).abs < s.size.x / 2 && (p.y - s.center.y).abs < s.size.y / 2
+private def covers (center size p : Vec2) : Bool :=
+  (p.x - center.x).abs < size.x / 2 && (p.y - center.y).abs < size.y / 2
 
-def pressed (ui : Ui Act Unit) (i : Input) : Option Act :=
-  let spots := ui.placed.spots
-  let spot := spots.find? (i.starts ·.keys) <|>
-    if i.starts Input.touch then spots.find? (·.covers i.pointer) else none
-  spot.map (·.act)
+private def Placed.pressed (placed : Placed Act) (i : Input) : Option Act :=
+  let spot := placed.spots.find? (i.starts ·.keys) <|>
+    if i.starts Input.touch then placed.spots.find? fun s => covers s.center s.size i.pointer else none
+  spot.map fun s => s.act (i.pointer - s.center)
+
+def pressed (ui : Ui Act Unit) (i : Input) : Option Act := ui.placed.pressed i
 
 inductive Received (Act action : Type) where
   | act (act : Act)
   | rest (action : action)
 
 def receive {action : Type} [Actions action] (ui : Ui Act Unit) (i : Input) : Received Act action :=
-  match ui.pressed i with
+  let placed := ui.placed
+  match placed.pressed i with
   | some act => .act act
-  | none => .rest i.withoutScreen
+  | none => .rest { i with covered := placed.solid.any fun (center, size) => covers center size i.pointer }.withoutScreen
 end Ui
 end Igata

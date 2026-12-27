@@ -5,9 +5,8 @@ open Igata Draw
 
 variable [Tuning]
 
-def onScreen [Located α] (eye : Vec2) (a : α) : Bool :=
-  let p := Located.pos a
-  (p.x - eye.x).abs < 500 / zoom.val && (p.y - eye.y).abs < 290 / zoom.val
+def eyeOn (hero : Vec2) : Camera := { focus := hero, zoom }
+def onScreen [Located α] (eye : Vec2) (a : α) : Bool := (eyeOn eye).sees (Located.pos a) (margin := 20)
 
 def drawGround (eye : Vec2) : Draw Unit := do
   let gap := 80
@@ -126,7 +125,7 @@ def drawHero (b : Battle) : Draw Unit := do
 
 def drawBattle (b : Battle) (fx : Effects) : Draw Unit := do
   let eye := b.hero.pos
-  camera eye zoom
+  camera (eyeOn eye)
   drawGround eye
   for p in b.props.pools do drawPool p
   for g in b.props.gems do
