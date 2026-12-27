@@ -8,7 +8,7 @@ def bladePosition (h : Hero) (clock i : Nat) : Vec2 :=
 def nearestFrom (s : @& Scene names) (p : Vec2) (reach : Float) (struck : Array (Ref names)) : Option (Ref names) :=
   (s.nearBeforeMove.foldNear p reach (none : Option (Float × Ref names)) fun best r q =>
     let d := Vec2.dist2 p q
-    if struck.any (·.index == r.index) || best.any (fun b => b.1 < d || (b.1 == d && b.2.index < r.index)) then best else some (d, r)).map (·.2)
+    if struck.contains r || best.any (fun b => b.1 < d || (b.1 == d && b.2.isBefore r)) then best else some (d, r)).map (·.2)
 
 def thunderPath (s : @& Scene names) : Array (Ref names) :=
   if s.clock % 90 != 0 then #[] else
@@ -64,7 +64,7 @@ def Source.attack : Source → Attack names
   | .mending => fun s ledger =>
     s.foes.foldRef ledger fun ledger self e =>
       if e.mending s.clock then
-        s.nearBeforeMove.foldNear e.pos mendRadius ledger fun l r _ => if r.index = self.index then l else l.hit (.foe r) { mend := 3 }
+        s.nearBeforeMove.foldNear e.pos mendRadius ledger fun l r _ => if r == self then l else l.hit (.foe r) { mend := 3 }
       else ledger
 
 def strike (s : @& Scene names) : Blows names := .gather s Source.attack

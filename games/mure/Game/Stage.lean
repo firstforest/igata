@@ -39,7 +39,7 @@ instance : Inhabited (Ledger names) := ⟨.blank names⟩
 
 abbrev Attack (names : Array Nat) := @& Scene names → Ledger names → Ledger names
 
-def Blows.gather [Listed α] (scene : @& Scene names) (attack : α → Attack names) : Blows names :=
+def Blows.gather [Listed α] [Std.Commutative Hit.join] [Std.Associative Hit.join] (scene : @& Scene names) (attack : α → Attack names) : Blows names :=
   ((Listed.all : Array α).foldl (fun ledger a => attack a scene ledger) (Ledger.blank names)).blows
 
 @[inline] def Scene.everyoneNear [Inhabited β] (s : @& Scene names) (p : Vec2) (r : Float) (init : β) (f : β → Target names → Vec2 → β) : β :=

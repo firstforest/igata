@@ -28,6 +28,9 @@ theorem Hit.join_comm (a b : Hit) : a.join b = b.join a := by
 theorem Hit.join_assoc (a b c : Hit) : (a.join b).join c = a.join (b.join c) := by
   simp [join, Nat.add_assoc, Nat.max_assoc, Bool.or_assoc, Nudge.add_assoc]
 
+instance : Std.Commutative Hit.join := ⟨Hit.join_comm⟩
+instance : Std.Associative Hit.join := ⟨Hit.join_assoc⟩
+
 /-- 体力 -/
 structure Health where
   /-- いまの体力 -/

@@ -22,7 +22,7 @@ def spots : Glow → Array Vec2
 
 def positions (b : Battle) : Array Vec2 :=
   let p := b.props
-  #[b.hero.pos] ++ b.foes.items.map (·.pos) ++ p.shots.map (·.pos) ++ p.globs.map (·.pos) ++ p.spears.map (·.pos) ++ p.gems.map (·.pos)
+  #[b.hero.pos] ++ b.foes.filterMap (some ·.pos) ++ p.shots.map (·.pos) ++ p.globs.map (·.pos) ++ p.spears.map (·.pos) ++ p.gems.map (·.pos)
     ++ p.pools.map (·.pos) ++ p.fuses.map (·.pos) ++ p.dying.map (·.pos) ++ p.pops.map (·.pos) ++ p.glows.flatMap (spots ·.glow)
 
 def laws : Array Law := #[
@@ -49,9 +49,8 @@ def laws : Array Law := #[
         expect b.foes.size + b.kills = a.foes.size + a.kills + (b.nextName - a.nextName) }]
 
 def arena (foes : Array Enemy.Alive := #[]) (hero : Hero := .fresh) (pools : Array Pool := #[]) (gems : Array Gem := #[]) : World :=
-  let names := Array.range foes.size
   let battle : Battle := {
-    clock := 0, hero, names, foes := ⟨foes, by simp [names]⟩, props := { pools, gems }
+    clock := 0, hero, names := .range foes.size, foes := .numbered foes, props := { pools, gems }
     nextName := foes.size, cooldown := 30, kills := 0 }
   { rng := ⟨1⟩, phase := (Phase.Title.boot.begin.advance (.ongoing battle)).any }
 
@@ -102,7 +101,7 @@ def scenarios : Array Scenario := #[
     start := arena #[.spawn ⟨100, 0⟩ .bomb 1, grunt ⟨130, 0⟩ 100]
     script := do
       waitFor "爆ぜる" 120 fun _ cues => cues.contains .burst
-      expect (← battle).foes.items.any (·.burning) },
+      expect (← battle).foes.any (·.burning) },
   { name := "石を拾ってレベルが上がり、選ぶと戦いへ戻る"
     start := arena (gems := #[{ pos := .zero, worth := 8 }])
     script := do
