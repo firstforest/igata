@@ -4,7 +4,7 @@
 
 ```lean
 /-- 1ステップ -/
-flow stepBattle : Input → Battle → Rand (Outcome × Array Cue) :=
+flow stepBattle : Action → Battle → Rand (Outcome × Array Cue) :=
   move → strike → suffer → turnOver → judge → signal
 ```
 

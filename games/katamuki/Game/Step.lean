@@ -6,11 +6,11 @@ open Igata
 variable [Tuning]
 
 def stepPlaying (p : Phase.Playing) (i : Input) : Phase × Array Cue :=
-  match p.screen.pressed i with
-  | some .undo => (.playing p.undo, if p.play.past.isEmpty then #[] else #[.undo])
-  | some .restart => (.playing p.restart, #[.start])
-  | some .leave => (.choosing p.leave, #[.leave])
-  | none => match (Listed.all : Array Dir).find? (i.pressed ·.key) with
+  match p.screen.receive i with
+  | .act .undo => (.playing p.undo, if p.play.past.isEmpty then #[] else #[.undo])
+  | .act .restart => (.playing p.restart, #[.start])
+  | .act .leave => (.choosing p.leave, #[.leave])
+  | .rest action => match action.tilt with
     | none => (.playing p, #[])
     | some dir => let (turn, cues) := takeTurn dir p.play; ((p.tilt turn).any, cues)
 

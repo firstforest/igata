@@ -11,7 +11,6 @@ def gold : Color := 0xffd166
 def stone : Color := 0xa9a294
 
 def Tint.color : Tint → Color | .blue => blueColor | .red => redColor
-def Dir.vec : Dir → Vec2 | .left => ⟨-1, 0⟩ | .right => ⟨1, 0⟩ | .up => ⟨0, -1⟩ | .down => ⟨0, 1⟩
 
 structure Tiles where
   center : Vec2

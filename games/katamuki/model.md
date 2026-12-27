@@ -59,6 +59,7 @@ flowchart TD
 ```mermaid
 classDiagram
   class Game_World["世界"]
+  class Game_Action["遊びの操作"]
   class Game_Phase["場面"]
   class Game_Progress["解けた面"]
   class Game_Effects["演出"]
@@ -68,7 +69,6 @@ classDiagram
   class Game_Phase_Cleared["解けた"]
   class Game_Phase_Lost["玉を落とした"]
   class Game_Slide["転がった駒"]
-  class Game_Dir["向き"]
   class Game_Play["解いている途中"]
   class Game_Board["盤"]
   class Game_Ending["終わり方"]
@@ -87,7 +87,6 @@ classDiagram
   Game_Phase *-- "1" Game_Phase_Cleared
   Game_Phase *-- "1" Game_Phase_Lost
   Game_Effects *-- "*" Game_Slide : 転がっている駒
-  Game_Effects *-- "*" Game_Dir : かたむいた盤
   Game_Phase_Playing *-- "1" Game_Play : 解いている途中
   Game_Phase_Settling *-- "1" Game_Board : 終わりの盤
   Game_Phase_Settling *-- "1" Game_Ending : 終わり方
@@ -112,6 +111,13 @@ classDiagram
 - 場面: `Phase`
 - 解けた面: `Progress`
 - 演出: `Effects`
+
+### 遊びの操作(Action)
+
+- かたむける: `Option Dir`
+- 一手もどす: `Bool`
+- やりなおす: `Bool`
+- 面をえらぶ: `Bool`
 
 ### 場面(Phase)
 
@@ -163,13 +169,6 @@ classDiagram
 - 着いた升: `Spot`
 - 転がった先: `Fate`
 - 着くまで: `Pos`
-
-### 向き(Dir)
-
-- 左
-- 右
-- 上
-- 下
 
 ### 解いている途中(Play)
 

@@ -27,7 +27,7 @@ const help = `使い方: mise igata <命令>
   --game 名前      games/ の中のゲーム。1つしか無い時と、ゲームの中の記録を渡す時は省ける。check と test は、省くとすべてのゲームを確かめる
 
 記録は、画面の「記録を保存」でゲームの replays/ に入る。省くと、何も操作しないプレイになる。
-  --hold 名前,…    記録の代わりに、押し続ける操作を controls の名前で指定する
+  --hold 名前,…    記録の代わりに、押し続ける操作を actions の名前で指定する(例: walk.left)
   --seed N         乱数の種
 
 page の操作は「;」で並べる。例: mise igata page "tap enter; hold right 60; film 3 10"
@@ -45,12 +45,12 @@ async function project({ extra, level = 'good', game = chosen() } = {}) {
   const problem = r.ok ? p.tuningProblem : typeErrors(p); if (problem) { p.compiler.stop(); throw new Error(problem); }
   return p;
 }
-function record(controls) {
+function record(actions) {
   if (rest[0]) return JSON.parse(fs.readFileSync(rest[0], 'utf8'));
-  const n = +(opt.tick ?? 600), holding = (opt.hold ?? '').split(',').filter(Boolean), bitOf = name => controls.find(c => c.name === name)?.bit;
-  const unknown = holding.filter(name => !bitOf(name)); if (unknown.length) throw new Error(`操作 ${unknown.join('、')} は無い。--hold で選ぶ: ${controls.map(c => c.name).join('、')}`);
-  const held = holding.reduce((h, name) => h | bitOf(name), 0), by = signal => controls.find(c => c.signals.includes(signal))?.bit ?? 0, confirm = by('Enter'), chooseFirst = by('Digit1'), runs = [[10, 0, 480, 270], [2, confirm, 480, 270]]; for (let t = 12; t < n; t += 30) runs.push([28, held, 480, 270], [2, held | chooseFirst, 480, 270]);
-  return { seed: +(opt.seed ?? 1), ticks: n, controls: controls.map(c => c.name), runs };
+  const n = +(opt.tick ?? 600), holding = (opt.hold ?? '').split(',').filter(Boolean), bitOf = name => actions.find(c => c.name === name)?.bit;
+  const unknown = holding.filter(name => !bitOf(name)); if (unknown.length) throw new Error(`操作 ${unknown.join('、')} は無い。--hold で選ぶ: ${actions.map(c => c.name).join('、')}`);
+  const held = holding.reduce((h, name) => h | bitOf(name), 0), by = signal => actions.filter(c => c.signals.includes(signal)).reduce((h, c) => h | c.bit, 0), confirm = by('Enter'), chooseFirst = by('Digit1'), runs = [[10, 0, 480, 270], [2, confirm, 480, 270]]; for (let t = 12; t < n; t += 30) runs.push([28, held, 480, 270], [2, held | chooseFirst, 480, 270]);
+  return { seed: +(opt.seed ?? 1), ticks: n, actions: actions.map(c => c.name), runs };
 }
 async function session(p, tuning = {}) {
   const rt = await Runtime.load(fs.readFileSync(path.join(root, 'runtime/rt.wasm'))), s = new Session(rt);
@@ -68,7 +68,7 @@ function browser() {
 const commands = {
   async dev() { const d = await dev({ game: chooseGame(opt.game), port: +(opt.port ?? 5180) }); process.on('SIGINT', () => { d.stop(); process.exit(); }); },
   async check() { const bad = crossings(); if (bad.length) throw new Error(bad.join('\n')); for (const game of asked()) { const p = await project({ level: 'none', game }); p.compiler.stop(); console.log(`型の検査を通りました。図は ${inRoot(inGame(game, 'model.md'))} にあります。`); } },
-  run: () => headless(s => { const r = record(s.controls); s.open(r); s.seek(+(opt.tick ?? r.ticks)); console.log(s.dump().slice(0, +(opt.chars ?? 1e9))); console.error(`ステップ ${s.tick}  指紋 ${s.hash()}`); }),
+  run: () => headless(s => { const r = record(s.actions); s.open(r); s.seek(+(opt.tick ?? r.ticks)); console.log(s.dump().slice(0, +(opt.chars ?? 1e9))); console.error(`ステップ ${s.tick}  指紋 ${s.hash()}`); }),
   async test() {
     const count = (name, usual) => { const v = opt[name] ?? usual; if (!/^\d+$/.test(v) || +v < 1) throw new Error(`--${name} は、1以上の整数で書きます`); return +v; };
     const seed = +(opt.seed ?? 1), plays = count('plays', 40), ticks = count('tick', 3000); if (!Number.isInteger(seed)) throw new Error('--seed は、整数で書きます');
@@ -80,20 +80,20 @@ const commands = {
   },
   async reload() { if (!await reload()) process.exitCode = 1; },
   same: () => headless(s => {
-    const r = record(s.controls), n = +(opt.tick ?? r.ticks); s.open(r); s.seek(n); const a = s.hash(); s.seek(Math.max(0, n - 200)); s.seek(n); const b = s.hash(); s.restart(); s.seek(n); const c = s.hash();
+    const r = record(s.actions), n = +(opt.tick ?? r.ticks); s.open(r); s.seek(n); const a = s.hash(); s.seek(Math.max(0, n - 200)); s.seek(n); const b = s.hash(); s.restart(); s.seek(n); const c = s.hash();
     console.log(a === b && b === c ? `一致しました(${n}ステップ、指紋 ${a})` : `一致しません: 通し ${a} / 巻き戻し ${b} / 最初から ${c}`); if (a !== b || b !== c) process.exitCode = 1;
   }),
   async bench() {
     const tuning = Object.fromEntries((opt.set ?? '').split(',').filter(Boolean).map(s => { const [name, value] = s.split('='); return [name, +value]; }));
     await headless(s => {
-      const r = record(s.controls); s.open(opt.set ? { ...r, tuning: null } : r); const warm = Math.min(s.log.length - 1, 300); s.seek(warm); const t = [];
+      const r = record(s.actions); s.open(opt.set ? { ...r, tuning: null } : r); const warm = Math.min(s.log.length - 1, 300); s.seek(warm); const t = [];
       while (!s.live) { const a = performance.now(); s.step(); t.push(performance.now() - a); } t.sort((a, b) => a - b);
       const d = performance.now(); for (let i = 0; i < 50; i++) s.draw();
       console.log(`計算 中央 ${t[t.length >> 1].toFixed(2)} / 99% ${t[Math.floor(t.length * .99)].toFixed(2)} / 最大 ${t.at(-1).toFixed(2)} ミリ秒、描く命令作り ${((performance.now() - d) / 50).toFixed(2)} ミリ秒(${s.draw().length / 10}個)`);
     }, tuning);
   },
   async shot() {
-    const p = await project(), exe = browser(), out = path.resolve(opt.out ?? 'shot.png'), replay = record((await session(p)).controls);
+    const p = await project(), exe = browser(), out = path.resolve(opt.out ?? 'shot.png'), replay = record((await session(p)).actions);
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'igata-')); let child, web;
     try {
       const png = await new Promise((ok, no) => {

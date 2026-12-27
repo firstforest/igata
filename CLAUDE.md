@@ -21,7 +21,7 @@ Lean 4で書く、自分用の2Dブラウザゲームエンジン。始め方と
 - 1ステップは、`stage` で書いた段を `flow` に並べて作る。段は、引数で受け取った物だけを読む。順と受け渡しは `check` が見張る。
 - 当てる物は `system … in strike` に、種類をまたいで受ける規則は `Victim` と `withstand` に足す。書き方は[docs/step.md](docs/step.md)。
 - 押せる画面は `Ui 操作` の値で書き、描画と判定を同じ値から作る。座標で判定しない。書き方は[docs/ui.md](docs/ui.md)。
-- 使うキーと指の動きは、ゲームの `controls` に並べる。書き方は[docs/controls.md](docs/controls.md)。
+- 遊びの操作は、ゲームの `actions` に、することの名前で並べる。規則は `Input` ではなく `Action` を受け取る。書き方は[docs/actions.md](docs/actions.md)。
 - 見た目だけの動きは、経過から見え方を返す `Motion` か `Change` で書く。経過は演出(`Effects`)が持ち、`Battle` と規則には置かない。書き方は[docs/motion.md](docs/motion.md)。
 - 速さのための配列や番号は `Igata/` の中に隠し、`Crowd` と `Ref` の型を通して使う。`check` が見張る。
 - 型エラーを `sorry`、`partial` への逃げ、`!` 付きの取り出し、既定値で黙らせない。型かモデルを直す。既定値のほかは `check` が見張る。
@@ -47,7 +47,7 @@ GUIエディタ、他人向けの汎用機能、通信対戦。
 ```
 mise igata check                       # 型と、図の作り直し
 mise igata test                        # 筋書きと、いつでも成り立つこと
-mise igata same --game 名前 --hold left --tick 2600   # 再生が一致するか
+mise igata same --game 名前 --hold walk.left --tick 2600   # 再生が一致するか
 ```
 
 - 規則を変えない整理では、`same` の指紋が前後で同じことを確かめる。

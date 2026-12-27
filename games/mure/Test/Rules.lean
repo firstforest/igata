@@ -58,8 +58,6 @@ def battle : Script World Cue Battle := do
 def choosing : Script World Cue (Option Phase.Choosing) :=
   return match (← world).phase with | .choosing c => some c | _ => none
 
-def press (k : Key) : Input := { held := Input.mask k, fresh := Input.mask k, pointer := .zero }
-
 def grunt (pos : Vec2) (hp : Pos := 4) : Enemy.Alive := .spawn pos .grunt hp
 
 def scenarios : Array Scenario := #[
@@ -105,7 +103,7 @@ def scenarios : Array Scenario := #[
       waitFor "レベルが上がる" 2 fun _ cues => cues.any (· matches .levelUp)
       expect (← battle).hero.level.val = 2
       wait 30
-      hold [.one] 1
+      hold [.pickLeft] 1
       expect (← choosing).isNone
       let clock := (← battle).clock
       wait 1
@@ -114,64 +112,65 @@ def scenarios : Array Scenario := #[
     start := arena (gems := #[{ pos := .zero, worth := 8 }])
     script := do
       waitFor "レベルが上がる" 2 fun _ cues => cues.any (· matches .levelUp)
-      wait 24
-      hold [.one, .two, .three, .decide] 1
+      wait 23
+      hold [.pickLeft, .pickMiddle, .pickRight] 1
+      ui [.accept] 1
       expect (← world).phase matches .dealing _
       wait 1
-      hold [.three] 1
+      hold [.pickRight] 1
       expect (← world).phase matches .playing _ },
   { name := "選択中を動かして、決定で選ぶ"
     start := arena (gems := #[{ pos := .zero, worth := 8 }])
     script := do
       waitFor "レベルが上がる" 2 fun _ cues => cues.any (· matches .levelUp)
       wait 30
-      hold [.right] 1
+      ui [.move .right] 1
       wait 1
-      hold [.right] 1
+      ui [.move .right] 1
       expect (← choosing).any (·.view.focus == .c)
-      hold [.decide] 1
+      ui [.accept] 1
       expect (← choosing).isNone },
   { name := "説明を開いても、選択中は変わらない"
     start := arena (gems := #[{ pos := .zero, worth := 8 }])
     script := do
       waitFor "レベルが上がる" 2 fun _ cues => cues.any (· matches .levelUp)
       wait 30
-      hold [.right] 1
-      hold [.up] 1
+      ui [.move .right] 1
+      ui [.move .up] 1
       expect (← choosing).any fun c => c.view.focus == .b && c.view.detail matches .opened },
   { name := "選択中の札は、ポインタがどこにあってもSpaceで選べる"
     start := arena (gems := #[{ pos := .zero, worth := 8 }])
     script := do
       waitFor "レベルが上がる" 2 fun _ cues => cues.any (· matches .levelUp)
       wait 30
-      hold [.right] 1
+      ui [.move .right] 1
       wait 1
-      hold [.right] 1
+      ui [.move .right] 1
       let some c ← choosing | throw "選ぶ画面にいない"
-      expect c.screen.pressed (press .decide) matches some (.act .c) },
+      expect c.screen.pressed (.ui [.accept]) matches some (.act .c) },
   { name := "矢印と決定を同時に押すと、選ばずに選択中だけが動く"
     start := arena (gems := #[{ pos := .zero, worth := 8 }])
     script := do
       waitFor "レベルが上がる" 2 fun _ cues => cues.any (· matches .levelUp)
       wait 30
-      hold [.right, .decide] 1
+      ui [.move .right, .accept] 1
       expect (← choosing).any (·.view.focus == .b) },
   { name := "説明を開け閉めするボタンは、押しても同じ場所にある"
     start := arena (gems := #[{ pos := .zero, worth := 8 }])
     script := do
       waitFor "レベルが上がる" 2 fun _ cues => cues.any (· matches .levelUp)
       wait 30
-      let click : Input := { held := Input.touch, fresh := Input.touch, pointer := ⟨480, 388⟩ }
+      let click := Input.clicked ⟨480, 388⟩
       let some c ← choosing | throw "選ぶ画面にいない"
       expect c.screen.pressed click matches some (.look { detail := .opened, .. })
-      hold [.up] 1
+      ui [.move .up] 1
       let some c ← choosing | throw "選ぶ画面にいない"
       expect c.screen.pressed click matches some (.look { detail := .closed, .. }) },
   { name := "体力が尽きると負け、決定で題名へ戻る"
     start := arena #[grunt ⟨10, 0⟩ 1000]
     script := do
       waitFor "負ける" 1200 fun _ cues => cues.any (· matches .dead)
-      hold [.decide] 1
+      ui [.accept] 1
       expect (Phase.battle? (← world).phase).isNone }]
 
 def suite : Suite World Cue := { step, laws, scenarios }

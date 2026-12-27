@@ -71,18 +71,26 @@ def frame (size : Vec2) (fill edge : Color) (round : Float := 0) (inner : Ui Act
       Draw.box center size edge round (outline := 2)
     .join #[{ look := back, spots := #[] }, (line .down 0 inner).place center] }
 
-private def maskOf {κ : Type} [Controls κ] (keys : List κ) : UInt32 := keys.foldl (· ||| Input.mask ·) 0
-
-def button {κ : Type} [Controls κ] (act : Act) (keys : List κ) (face : Ui Empty Unit) : Ui Act Unit :=
+private def pressable (spot : Vec2 → Vec2 → Spot Act) (face : Ui Empty Unit) : Ui Act Unit :=
   let face := line .down 0 face
-  add { size := face.size, place center :=
-    { look := (face.place center).look, spots := #[{ act, keys := maskOf keys, center, size := face.size }] } }
+  add { size := face.size, place center := { look := (face.place center).look, spots := #[spot center face.size] } }
 
-def onKey {κ : Type} [Controls κ] (act : Act) (keys : List κ) (inner : Ui Act Unit) : Ui Act Unit :=
+private def acceptIf (focused : Bool) : UInt32 := if focused then UiKey.accept.bits else 0
+
+def button (act : Act) (face : Ui Empty Unit) (focused : Bool := false) : Ui Act Unit :=
+  pressable (fun center size => { act, keys := acceptIf focused, center, size }) face
+
+def shortcut {press : Type} [Shortcuts press] (act : Act) (key : press) (face : Ui Empty Unit) (focused : Bool := false) : Ui Act Unit :=
+  pressable (fun center size => { act, keys := Shortcuts.bits key ||| acceptIf focused, center, size }) face
+
+def anywhere (act : Act) (face : Ui Empty Unit) : Ui Act Unit :=
+  pressable (fun center size => { act, keys := UiKey.accept.bits ||| Input.touch, center, size }) face
+
+def onMove (act : Dir → Act) (inner : Ui Act Unit) : Ui Act Unit :=
   let inner := line .down 0 inner
   add { size := inner.size, place center :=
     let { look, spots } := inner.place center
-    { look, spots := #[{ act, keys := maskOf keys, center, size := .zero }] ++ spots } }
+    { look, spots := (Listed.all : Array Dir).map (fun dir => { act := act dir, keys := (UiKey.move dir).bits, center, size := .zero }) ++ spots } }
 
 def map (f : Act → Act') (inner : Ui Act Unit) : Ui Act' Unit :=
   let inner := line .down 0 inner
@@ -103,8 +111,17 @@ private def Spot.covers (s : Spot Act) (p : Vec2) : Bool :=
 
 def pressed (ui : Ui Act Unit) (i : Input) : Option Act :=
   let spots := ui.placed.spots
-  let spot := spots.find? (·.keys &&& i.fresh != 0) <|>
-    if i.touched then spots.find? (·.covers i.pointer) else none
+  let spot := spots.find? (i.starts ·.keys) <|>
+    if i.starts Input.touch then spots.find? (·.covers i.pointer) else none
   spot.map (·.act)
+
+inductive Received (Act action : Type) where
+  | act (act : Act)
+  | rest (action : action)
+
+def receive {action : Type} [Actions action] (ui : Ui Act Unit) (i : Input) : Received Act action :=
+  match ui.pressed i with
+  | some act => .act act
+  | none => .rest i.withoutScreen
 end Ui
 end Igata

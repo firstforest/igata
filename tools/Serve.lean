@@ -80,7 +80,7 @@ def trespasses (module : Name) (before env : Environment) (added : Array Constan
       out := out.push (placeOf env c.name, s!"{privateToUserName c.name} が、{what}")
   return out
 
-def typesClosedToGames : List Name := [`Igata.Crowd, `Igata.Ref, `Igata.Crowd.Remap, `Igata.Grid]
+def typesClosedToGames : List Name := [`Igata.Crowd, `Igata.Ref, `Igata.Crowd.Remap, `Igata.Grid, `Igata.Input]
 
 def opensClosedType (env : Environment) (n : Name) : Bool :=
   typesClosedToGames.contains n.getPrefix && (env.isConstructor n || env.isProjectionFn n || isCasesOnRecursor env n || isRecOnRecursor env n || n.getString! == "rec")
@@ -363,16 +363,16 @@ def modelJson (env : Environment) : IO Json := do
     let trans ← m.transitions.mapM fun t => do return Json.mkObj [("name", t.name.toString), ("label", toJson (← label env t.name)),
       ("from", toJson (t.source.map (·.toString))), ("to", toJson (t.targets.map fun x => x.map (·.toString)))]
     return Json.mkObj [("name", m.name.toString), ("label", toJson (← label env m.name)), ("states", toJson states), ("transitions", toJson trans)]
-  let types ← typesFrom env `Game [`Game.World] {} #[]
+  let types ← typesFrom env `Game [`Game.World, `Game.Action] {} #[]
   let stages ← (Igata.Model.stages env).mapM fun s => do
     let systems ← ((Igata.Model.systems env).filter (·.goal == s.name)).mapM fun x => return Json.mkObj [("name", x.name.toString), ("label", toJson (← label env x.name)), ("reads", toJson (x.reads.map (·.label)))]
     return Json.mkObj [("name", s.name.toString), ("label", toJson s.label), ("systems", toJson systems)]
   let flows := (Igata.Model.flows env).map fun f => Json.mkObj [("name", f.name.toString), ("label", toJson f.label), ("stages", toJson (f.stages.map (·.toString))),
     ("handovers", toJson (f.handovers.map fun h => Json.mkObj [("from", toJson (h.giver.map (·.toString))), ("to", toJson (h.taker.map (·.toString))), ("type", h.type)]))]
   let traits ← (Igata.Model.traits env).mapM fun t => do
-    let actions ← t.actions.mapM fun a => return Json.mkObj [("name", a.name.toString), ("label", toJson (← label env (t.name ++ a.name)))]
+    let deeds ← t.actions.mapM fun a => return Json.mkObj [("name", a.name.toString), ("label", toJson (← label env (t.name ++ a.name)))]
     let fields ← fieldsOf env `Game (t.name ++ `Self ++ `mk) (some (t.name ++ `Self))
-    return Json.mkObj [("name", t.name.toString), ("label", toJson (← label env t.name)), ("fields", toJson (fields.map fieldJson)), ("actions", toJson actions)]
+    return Json.mkObj [("name", t.name.toString), ("label", toJson (← label env t.name)), ("fields", toJson (fields.map fieldJson)), ("actions", toJson deeds)]
   return Json.mkObj [("machines", toJson machines), ("types", toJson types), ("traits", toJson traits), ("stages", toJson stages), ("flows", toJson flows), ("knobs", knobsJson (Igata.Model.knobs env))]
 
 def contract : List (Name × String) := [
@@ -381,7 +381,7 @@ def contract : List (Name × String) := [
   (`Game.look, "Game.Tuning → Game.World → FloatArray"),
   (`Game.heard, "Array Game.Cue → FloatArray"),
   (`Game.dump, "Game.World → String"),
-  (`Game.Key.listed, "Unit → String")]
+  (`Game.Action.listed, "Unit → String")]
 
 def testContract : List (Name × String) := [
   (`Test.scenario, "Game.Tuning → UInt32 → String"),
@@ -1038,7 +1038,7 @@ unsafe def finish (st : State) (fs : Files) (out : System.FilePath) (work : Work
   let parts := st.line.filterMap st.part
   let failed := parts.filter Part.failed
   if !failed.isEmpty then return (st, failure (← notesOf fs failed))
-  let missing := [`Game.World, `Game.Tuning, `Game.Key].filter fun n => (env.find? n).isNone
+  let missing := [`Game.World, `Game.Tuning, `Game.Action].filter fun n => (env.find? n).isNone
   let broken ← if missing.isEmpty then checkContract (contract ++ if st.foldersBesidesGame.contains "Test" then testContract else []) env else pure #[s!"{missing} が見つからない"]
   if !broken.isEmpty then return (st, failure (broken.map (note "" ·)))
   let mistaken := modelMistakes st env parts

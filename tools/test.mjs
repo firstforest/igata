@@ -6,8 +6,8 @@ import { Runtime, Session, tuningValues } from '../host/core.js';
 
 const HOLD_DIRECTION = 0.35, TAP_OTHERS = 0.03;
 
-function* fumble(seed, controls) {
-  const aims = c => c.signals.some(s => s.startsWith('Arrow')), steering = controls.filter(aims).map(c => c.bit), others = [1, ...controls.filter(c => !aims(c)).map(c => c.bit)];
+function* fumble(seed, actions) {
+  const aims = c => c.signals.some(s => s.startsWith('Arrow')), steering = actions.filter(aims).map(c => c.bit), others = [1, ...actions.filter(c => !aims(c)).map(c => c.bit)];
   let s = Math.imul(seed, 0x9E3779B1) >>> 0;
   const random = () => { s = (s + 0x6D2B79F5) >>> 0; let t = Math.imul(s ^ s >>> 15, s | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   for (; ;) {
@@ -50,7 +50,7 @@ export async function test(p, { replay, seed, plays, ticks, log = console.log })
   s.mustTune(values);
   const first = new Map(); let total = 0;
   for (let k = 0; k < plays && !crashed; k++) {
-    s.fresh(seed + k); const inputs = fumble(seed + k, s.controls);
+    s.fresh(seed + k); const inputs = fumble(seed + k, s.actions);
     while (s.tick < ticks) {
       const broken = stepAndFindBroken(inputs.next().value); total++; if (!broken) continue;
       const name = broken.split('\t')[0], known = first.get(name);

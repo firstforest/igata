@@ -182,9 +182,7 @@ def drawWorld (w : World) : Draw Unit := do
   | .over s =>
     drawBattle s.battle w.effects; drawHud s.battle
     rect .zero ⟨960, 540⟩ (ink.fade 0.7)
-    text "ちからつきた" ⟨480, 220⟩ 48 rose
-    text s!"たおした数 {s.battle.kills}" ⟨480, 290⟩ 24 paper
-    text "Enterか、クリックでもどる" ⟨480, 340⟩ 18 gold
+    s.screen.draw
 
 @[export game_draw] def look [Tuning] (w : World) : FloatArray := render (drawWorld w)
 end Game

@@ -17,7 +17,7 @@ const typing = e => e.target instanceof HTMLInputElement && e.target.type !== 'r
 addEventListener('keydown', e => {
   speaker.wakeOnUserGesture(); if (typing(e) || e.ctrlKey || e.metaKey) return;
   const code = e.code.replace('Numpad', 'Digit');
-  if (session?.controls.some(c => c.signals.includes(code))) { down.add(code); tapped.add(code); if (e.target === document.body || e.target === canvas || e.code.startsWith('Arrow')) e.preventDefault(); return; }
+  if (session?.actions.some(c => c.signals.includes(code))) { down.add(code); tapped.add(code); if (e.target === document.body || e.target === canvas || e.code.startsWith('Arrow')) e.preventDefault(); return; }
   const act = { KeyP: 'toggle', Comma: 'prev', Period: 'next', KeyB: 'back', KeyL: 'loop' }[e.code]; if (act && !e.repeat || act === 'prev' || act === 'next') $(act).click();
 });
 addEventListener('keyup', e => down.delete(e.code.replace('Numpad', 'Digit'))); addEventListener('blur', () => down.clear());
@@ -27,7 +27,7 @@ function drag(e) {
   if (grip?.id !== e.pointerId) return; const x = e.clientX - grip.x, y = e.clientY - grip.y, a = Math.abs(x), b = Math.abs(y), across = x > 0 ? 'Right' : 'Left', along = y > 0 ? 'Down' : 'Up';
   if (!grip.swiped && Math.hypot(x, y) >= SWIPE_LENGTH) { grip.swiped = true; tapped.add(`Swipe${a > b ? across : along}`); }
   stick.clear(); if (!grip.finger || Math.hypot(x, y) < STICK_LENGTH) return;
-  if (a > b * 0.41) stick.add(`Stick${across}`); if (b > a * 0.41) stick.add(`Stick${along}`);
+  if (a > b * 0.41) stick.add(`Drag${across}`); if (b > a * 0.41) stick.add(`Drag${along}`);
 }
 const release = () => { grip = null; stick.clear(); down.delete('Pointer'); };
 canvas.addEventListener('pointermove', e => { aim(e); drag(e); });
@@ -35,7 +35,7 @@ canvas.addEventListener('pointerdown', e => {
   grip = { id: e.pointerId, x: e.clientX, y: e.clientY, finger: e.pointerType === 'touch', swiped: false }; canvas.setPointerCapture(e.pointerId);
   speaker.wakeOnUserGesture(); aim(e); canvas.focus(); down.add('Pointer'); tapped.add('Pointer'); });
 addEventListener('pointerup', e => { drag(e); release(); }); addEventListener('pointercancel', release);
-function read() { const now = held(session.controls, new Set([...down, ...stick, ...tapped])); tapped.clear(); return { held: now, ...pointer }; }
+function read() { const now = held(session.actions, new Set([...down, ...stick, ...tapped])); tapped.clear(); return { held: now, ...pointer }; }
 
 const arrivalWaiters = [];
 const arrived = () => arrivalWaiters.splice(0).forEach(f => f());
@@ -102,8 +102,8 @@ function showKnobs() {
     l.append(k.label, o, i); return l;
   }));
 }
-const spoken = { Enter: 'Enter', Escape: 'Esc', Pointer: 'クリック', ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', StickLeft: '指を左へずらす', StickRight: '指を右へずらす', StickUp: '指を上へずらす', StickDown: '指を下へずらす', SwipeLeft: '左へはらう', SwipeRight: '右へはらう', SwipeUp: '上へはらう', SwipeDown: '下へはらう' };
-const showControls = () => $('controls').replaceChildren(...session.controls.flatMap(c => ['dt', 'dd'].map((tag, i) => { const e = document.createElement(tag); e.textContent = i ? c.signals.map(s => spoken[s] ?? s.replace(/^(Key|Digit)/, '')).join('、') : c.label; return e; })));
+const spoken = { Arrows: '矢印', Drag: '指でずらす', Swipe: 'はらう', Escape: 'Esc' };
+const showActions = () => $('actions').replaceChildren(...session.actions.filter(a => !/\.(right|up|down)$/.test(a.name)).flatMap(a => [['dt', a.label], ['dd', a.sources.map(s => spoken[s] ?? s.replace(/^(Key|Digit)/, '')).join('、')]].map(([tag, words]) => { const e = document.createElement(tag); e.textContent = words; return e; })));
 const post = (url, body) => fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
 $('store').onclick = () => post('/tuning', changed);
 $('defaults').onclick = () => { changed = {}; apply(); showKnobs(); };
@@ -142,7 +142,7 @@ async function update(m) {
   knobs = m.knobs; if (!session.values || tuningSolved) changed = { ...m.tuning }; dropOutOfRange();
   const at = session.log.length ? session.tick : 0;
   const kept = await session.load(m.code, bytes, m.fingerprint, tuningValues(knobs, changed));
-  crashed = false; if (m.edition !== edition || trouble.game.title !== stopped) report([]); reportTuning(m.tuningProblem); showKnobs(); showControls();
+  crashed = false; if (m.edition !== edition || trouble.game.title !== stopped) report([]); reportTuning(m.tuningProblem); showKnobs(); showActions();
   if (!kept && at) await go(at);
   else if (loop && !m.quiet) session.seek(loop.from);
   shown = m.id; edition = m.edition; guard(paint); await painted();

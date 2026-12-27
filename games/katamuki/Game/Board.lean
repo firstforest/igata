@@ -5,22 +5,6 @@ open Igata
 abbrev cols : Nat := 8
 abbrev rows : Nat := 6
 
-/-- 向き -/
-inductive Dir
-  /-- 左 -/
-  | left
-  /-- 右 -/
-  | right
-  /-- 上 -/
-  | up
-  /-- 下 -/
-  | down
-deriving DecidableEq
-
-instance : Listed Dir where
-  all := #[.left, .right, .up, .down]
-  complete d := by cases d <;> simp
-
 /-- 升 -/
 structure Spot where
   /-- 横 -/

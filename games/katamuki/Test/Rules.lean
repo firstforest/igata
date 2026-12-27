@@ -58,12 +58,13 @@ def shortestWay (level : LevelId) (atMost : Nat) : Option (List Dir) := Id.run d
     edge := next
   return none
 
-def tap (k : Key) : Script World Cue Unit := do hold [k] 1; wait 1
+def tap (action : Action.Held) : Script World Cue Unit := do hold [action] 1; wait 1
+def choose (key : UiKey) : Script World Cue Unit := do ui [key] 1; wait 1
 
 def solve (level : LevelId) : Script World Cue Unit := do
   let some way := shortestWay level 20 | throw "20手では解けない"
   expect way.length = level.level.shortest.val
-  for dir in way do tap dir.key
+  for dir in way do tap (.tilt dir)
   waitFor "解ける" 200 fun _ cues => cues.any (· matches .cleared)
   expect (← world).progress.bestOf level = some level.level.shortest
 
@@ -81,14 +82,14 @@ def scenarios : Array Scenario := (Array.finRange levelCount).map solvable ++ #[
   { name := "動かせない向きは、手数にならない"
     start := opened 0
     script := do
-      tap .left
-      tap .left
+      tap (.tilt .left)
+      tap (.tilt .left)
       expect (← playing).moves = 1 },
   { name := "もどすと、前の盤に戻る"
     start := opened 0
     script := do
       let before := letters (← playing).now.board
-      tap .left
+      tap (.tilt .left)
       expect letters (← playing).now.board ≠ before
       tap .undo
       expect letters (← playing).now.board = before
@@ -97,8 +98,8 @@ def scenarios : Array Scenario := (Array.finRange levelCount).map solvable ++ #[
     start := opened 3
     script := do
       let before := letters (← playing).now.board
-      tap .up
-      tap .left
+      tap (.tilt .up)
+      tap (.tilt .left)
       waitFor "落ちる" 200 fun _ cues => cues.any (· matches .lost)
       tap .undo
       expect (← playing).moves = 1
@@ -107,9 +108,9 @@ def scenarios : Array Scenario := (Array.finRange levelCount).map solvable ++ #[
   { name := "選ぶ画面は、矢印と決定だけで遊べる"
     start := init 1
     script := do
-      tap .down
-      tap .right
-      tap .decide
+      choose (.move .down)
+      choose (.move .right)
+      choose .accept
       expect (← playing).level.val = 5 }]
 
 def suite : Suite World Cue := { step, laws, scenarios }
