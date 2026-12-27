@@ -282,8 +282,9 @@ def drawBattle (b : Battle) (fx : Effects) : Draw Unit := do
       drawHero b.hero b.clock (!held.isEmpty) fx.walking (freshest fx.swing) (freshest fx.growth)
       for h in held do drawHeld h b.hero b.clock }]
     if held.isEmpty then
-      if let some target := b.ground.graspable b.hero none then
-        circle target.pos (target.radius + 7) (paper.fade 0.75) 3
+      let ground := b.ground
+      for s in ground.graspable b.hero do circle s.pos (s.radius + 7) (paper.fade 0.35) 2
+      if let some s := ground.handiest b.hero then circle s.pos (s.radius + 7) (paper.fade 0.75) 3
     let flash := fx.flash.lit b.names
     let stuck := fx.stuck.lit b.names
     let layers := hero ++ b.bodies.foldRef #[] fun all r body => match body.layer b eye flash stuck r with | some l => all.push l | none => all

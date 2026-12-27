@@ -64,9 +64,8 @@ def Body.tryHold (level : Level) : Body names → Option (Body.Held names)
 def Ground.inReach (ground : @& Ground bodies) (hero : Hero) : Array (Stander bodies) := ground.around (hero.level.radius + arm.val) hero.pos
 def Ground.pointedAt (ground : @& Ground bodies) (hero : Hero) (place : Vec2) : Option (Stander bodies) :=
   Ground.nearestBy ((ground.inReach hero).filter fun s => Vec2.dist s.pos place < s.radius + 8) place
-def Ground.graspable (ground : @& Ground bodies) (hero : Hero) (place : Option Vec2) : Option (Stander bodies) :=
-  (place.bind (ground.pointedAt hero)).filter (·.weight ≤ hero.level.val)
-    <|> Ground.nearestBy ((ground.inReach hero).filter (·.weight ≤ hero.level.val)) hero.pos
+def Ground.graspable (ground : @& Ground bodies) (hero : Hero) : Array (Stander bodies) := (ground.inReach hero).filter (·.weight ≤ hero.level.val)
+def Ground.handiest (ground : @& Ground bodies) (hero : Hero) : Option (Stander bodies) := Ground.nearestBy (ground.graspable hero) hero.pos
 
 /-- 掴む、投げる -/
 stage handle (action : Action) (b : Battle) (ground : @& Ground b.names) : Handled b.names :=
@@ -84,10 +83,9 @@ stage handle (action : Action) (b : Battle) (ground : @& Ground b.names) : Handl
       let dir := match place with | some place => hero.toward place | none => aimed ground hero
       { hero := { hero with facing := dir }, bodies := b.bodies.set g.body (.flying (g.held.launch hero dir)), step, said := #[.throw g.held.load.weight] }
     | none =>
-      match ground.graspable hero place, Ground.nearestBy (ground.inReach hero) hero.pos with
-      | some s, _ => match (b.bodies.get s.body).tryHold hero.level with
+      match place.bind (ground.pointedAt hero) <|> ground.handiest hero <|> Ground.nearestBy (ground.inReach hero) hero.pos with
+      | some s => match (b.bodies.get s.body).tryHold hero.level with
         | some held => { hero, bodies := b.bodies.set s.body (.held held), step, said := #[.grab] }
-        | none => still #[]
-      | none, some s => still #[.tooHeavy s.body.name]
-      | none, none => still #[]
+        | none => still #[.tooHeavy s.body.name]
+      | none => still #[]
 end Game
