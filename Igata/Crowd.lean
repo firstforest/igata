@@ -46,14 +46,18 @@ def numbered (items : Array α) : Crowd (Array.range items.size) α := ⟨items,
   ⟨c.items.modify r.index f, by simp [c.same]⟩
 @[inline] def fill (names : @& Array Nat) (a : α) : Crowd names α := ⟨Array.replicate names.size a, by simp⟩
 @[inline] def map (c : Crowd names α) (f : α → β) : Crowd names β := ⟨c.items.map f, by simp [c.same]⟩
-@[inline] def zip (c : @& Crowd names α) (d : @& Crowd names β) : Crowd names (α × β) :=
-  ⟨c.items.zip d.items, by simp [c.same, d.same]⟩
 @[inline] def mapRef (c : Crowd names α) (f : Ref names → α → β) : Crowd names β :=
   ⟨c.items.mapFinIdx fun i a h => f ⟨i, c.same ▸ h⟩ a, by simp [c.same]⟩
 @[specialize] def foldRef (c : @& Crowd names α) (init : β) (f : β → Ref names → α → β) : β := go 0 init
 where
   @[specialize] go (i : Nat) (acc : β) : β :=
     if h : i < names.size then go (i + 1) (f acc ⟨i, h⟩ (c.get ⟨i, h⟩)) else acc
+  termination_by names.size - i
+
+@[specialize] def forEach [Monad m] (c : @& Crowd names α) (f : Ref names → α → m Unit) : m Unit := go 0
+where
+  @[specialize] go (i : Nat) : m Unit :=
+    if h : i < names.size then do f ⟨i, h⟩ (c.get ⟨i, h⟩); go (i + 1) else pure ()
   termination_by names.size - i
 
 abbrev Gone (r : Nat) : Prop := r = 0

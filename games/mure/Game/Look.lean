@@ -24,7 +24,7 @@ def ailmentTint [Victim α] (a : α) (base : Color) : Color :=
   else if Poisonable.poisoned a then base.mix toxic 0.55
   else base
 
-def foeTint (e : Enemy.Alive) (flash : Option (Fin 5)) (base : Color) : Color := if flash.isSome then paper else ailmentTint e base
+def foeTint (e : Enemy.Alive) (lit : Bool) (base : Color) : Color := if lit then paper else ailmentTint e base
 
 def drawBody (pos : Vec2) (body : Body) (face : Float) (tint : Color → Color) : Draw Unit := do
   match body with
@@ -59,9 +59,9 @@ def drawOmen (e : Enemy.Alive) : Draw Unit :=
   | .brute (.windup w) => segment e.pos (e.pos + w.aim * (156 * (1 - w.left.val.fastFloat / 36))) 22 (rose.fade 0.22)
   | _ => pure ()
 
-def drawFoe (hero : Vec2) (e : Enemy.Alive) (flash : Option (Fin 5)) : Draw Unit := do
+def drawFoe (hero : Vec2) (e : Enemy.Alive) (lit : Bool) : Draw Unit := do
   drawOmen e
-  drawBody e.pos e.body (hero - e.pos).angle (foeTint e flash)
+  drawBody e.pos e.body (hero - e.pos).angle (foeTint e lit)
 
 def drawFuse (f : Fuse) : Draw Unit := circle f.pos (12 + f.left.val.fastFloat) (gold.fade 0.7)
 
@@ -71,7 +71,7 @@ def collapse : Change := .grow 1.3 0.3 ++ .fade 1 0
 def ringOut : Change := .grow 0.3 1.3 ++ .fade 1 0
 def shardOut (goal : Vec2) : Change := .slide .zero goal ++ .grow 1 0
 
-def drawDying (hero : Vec2) (d : Enemy.Fallen) (age : Fin 16) : Draw Unit := do
+def drawDying (hero : Vec2) (d : Enemy.Fallen) (age : Fin steps) : Draw Unit := do
   let r := match d.was with | .brute _ => 34 | .spitter _ => 24 | .bomb => 26 | _ => 18
   posed (collapse.during age .speedUp) d.pos do drawBody d.pos d.was (hero - d.pos).angle fun _ => paper
   posed (ringOut.during age .slowDown) d.pos do circle d.pos r paper 4
@@ -93,8 +93,10 @@ def drawGlob (g : Glob) : Draw Unit := do
   segment (g.pos - g.dir * (12 : Float)) g.pos 8 (toxic.fade 0.3)
   circle g.pos 7 toxic
 
-def drawGlow (glow : Glow) (age : Fin 14) : Draw Unit := do
-  let k := (14 - age.val).fastFloat / 14
+def remaining (age : Fin steps) : Float := (steps - age.val).fastFloat / steps.fastFloat
+
+def drawGlow (glow : Glow) (age : Fin steps) : Draw Unit := do
+  let k := remaining age
   match glow with
   | .bolt path =>
     for (p, q) in path.zip (path.extract 1 path.size) do
@@ -106,8 +108,8 @@ def drawGlow (glow : Glow) (age : Fin 14) : Draw Unit := do
     circle p (burstRadius * 0.5) (rose.fade k)
   | .mend p => circle p (mendRadius * (1 - 0.3 * k)) (mint.fade (0.6 * k)) 3
 
-def drawPop (p : Pop) (age : Fin 28) : Draw Unit :=
-  text (toString p.amount) (p.origin + ⟨0, -14 - 0.6 * age.val.fastFloat⟩) 15 (paper.fade ((28 - age.val).fastFloat / 20))
+def drawPop (p : Pop) (age : Fin steps) : Draw Unit :=
+  text (toString p.amount) (p.origin + ⟨0, -14 - 0.6 * age.val.fastFloat⟩) 15 (paper.fade (1.4 * remaining age))
 
 def drawHero (b : Battle) : Draw Unit := do
   let h := b.hero
@@ -131,8 +133,9 @@ def drawBattle (b : Battle) (fx : Effects) : Draw Unit := do
     if onScreen eye g then polygon 4 g.pos (if g.worth.val > 1 then 9 else 5) (if g.worth.val > 1 then gold else mint) (b.clock.fastFloat * 0.04)
   for (d, age) in fx.dying do
     if onScreen eye d then drawDying eye d age
-  for (e, flash) in b.foes.zip (fx.flash.lit b.names) do
-    if onScreen eye e then drawFoe eye e flash
+  let flash := fx.flash.lit b.names
+  b.foes.forEach fun r e => do
+    if onScreen eye e then drawFoe eye e (flash.get r).isSome
   drawHero b
   for s in b.props.shots do drawShot s
   for g in b.props.globs do drawGlob g
