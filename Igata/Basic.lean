@@ -82,9 +82,8 @@ def below (n : Nat) (h : 0 < n := by decide) : Rand (Fin n) := do return ⟨(←
 def chance (p : Float) : Rand Bool := do return (← unit) < p
 end Rand
 
-inductive Button
-  | left | right | up | down | fire | confirm | one | two | three | click
-deriving Repr, BEq
+class Controls (κ : outParam Type) where
+  place : κ → Nat
 
 structure Input where
   held : UInt32
@@ -94,17 +93,16 @@ deriving Repr, Inhabited
 
 @[export igata_input] private def Input.make (held fresh : UInt32) (x y : Float) : Input := { held, fresh, pointer := ⟨x, y⟩ }
 
-namespace Button
-def mask : Button → UInt32
-  | .left => 1 | .right => 2 | .up => 4 | .down => 8 | .fire => 16
-  | .confirm => 32 | .one => 64 | .two => 128 | .three => 256 | .click => 512
-end Button
-
 namespace Input
-def isDown (i : Input) (b : Button) : Bool := i.held &&& b.mask != 0
-def pressed (i : Input) (b : Button) : Bool := i.fresh &&& b.mask != 0
-def direction (i : Input) : Vec2 :=
-  let axis (neg pos : Button) : Float := (if i.isDown pos then 1 else 0) - (if i.isDown neg then 1 else 0)
-  Vec2.unit ⟨axis .left .right, axis .up .down⟩
+variable {κ : Type} [Controls κ]
+
+def touch : UInt32 := 1
+def mask (k : κ) : UInt32 := 1 <<< (Controls.place k + 1).toUInt32
+def isDown (i : Input) (k : κ) : Bool := i.held &&& mask k != 0
+def pressed (i : Input) (k : κ) : Bool := i.fresh &&& mask k != 0
+def touched (i : Input) : Bool := i.fresh &&& touch != 0
+def toward (i : Input) (left right up down : κ) : Vec2 :=
+  let axis (neg pos : κ) : Float := (if i.isDown pos then 1 else 0) - (if i.isDown neg then 1 else 0)
+  Vec2.unit ⟨axis left right, axis up down⟩
 end Input
 end Igata

@@ -380,7 +380,8 @@ def contract : List (Name × String) := [
   (`Game.step, "Game.Tuning → Game.World → Igata.Input → Game.World × Array Game.Cue"),
   (`Game.look, "Game.Tuning → Game.World → FloatArray"),
   (`Game.heard, "Array Game.Cue → FloatArray"),
-  (`Game.dump, "Game.World → String")]
+  (`Game.dump, "Game.World → String"),
+  (`Game.Key.listed, "Unit → String")]
 
 def testContract : List (Name × String) := [
   (`Test.scenario, "Game.Tuning → UInt32 → String"),
@@ -1037,7 +1038,7 @@ unsafe def finish (st : State) (fs : Files) (out : System.FilePath) (work : Work
   let parts := st.line.filterMap st.part
   let failed := parts.filter Part.failed
   if !failed.isEmpty then return (st, failure (← notesOf fs failed))
-  let missing := [`Game.World, `Game.Tuning].filter fun n => (env.find? n).isNone
+  let missing := [`Game.World, `Game.Tuning, `Game.Key].filter fun n => (env.find? n).isNone
   let broken ← if missing.isEmpty then checkContract (contract ++ if st.foldersBesidesGame.contains "Test" then testContract else []) env else pure #[s!"{missing} が見つからない"]
   if !broken.isEmpty then return (st, failure (broken.map (note "" ·)))
   let mistaken := modelMistakes st env parts

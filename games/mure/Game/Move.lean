@@ -1,4 +1,5 @@
 import Game.Stage
+import Game.Controls
 namespace Game
 open Igata
 
@@ -82,7 +83,7 @@ stage move (i : Input) (b : Battle) : Scene b.names :=
   | { clock, hero, names, foes, props, nextName, cooldown, kills } =>
     let { shots, globs, pools, spears, fuses, gems } := props
     let clock := clock + 1
-    let hero := hero.steer i.direction
+    let hero := hero.steer (i.toward .left .right .up .down)
     let foesBeforeMove := Grid.build 20 foes
     let foes := foes.mapRef (moveFoe hero.pos foesBeforeMove)
     let before := shots.size

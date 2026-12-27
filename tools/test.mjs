@@ -4,15 +4,16 @@ import { root } from './build.mjs';
 import { inGame, inRoot } from './games.mjs';
 import { Runtime, Session, tuningValues } from '../host/core.js';
 
-const DIRECTIONS = 4, BUTTONS = 10, HOLD_DIRECTION = 0.35, TAP_OTHERS = 0.03;
+const HOLD_DIRECTION = 0.35, TAP_OTHERS = 0.03;
 
-function* fumble(seed) {
+function* fumble(seed, controls) {
+  const aims = c => c.signals.some(s => s.startsWith('Arrow')), steering = controls.filter(aims).map(c => c.bit), others = [1, ...controls.filter(c => !aims(c)).map(c => c.bit)];
   let s = Math.imul(seed, 0x9E3779B1) >>> 0;
   const random = () => { s = (s + 0x6D2B79F5) >>> 0; let t = Math.imul(s ^ s >>> 15, s | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   for (; ;) {
-    let held = 0; for (let b = 0; b < DIRECTIONS; b++) if (random() < HOLD_DIRECTION) held |= 1 << b;
+    let held = 0; for (const b of steering) if (random() < HOLD_DIRECTION) held |= b;
     const x = Math.floor(random() * 961), y = Math.floor(random() * 541);
-    for (let n = 5 + Math.floor(random() * 60); n > 0; n--) { let tap = 0; for (let b = DIRECTIONS; b < BUTTONS; b++) if (random() < TAP_OTHERS) tap |= 1 << b; yield { held: held | tap, x, y }; }
+    for (let n = 5 + Math.floor(random() * 60); n > 0; n--) { let tap = 0; for (const b of others) if (random() < TAP_OTHERS) tap |= b; yield { held: held | tap, x, y }; }
   }
 }
 
@@ -49,7 +50,7 @@ export async function test(p, { replay, seed, plays, ticks, log = console.log })
   s.mustTune(values);
   const first = new Map(); let total = 0;
   for (let k = 0; k < plays && !crashed; k++) {
-    s.fresh(seed + k); const inputs = fumble(seed + k);
+    s.fresh(seed + k); const inputs = fumble(seed + k, s.controls);
     while (s.tick < ticks) {
       const broken = stepAndFindBroken(inputs.next().value); total++; if (!broken) continue;
       const name = broken.split('\t')[0], known = first.get(name);

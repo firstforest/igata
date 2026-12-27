@@ -45,7 +45,7 @@ def stepPhase (p : Phase) (i : Input) : Rand (Phase × Array Cue) := do
     | some (.act pick) => (.playing (s.choose pick), #[.choose])
     | some (.look view) => (.choosing (s.regard view), #[])
     | none => (.choosing s, #[])
-  | .over s => return if i.pressed .confirm || i.pressed .fire || i.pressed .click then (.title s.retry, #[]) else (.over s, #[])
+  | .over s => return if i.pressed .decide || i.pressed .click then (.title s.retry, #[]) else (.over s, #[])
 
 @[export game_init] def init (seed : UInt32) : World := { rng := ⟨seed⟩, phase := .title .boot, effects := {} }
 

@@ -1,4 +1,5 @@
 import Game.Phase
+import Game.Controls
 namespace Game
 open Igata Ui
 
@@ -15,12 +16,12 @@ def paper : Color := 0xf4f1e8
 inductive TitleAct | start
 
 def Phase.Title.screen (_t : Phase.Title) : Ui TitleAct Unit :=
-  button .start [.confirm, .fire, .click] do
+  button .start [.decide, .click] do
     column (gap := 148) do
       text "むれ" 64 paper
       text "Enterか、クリックではじめる" 20 gold
 
-def Pick.key : Pick → Button | .a => .one | .b => .two | .c => .three
+def Pick.key : Pick → Key | .a => .one | .b => .two | .c => .three
 def Pick.number : Pick → String | .a => "1" | .b => "2" | .c => "3"
 def Pick.wait (steps : Nat) : Pick → Nat | .a => 0 | .b => steps * 3 / 13 | .c => steps * 6 / 13
 
@@ -31,7 +32,7 @@ def Pick.left : Pick → Pick | .a => .a | .b => .a | .c => .b
 def Pick.right : Pick → Pick | .a => .b | .b => .c | .c => .c
 
 def card (pick : Pick) (u : Upgrade) (focused : Bool := false) : Ui Pick Unit :=
-  button pick (pick.key :: if focused then [.confirm, .fire] else []) do
+  button pick (pick.key :: if focused then [.decide] else []) do
     frame ⟨210, 130⟩ (fill := if focused then 0x34466f else 0x24304f) (edge := if focused then gold else mint) (round := 14) do
       column (gap := 24) do
         text pick.number 22 (if focused then gold else mint)

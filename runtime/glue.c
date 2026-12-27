@@ -1,11 +1,11 @@
 #include <lean/lean.h>
 #define X(n) __attribute__((export_name(#n)))
 typedef lean_object *O;
-extern O game_init(uint32_t), game_step(O, O, O), game_draw(O, O), game_hear(O), game_dump(O), game_tuning(O), igata_input(uint32_t, uint32_t, double, double);
+extern O game_init(uint32_t), game_step(O, O, O), game_draw(O, O), game_hear(O), game_dump(O), game_tuning(O), game_controls(O), igata_input(uint32_t, uint32_t, double, double);
 extern void game_modules(void);
 
 #define COMPILE_TIME_ONLY(n) lean_object *n(uint8_t b) { return lean_io_result_mk_ok(lean_box(0)); }
-COMPILE_TIME_ONLY(initialize_Igata_Trait) COMPILE_TIME_ONLY(initialize_Igata_Model) COMPILE_TIME_ONLY(initialize_Igata_Stage) COMPILE_TIME_ONLY(initialize_Igata_Tuning)
+COMPILE_TIME_ONLY(initialize_Igata_Trait) COMPILE_TIME_ONLY(initialize_Igata_Model) COMPILE_TIME_ONLY(initialize_Igata_Stage) COMPILE_TIME_ONLY(initialize_Igata_Tuning) COMPILE_TIME_ONLY(initialize_Igata_Controls)
 extern void lean_initialize_runtime_module(void);
 void lean_initialize(void) { lean_initialize_runtime_module(); }
 
@@ -40,6 +40,7 @@ X(hear) double *hear(void) { lean_inc(cues); return lean_float_array_cptr(keep(&
 #define ABSENT_OUTSIDE_TEST extern
 ABSENT_OUTSIDE_TEST O test_scenario(O, uint32_t), test_broken(O, O, O, O);
 static O words;
+X(controls) const char *controls(void) { return lean_string_cstr(keep(&words, game_controls(lean_box(0)))); }
 X(dump) const char *dump(O s) { lean_inc(s); return lean_string_cstr(keep(&words, game_dump(s))); }
 X(scenario) const char *scenario(uint32_t k) { lean_inc(tuning); return lean_string_cstr(keep(&words, test_scenario(tuning, k))); }
 X(broken) const char *broken(O before, O after) { lean_inc(tuning); lean_inc(before); lean_inc(after); lean_inc(cues); return lean_string_cstr(keep(&words, test_broken(tuning, before, after, cues))); }

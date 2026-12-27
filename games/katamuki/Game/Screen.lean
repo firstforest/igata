@@ -1,4 +1,5 @@
 import Game.Paint
+import Game.Controls
 namespace Game
 open Igata Ui
 
@@ -6,7 +7,7 @@ variable [Tuning]
 
 def panel : Color := 0x232842
 
-def plate (act : Act) (keys : List Button) (label : String) (strong : Bool := false) : Ui Act Unit :=
+def plate (act : Act) (keys : List Key) (label : String) (strong : Bool := false) : Ui Act Unit :=
   button act keys do
     frame ⟨176, 84⟩ (fill := if strong then 0x4a4326 else panel) (edge := if strong then gold else 0x6f7aa8) (round := 12) do
       text label 21 (if strong then gold else paper)
@@ -19,10 +20,10 @@ def LevelId.moved (id : LevelId) : Dir → LevelId
   | .up => if id.val < perLine then id else ⟨id.val - perLine, by omega⟩
   | .down => if h : id.val + perLine < levelCount then ⟨id.val + perLine, h⟩ else id
 
-def Dir.key : Dir → Button | .left => .left | .right => .right | .up => .up | .down => .down
+def Dir.key : Dir → Key | .left => .left | .right => .right | .up => .up | .down => .down
 
 def card (id : LevelId) (best : Option Pos) (focused : Bool) : Ui LevelId Unit :=
-  button id (if focused then [.confirm, .fire] else []) do
+  button id (if focused then [.decide] else []) do
     frame ⟨190, 162⟩ (fill := if focused then 0x2f3760 else panel) (edge := if focused then gold else 0x3c4468) (round := 14) do
       column (gap := 8) do
         picture (boardSize 14) fun center => drawBoard { center, size := 14 } id.level.start.board
@@ -54,9 +55,9 @@ def desk (id : LevelId) (moves : Nat) (board : Board) (fx : Effects) : Ui PlayAc
         text "矢印か、はらう" 14 (paper.fade 0.6)
     picture (boardSize 60) fun center => drawBoard { center, size := 60 } board fx
     column (gap := 20) do
-      plate .undo [.one] "1 もどす"
-      plate .restart [.two] "2 やりなおす"
-      plate .leave [.three] "3 面をえらぶ"
+      plate .undo [.undo] "もどす Z"
+      plate .restart [.restart] "やりなおす R"
+      plate .leave [.leave] "面をえらぶ Esc"
 
 def Phase.Playing.screen (p : Phase.Playing) (fx : Effects := {}) : Ui PlayAct Unit :=
   desk p.play.level p.play.moves p.play.now.board fx
@@ -74,9 +75,9 @@ def Phase.Cleared.screen (c : Phase.Cleared) : Ui ClearedAct Unit :=
     text "とけた！" 56 gold
     text (if c.moves.val ≤ shortest then s!"{c.moves.val}手。いちばん短い" else s!"{c.moves.val}手。最短は{shortest}手") 22 paper
     row (gap := 20) do
-      if let some level := c.level.next? then plate (.next level) [.confirm, .fire, .one] "1 次の面" (strong := true)
-      plate .again [.two] "2 もう一度"
-      plate .leave (if c.level.next?.isNone then [.three, .confirm, .fire] else [.three]) "3 面をえらぶ" (strong := c.level.next?.isNone)
+      if let some level := c.level.next? then plate (.next level) [.decide] "次の面" (strong := true)
+      plate .again [.restart] "もう一度 R"
+      plate .leave (if c.level.next?.isNone then [.leave, .decide] else [.leave]) "面をえらぶ Esc" (strong := c.level.next?.isNone)
 
 inductive LostAct | takeBack | restart | leave
 
@@ -84,7 +85,7 @@ def Phase.Lost.screen (_l : Phase.Lost) : Ui LostAct Unit :=
   column (gap := 30) do
     text "玉が穴に落ちた" 44 redColor
     row (gap := 20) do
-      plate .takeBack [.one, .confirm, .fire] "1 もどす" (strong := true)
-      plate .restart [.two] "2 やりなおす"
-      plate .leave [.three] "3 面をえらぶ"
+      plate .takeBack [.undo, .decide] "もどす Z" (strong := true)
+      plate .restart [.restart] "やりなおす R"
+      plate .leave [.leave] "面をえらぶ Esc"
 end Game

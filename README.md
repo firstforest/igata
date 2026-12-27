@@ -68,6 +68,7 @@ host/(ブラウザ)                 描画、音、記録と巻き戻し
 | `Game/Effects.lean` | 演出の状態。起きたことから作る |
 | `Game/World.lean` | 場面と演出を合わせた全体 |
 | `Game/Tuning.lean` | つまみで動かす値 |
+| `Game/Controls.lean` | 使うキーと指の動き |
 | `Game/Stage.lean` | 1ステップの中で受け渡す物 |
 | `Game/Move.lean`、`Game/Strike.lean`、`Game/Settle.lean` | 動く、当てる、受けて入れ替わる |
 | `Game/Step.lean` | 段をつなぐ |
@@ -84,8 +85,9 @@ host/(ブラウザ)                 描画、音、記録と巻き戻し
 | `Game/Level.lean` | 面。読めない地図は型エラーになる |
 | `Game/Phase.lean` | 場面と解いている途中。起きたことの一覧 |
 | `Game/Effects.lean`、`Game/World.lean`、`Game/Tuning.lean` | 演出、全体、つまみ |
+| `Game/Controls.lean` | 使うキーと指の動き |
 | `Game/Roll.lean` | 一手の段と、そのつなぎ |
-| `Game/Step.lean` | 指と矢印を一手にし、場面を進める |
+| `Game/Step.lean` | 操作を一手にし、場面を進める |
 | `Game/Paint.lean`、`Game/Screen.lean`、`Game/Look.lean`、`Game/Hear.lean` | 盤の絵、画面、見た目、音 |
 | `Test/Rules.lean` | 筋書き、決まり、面が最短の手数で解けること |
 
@@ -98,6 +100,7 @@ host/(ブラウザ)                 描画、音、記録と巻き戻し
 | 名前 | 型 |
 |---|---|
 | `Game.Tuning` | `tuning` で書く |
+| `Game.Key` | `controls` で書く |
 | `Game.World`、`Game.Cue` | 自由 |
 | `Game.init` | `UInt32 → World` |
 | `Game.step` | `[Tuning] → World → Input → World × Array Cue` |
@@ -107,7 +110,7 @@ host/(ブラウザ)                 描画、音、記録と巻き戻し
 
 関数には、`games/mure/` と同じ `@[export …]` を付けます。`[Tuning]` は、つまみを使わなくても書きます。
 
-詳しくは、[モデルの書き方](docs/model.md)、[1ステップの書き方](docs/step.md)、[ゲーム内の画面の書き方](docs/ui.md)、[動きの書き方](docs/motion.md)、[動きの確かめ方](docs/test.md)、[反映の仕組み](docs/reload.md)、[Leanの版の上げ方](docs/lean-upgrade.md)を見てください。
+詳しくは、[モデルの書き方](docs/model.md)、[1ステップの書き方](docs/step.md)、[操作の書き方](docs/controls.md)、[ゲーム内の画面の書き方](docs/ui.md)、[動きの書き方](docs/motion.md)、[動きの確かめ方](docs/test.md)、[反映の仕組み](docs/reload.md)、[Leanの版の上げ方](docs/lean-upgrade.md)を見てください。
 
 ## 命令
 
@@ -126,7 +129,7 @@ host/(ブラウザ)                 描画、音、記録と巻き戻し
 | `mise igata reload` | 反映が、変えた所だけの検査で済むか確かめる |
 | `mise igata dist` | 公開できる形を `dist/` に作る |
 
-記録は、画面の「記録を保存」で、ゲームの `replays/` に入ります。省くと、`--hold` のボタンを押し続けます。
+記録は、画面の「記録を保存」で、ゲームの `replays/` に入ります。省くと、`--hold` の操作を押し続けます。
 
 `page` は、画面なしのEdgeかChromeで開発用の画面を開きます。つまみ、エラー表示、モデルの図(`open /model.html`)も撮れます。書ける操作は `mise igata` で出ます。
 

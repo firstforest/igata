@@ -13,3 +13,4 @@ import Igata.Test
 import Igata.Model
 import Igata.Stage
 import Igata.Tuning
+import Igata.Controls

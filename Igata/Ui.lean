@@ -4,7 +4,7 @@ namespace Igata
 structure Ui.Spot (Act : Type) where
   private mk ::
   act : Act
-  keys : List Button
+  keys : UInt32
   center : Vec2
   size : Vec2
 
@@ -71,16 +71,18 @@ def frame (size : Vec2) (fill edge : Color) (round : Float := 0) (inner : Ui Act
       Draw.box center size edge round (outline := 2)
     .join #[{ look := back, spots := #[] }, (line .down 0 inner).place center] }
 
-def button (act : Act) (keys : List Button) (face : Ui Empty Unit) : Ui Act Unit :=
+private def maskOf {κ : Type} [Controls κ] (keys : List κ) : UInt32 := keys.foldl (· ||| Input.mask ·) 0
+
+def button {κ : Type} [Controls κ] (act : Act) (keys : List κ) (face : Ui Empty Unit) : Ui Act Unit :=
   let face := line .down 0 face
   add { size := face.size, place center :=
-    { look := (face.place center).look, spots := #[{ act, keys, center, size := face.size }] } }
+    { look := (face.place center).look, spots := #[{ act, keys := maskOf keys, center, size := face.size }] } }
 
-def onKey (act : Act) (keys : List Button) (inner : Ui Act Unit) : Ui Act Unit :=
+def onKey {κ : Type} [Controls κ] (act : Act) (keys : List κ) (inner : Ui Act Unit) : Ui Act Unit :=
   let inner := line .down 0 inner
   add { size := inner.size, place center :=
     let { look, spots } := inner.place center
-    { look, spots := #[{ act, keys, center, size := .zero }] ++ spots } }
+    { look, spots := #[{ act, keys := maskOf keys, center, size := .zero }] ++ spots } }
 
 def map (f : Act → Act') (inner : Ui Act Unit) : Ui Act' Unit :=
   let inner := line .down 0 inner
@@ -101,8 +103,8 @@ private def Spot.covers (s : Spot Act) (p : Vec2) : Bool :=
 
 def pressed (ui : Ui Act Unit) (i : Input) : Option Act :=
   let spots := ui.placed.spots
-  let spot := spots.find? (·.keys.any i.pressed) <|>
-    if i.pressed .click then spots.find? (·.covers i.pointer) else none
+  let spot := spots.find? (·.keys &&& i.fresh != 0) <|>
+    if i.touched then spots.find? (·.covers i.pointer) else none
   spot.map (·.act)
 end Ui
 end Igata
