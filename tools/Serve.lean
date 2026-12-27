@@ -297,7 +297,7 @@ partial def holds (env : Environment) (how : String) (e : Expr) : Array (Name ×
     else if isGame env n then
       if let some (.defnInfo d) := env.find? n then
         if d.type.isSort then holds env how d.value else #[(n, how)]
-      else #[(n, how)]
+      else #[(n, how)] ++ (args.filter (·.isLambda)).flatMap (holds env how ·.bindingBody!)
     else args.flatMap (holds env how)
   | .lam _ t b _ => holds env how t ++ holds env how b
   | _ => #[]
