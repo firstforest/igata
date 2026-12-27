@@ -186,9 +186,10 @@ async function update(m) {
   const kept = await session.load(m.code, bytes, m.fingerprint, tuningValues(knobs, changed));
   crashed = false; if (m.edition !== edition || trouble.game.title !== stopped) report([]); reportTuning(m.tuningProblem); showKnobs(); showActions();
   if (isFirst) shelf.startFrom(session.seed);
+  if (kept) guard(() => speaker.follow(session.music(), { rewritten: true }));
   if (!kept && at) await go(at);
   else if (loop && !m.quiet) session.seek(loop.from);
-  shown = m.id; edition = m.edition; guard(() => { paint(); speaker.follow(session.music(), { rewritten: true }); }); await painted();
+  shown = m.id; edition = m.edition; guard(paint); await painted();
   if (m.sound && session.game.cueCount()) speaker.play(session.sounds());
   return kept;
 }

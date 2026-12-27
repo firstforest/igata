@@ -51,7 +51,7 @@ class Player {
       if (++this.next === this.notes.length) { this.next = 0; this.lap++; }
     }
   }
-  startIn(secondsPerStep) { const { currentTime: now } = this.output.ac; return now - (now - this.start) / this.secondsPerStep * secondsPerStep; }
+  startIn(secondsPerStep) { const { currentTime: now } = this.output.ac; return now - (now - this.start) % this.length / this.secondsPerStep * secondsPerStep; }
   stop(fade) { const { ac } = this.output, end = ac.createConstantSource(); end.offset.value = 0; end.connect(this.out); this.out.gain.setTargetAtTime(0, ac.currentTime, fade); end.onended = () => this.out.disconnect(); end.start(); end.stop(ac.currentTime + fade * 6); }
 }
 
