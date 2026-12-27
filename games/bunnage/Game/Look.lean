@@ -308,13 +308,15 @@ def drawGauge (p : Vec2) (width share : Float) (c : Color) : Draw Unit := do
   rect p ⟨width, 16⟩ (ink.fade 0.55) 8
   if share > 0 then rect (p + ⟨2, 2⟩) ⟨max 12 ((width - 4) * min 1 share), 12⟩ c 6
 
-def drawHud (b : Battle) (fx : Effects) : Draw Unit := do
+def Verdict.healthLeft (v : Verdict) (h : Health) : Nat := match v with | .won => h.now.val | .lost => 0
+
+def drawHud (b : Battle) (fx : Effects) (health : Nat) : Draw Unit := do
   let h := b.hero
   circle ⟨46, 44⟩ 30 (ink.fade 0.6)
   text (toString h.level.val) ⟨46, 44⟩ 34 sun
-  drawGauge ⟨84, 24⟩ 210 h.health.share berry
+  drawGauge ⟨84, 24⟩ 210 (health.fastFloat / h.health.max.val.fastFloat) berry
   drawGauge ⟨84, 46⟩ 210 (if h.level.next?.isSome then h.xp.fastFloat / h.level.toNext.fastFloat else 1) sky
-  text s!"{h.health.now.val}/{h.health.max.val}" ⟨189, 32⟩ 12 paper
+  text s!"{health}/{h.health.max.val}" ⟨189, 32⟩ 12 paper
   text (clockText b.clock) ⟨936, 32⟩ 22 ink .right
   for body in b.bodies do
     if let .prowling p := body then
@@ -342,8 +344,9 @@ def drawWorld (w : World) : Draw Unit := do
   let best := w.records.of? land.mark
   match w.phase with
   | .title t => through .screen drawTitle; (t.screen best).draw
-  | .playing p => drawBattle p.battle w.effects; drawHud p.battle w.effects
-  | .over o => drawBattle o.battle w.effects; drawHud o.battle w.effects; (o.screen best).draw
+  | .playing p => drawBattle p.battle w.effects; drawHud p.battle w.effects p.battle.hero.health.now.val
+  | .settling s => drawBattle s.battle w.effects; drawHud s.battle w.effects (s.verdict.healthLeft s.battle.hero.health)
+  | .over o => drawBattle o.battle w.effects; drawHud o.battle w.effects (o.verdict.healthLeft o.battle.hero.health); (o.screen best).draw
 
 @[export game_draw] def look [Tuning] (w : World) : FloatArray := render (drawWorld w)
 end Game

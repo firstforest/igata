@@ -22,7 +22,7 @@ machine Mind (bodies : Array Nat) where
     /-- 次に攻めるまで -/
     calm : Nat
   /-- 石を蹴りに行く -/
-  state Fetch where
+  state Fetch has Timed where
     /-- 狙う石 -/
     stone : Ref bodies, lost => Chase { calm := 30 }
   /-- 構える -/
@@ -50,9 +50,14 @@ machine Mind (bodies : Array Nat) where
   /-- 見失う -/
   transition lose (_c : Chase) : Idle := {}
   /-- 石を見つける -/
-  transition spot (_c : Chase) (stone : Ref bodies) : Fetch := { stone }
+  transition spot (_c : Chase) (stone : Ref bodies) : Fetch := { stone, left := 120 }
   /-- 蹴った -/
   transition kick (_f : Fetch) : Chase := { calm := 150 }
+  /-- 石へ急ぐ -/
+  transition hurry (f : Fetch) : Fetch | Chase :=
+    match f.tick with
+    | some f => .fetch f
+    | none => .chase { calm := 60 }
   /-- あきらめる -/
   transition giveUp (_f : Fetch) : Chase := { calm := 60 }
   /-- 間合いに入った -/

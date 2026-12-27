@@ -12,7 +12,7 @@ structure Sight (names : Array Nat) where
   ground : Ground names
 
 def Sight.stoneFor (s : @& Sight names) (p : Body.Prowling names) : Option (Ref names) :=
-  let stones := (s.ground.around 170 p.pos).filter fun x => !x.isFoe && x.weight ≤ 2 && !x.isBarrel
+  let stones := (s.ground.around 170 p.pos).filter fun x => !x.isFoe && x.weight ≤ 2 && !x.isBarrel && !x.gate
   (Ground.nearestBy stones p.pos).map (·.body)
 
 def Sight.blowOf (s : @& Sight names) (species : Species) (distance : Float) : Option (Blow × Pos) :=
@@ -48,7 +48,7 @@ def Sight.think (s : @& Sight names) (p : Body.Prowling names) : Mind names :=
           match s.stoneFor p with | some stone => .fetch (c.spot stone) | none => .chase c
         else .chase c
   | .fetch f => if (s.kicked p).isSome then .chase f.kick else match s.bodies.get f.stone with
-    | .lying l => if gap < 60 || Vec2.dist p.pos l.pos > 260 then .chase f.giveUp else .fetch f
+    | .lying l => if gap < 60 || Vec2.dist p.pos l.pos > 260 then .chase f.giveUp else f.hurry.any
     | _ => .chase f.giveUp
   | .windup w => (w.charge w.blow.lasting).any
   | .attack a => a.press.any
@@ -156,7 +156,12 @@ def Sight.soar (s : @& Sight names) (f : Body.Flying names) : Moved names :=
     | some left => if blocked || struck.size ≥ room then { s.settle (f.soar left pos speed struck) with landed } else { body := .flying (f.soar left pos speed struck), landed }
     | none => { s.settle (f.soar f.left pos speed struck) with landed }
 
-def besideHero (hero : Hero) (kind : Kind) : Vec2 := hero.pos + hero.facing * (hero.level.radius + kind.radius + 14)
+def besideHero (hero : Hero) (kind : Kind) : Vec2 :=
+  let step : Vec2 := hero.facing * ((hero.level.radius + kind.radius + 14) / 8)
+  let rec go : Nat → Vec2 → Vec2
+    | 0, p => p
+    | n + 1, p => if (Spot.under (p + step)).isCliff then p else go n (p + step)
+  go 8 hero.pos
 
 def Sight.moveBody (s : @& Sight names) (kicked : Array (Ref names)) (r : Ref names) : Body names → Moved names
   | .prowling p => s.prowl r p

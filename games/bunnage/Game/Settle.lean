@@ -39,6 +39,9 @@ where
       | some level => if h.xp ≥ h.level.toNext then go n (h.grown level) (grown.push level) else (h, grown)
       | none => (h, grown)
 
+def Hero.rewarded (h : Hero) (wrecks : Array Wreck) : Hero × Array Level :=
+  (h.relieved wrecks).learn (learning.nat * (wrecks.foldl (· + ·.worth) 0))
+
 def Wreck.sprout (w : Wreck) : Option Sprout := do
   let id ← w.seed
   return { id, left := ← id.regrowth }
@@ -58,8 +61,7 @@ def growsUnseen (ground : @& Ground names) (hero : Vec2) (p : Plant) : Bool :=
 /-- 入れ替わる -/
 stage turnOver (b : @& Battle) (s : @& Scene b.names) (toll : Toll b.names) : Settled :=
   let wrecks := toll.bodies.left
-  let hero := (toll.hero.map (·.relieved wrecks)).getD s.hero
-  let (hero, grown) := hero.learn (learning.nat * (wrecks.foldl (· + ·.worth) 0))
+  let (hero, grown) := (toll.hero.map (·.rewarded wrecks)).getD (s.hero, #[])
   let (sprouts, grownPlants) := b.sprouts.foldl (init := (#[], #[])) fun (waiting, ready) sprout =>
     match sprout.tick with
     | some sprout => (waiting.push sprout, ready)

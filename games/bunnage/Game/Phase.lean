@@ -72,6 +72,12 @@ machine Phase where
   state Playing where
     /-- 戦い -/
     battle : Battle
+  /-- 決着の余韻 -/
+  state Settling has Timed where
+    /-- 最後の様子 -/
+    battle : Battle
+    /-- 勝ち負け -/
+    verdict : Verdict
   /-- 終わり -/
   state Over where
     /-- 最後の様子 -/
@@ -83,16 +89,22 @@ machine Phase where
   /-- 始める -/
   transition begin (_t : Title) (battle : Battle) : Playing := { battle }
   /-- 1ステップ進む -/
-  transition advance (_p : Playing) (o : Outcome) : Playing | Over :=
+  transition advance (_p : Playing) (o : Outcome) : Playing | Settling :=
     match o with
     | .ongoing battle => .playing { battle }
-    | .settled battle verdict => .over { battle, verdict }
+    | .settled battle verdict => .settling { battle, verdict, left := 50 }
+  /-- 余韻が過ぎる -/
+  transition settle (s : Settling) : Settling | Over :=
+    match s.tick with
+    | some s => .settling s
+    | none => .over { battle := s.battle, verdict := s.verdict }
   /-- 題名へ戻る -/
   transition leave (_o : Over) : Title := {}
 
 def Phase.battle? : Phase → Option Battle
   | .title _ => none
   | .playing p => some p.battle
+  | .settling s => some s.battle
   | .over o => some o.battle
 
 /-- 当たった所 -/

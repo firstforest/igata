@@ -13,6 +13,8 @@ structure Stander (names : Array Nat) has Located where
   weight : Nat
   /-- 触れた時の威力 -/
   bite : Nat
+  /-- 道をふさぐ -/
+  gate : Bool
 
 namespace Stander
 def radius (s : Stander names) : Float := s.kind.radius

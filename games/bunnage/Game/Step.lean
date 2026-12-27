@@ -38,6 +38,7 @@ def stepPhase (p : Phase) (records : Records Best) (i : Input) : Phase × Record
       | .settled b .won => records.record land.mark { steps := b.clock } Best.both
       | _ => records
     ((p.advance outcome).any, records, cues)
+  | .settling s => (s.settle.any, records, #[])
   | .over o => match (o.screen (records.of? land.mark)).pressed i with
     | some .leave => (.title o.leave, records, #[])
     | none => (.over o, records, #[])

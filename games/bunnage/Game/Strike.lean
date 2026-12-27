@@ -16,9 +16,9 @@ system landing in strike reads landed := do
   for (target, blow) in landed do hit target blow
 
 /-- 体当たり -/
-system bump in strike reads ground, hero := do
+system bump in strike reads ground, bodies, hero := do
   for s in ground.around hero.level.radius hero.pos do
-    if s.bite > 0 then hit .hero { power := s.bite, push := .of ((hero.pos - s.pos).unit * (5 : Float)) }
+    if s.bite > 0 && bodies.get s.body matches .prowling _ then hit .hero { power := s.bite, push := .of ((hero.pos - s.pos).unit * (5 : Float)) }
 
 /-- 足踏み -/
 system stomps in strike reads stomps, hero := do

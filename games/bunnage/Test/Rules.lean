@@ -56,10 +56,13 @@ def wounded (level : Level) (pain : Nat) : Hero := let hero := Hero.atLevel leve
 
 def foe (species : Species) (x y : Float) : Plant := { kind := .foe species, pos := nearHome x y }
 def thing (t : Thing) (x y : Float) : Plant := { kind := .thing t, pos := nearHome x y }
+def levelOf (n : Nat) (ok : 1 ≤ n ∧ n ≤ topLevel := by decide) : Level := ⟨n, ok⟩
+def seedPlants (wanted : Seed → Bool) : Array Plant :=
+  ((List.finRange land.seeds.size : List SeedId).filter fun (id : SeedId) => wanted id.seed).toArray.map fun (id : SeedId) => id.plant
+def cornered : Hero := .atLevel (levelOf 5) ⟨30 * tile - 31, 8 * tile + 24⟩
 def branchAt (x : Float) : Array Plant :=
   ((List.finRange land.seeds.size : List SeedId).find? fun (id : SeedId) => id.seed.kind = .thing .branch).toArray.map fun (id : SeedId) =>
     { id.plant with pos := nearHome x 0 }
-def levelOf (n : Nat) (ok : 1 ≤ n ∧ n ≤ topLevel := by decide) : Level := ⟨n, ok⟩
 
 def battle : Script World Cue Battle := do
   let some b := (← world).phase.battle? | throw "戦いが始まっていない"
@@ -215,6 +218,21 @@ def scenarios : Array Scenario := #[
     start := field #[foe .goblin 230 0, thing .pebble 215 40]
     script := do
       waitFor "蹴る" 400 fun _ cues => cues.any (· matches .kick) },
+  { name := "ゴブリンは、道をふさぐ岩を蹴らない"
+    start := field ((seedPlants fun s => s.gate && s.kind = .thing .rock).map (fun p => { p with pos := nearHome 215 40 }) ++ #[foe .goblin 230 0])
+    script := do
+      for _ in [0:300] do
+        wait 1
+        expect !(← get).lastCues.any (· matches .kick) },
+  { name := "持てた敵には、かまれない"
+    start := field #[foe .slime 27 0]
+    script := do
+      press
+      expect (← holding)
+      expect (← battle).hero.health.now.val = 10 },
+  { name := "壁ぎわで抜け出すドラゴンは、壁の向こうへ出ない"
+    start := fieldOf cornered #[]
+    script := do expect (besideHero cornered (.foe .dragon)).x < 30 * tile },
   { name := "狙われた小石を先に掴むと、ゴブリンはあきらめる"
     start := field #[foe .goblin 200 0, thing .pebble 25 0]
     script := do
@@ -245,12 +263,16 @@ def scenarios : Array Scenario := #[
           faceDragon
           press
           wait 6
+      wait 60
       expect (← world).phase matches .over _
       expect ((← world).records.of? land.mark).isSome },
   { name := "体力が無くなると負けて、題名へ戻る"
     start := field ((Array.range 6).map fun i => foe .golem (60 + i.fastFloat) 0)
     script := do
       waitFor "負ける" 1500 fun _ cues => cues.any (· matches .lost)
+      ui [.accept] 1
+      expect !((← world).phase matches .title _)
+      wait 50
       ui [.accept] 1
       expect (← world).phase matches .title _ }]
 

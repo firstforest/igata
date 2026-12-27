@@ -11,8 +11,8 @@ def biteOf (p : Body.Prowling names) : Nat :=
   | _ => p.species.bite
 
 def Body.stander (r : Ref names) : Body names → Option (Stander names)
-  | .prowling p => some { pos := p.pos, body := r, kind := .foe p.species, weight := p.species.heft p.health, bite := biteOf p }
-  | .lying l => some { pos := l.pos, body := r, kind := .thing l.thing, weight := l.thing.weight, bite := 0 }
+  | .prowling p => some { pos := p.pos, body := r, kind := .foe p.species, weight := p.species.heft p.health, bite := biteOf p, gate := false }
+  | .lying l => some { pos := l.pos, body := r, kind := .thing l.thing, weight := l.thing.weight, bite := 0, gate := l.seed.any (·.seed.gate) }
   | _ => none
 
 def Battle.ground (b : @& Battle) : Ground b.names :=

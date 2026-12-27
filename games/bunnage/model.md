@@ -21,6 +21,8 @@ stateDiagram-v2
   Game_Mind_Chase --> Game_Mind_Idle : 見失う
   Game_Mind_Chase --> Game_Mind_Fetch : 石を見つける
   Game_Mind_Fetch --> Game_Mind_Chase : 蹴った
+  Game_Mind_Fetch --> Game_Mind_Fetch : 石へ急ぐ
+  Game_Mind_Fetch --> Game_Mind_Chase : 石へ急ぐ
   Game_Mind_Fetch --> Game_Mind_Chase : あきらめる
   Game_Mind_Chase --> Game_Mind_Windup : 間合いに入った
   Game_Mind_Windup --> Game_Mind_Windup : 力をためる
@@ -65,11 +67,14 @@ stateDiagram-v2
 stateDiagram-v2
   Game_Phase_Title : 題名
   Game_Phase_Playing : 遊んでいる
+  Game_Phase_Settling : 決着の余韻
   Game_Phase_Over : 終わり
   [*] --> Game_Phase_Title : 起動
   Game_Phase_Title --> Game_Phase_Playing : 始める
   Game_Phase_Playing --> Game_Phase_Playing : 1ステップ進む
-  Game_Phase_Playing --> Game_Phase_Over : 1ステップ進む
+  Game_Phase_Playing --> Game_Phase_Settling : 1ステップ進む
+  Game_Phase_Settling --> Game_Phase_Settling : 余韻が過ぎる
+  Game_Phase_Settling --> Game_Phase_Over : 余韻が過ぎる
   Game_Phase_Over --> Game_Phase_Title : 題名へ戻る
 ```
 
@@ -85,7 +90,7 @@ stateDiagram-v2
 | 性質 | 持つ欄 | できること | 持っている物 |
 |---|---|---|---|
 | 位置を持つ(Located) | 位置: `Vec2` | そこへ移る<br>いまの場所からずらす | 壊れた跡<br>爆発<br>主人公<br>体の歩いている<br>体の置いてある<br>体の飛んでいる |
-| 残り時間を持つ(Timed) | 残り時間: `Pos` | 1ステップ進める | 生え直しを待つ所<br>体の飛んでいる<br>敵の考えの構える<br>敵の考えの攻める<br>敵の考えの目を回す |
+| 残り時間を持つ(Timed) | 残り時間: `Pos` | 1ステップ進める | 場面の決着の余韻<br>生え直しを待つ所<br>体の飛んでいる<br>敵の考えの石を蹴りに行く<br>敵の考えの構える<br>敵の考えの攻める<br>敵の考えの目を回す |
 | 体力を持つ(Living) | 体力: `Health` | 傷を受ける | 主人公<br>体の歩いている<br>体の置いてある<br>体の持たれている<br>体の飛んでいる |
 | 押し飛ばされる(Pushable) | 飛ばされる勢い: `Nudge` | 勢いのまま流れる分<br>勢いを1ステップ進める | 主人公<br>体の歩いている |
 
@@ -124,7 +129,7 @@ flowchart TD
 | 規則 | 読む物 | 与える物 |
 |---|---|---|
 | 着弾(landing) | 着弾 | 動く: (読み取れない) ← (読み取れない)<br>soar: hero ← 威力、押し飛ばす<br>soar: body ← 威力、押し飛ばす |
-| 体当たり(bump) | 地面の様子<br>主人公 | hero ← 威力、押し飛ばす |
+| 体当たり(bump) | 地面の様子<br>体<br>主人公 | hero ← 威力、押し飛ばす |
 | 足踏み(stomps) | 足踏み<br>主人公 | hero ← 威力、押し飛ばす |
 | 炎(breath) | 吐いた炎<br>主人公 | hero ← 威力 3 |
 | 爆発(blasts) | 起きた爆発<br>地面の様子 | body ← 威力、押し飛ばす |
@@ -139,6 +144,7 @@ classDiagram
   class Game_Effects["演出"]
   class Game_Phase_Title["題名"]
   class Game_Phase_Playing["遊んでいる"]
+  class Game_Phase_Settling["決着の余韻"]
   class Game_Phase_Over["終わり"]
   class Game_Blowed["当たった所"]
   class Game_Wreck["壊れた跡"]
@@ -175,11 +181,14 @@ classDiagram
   Game_World *-- "1" Game_Effects : 演出
   Game_Phase *-- "1" Game_Phase_Title
   Game_Phase *-- "1" Game_Phase_Playing
+  Game_Phase *-- "1" Game_Phase_Settling
   Game_Phase *-- "1" Game_Phase_Over
   Game_Effects *-- "*" Game_Blowed : 受けた傷の数字
   Game_Effects *-- "*" Game_Wreck : 壊れていく物
   Game_Effects *-- "*" Game_Blast : 足踏みの輪、爆発の光
   Game_Phase_Playing *-- "1" Game_Battle : 戦い
+  Game_Phase_Settling *-- "1" Game_Battle : 最後の様子
+  Game_Phase_Settling *-- "1" Game_Verdict : 勝ち負け
   Game_Phase_Over *-- "1" Game_Battle : 最後の様子
   Game_Phase_Over *-- "1" Game_Verdict : 勝ち負け
   Game_Wreck *-- "1" Game_Kind : 種類
@@ -239,6 +248,7 @@ classDiagram
 
 - 題名
 - 遊んでいる
+- 決着の余韻
 - 終わり
 
 ### いちばん良い成績(Best)
@@ -268,6 +278,12 @@ classDiagram
 ### 遊んでいる(Playing)
 
 - 戦い: `Battle`
+
+### 決着の余韻(Settling)
+
+- 性質: 残り時間を持つ
+- 最後の様子: `Battle`
+- 勝ち負け: `Verdict`
 
 ### 終わり(Over)
 
@@ -438,6 +454,7 @@ classDiagram
 
 ### 石を蹴りに行く(Fetch)
 
+- 性質: 残り時間を持つ
 - 狙う石: `Ref bodies`
 
 ### 構える(Windup)
