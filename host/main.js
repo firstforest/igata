@@ -71,12 +71,12 @@ function frame(now) {
   while (debt >= STEP - 0.5) {
     debt -= STEP;
     if (loop && session.tick >= loop.to) { session.seek(loop.from); }
-    const input = nextInput(), t = performance.now();
-    if (guard(() => { session.step(input); return true; }) === false) break;
+    const t = performance.now();
+    if (guard(() => { advance(); return true; }) === false) break;
     average = average * 0.95 + (performance.now() - t) * 0.05; stepped = true;
     if (session.game.cueCount()) speaker.play(session.sounds());
   }
-  if (stepped) { guard(() => { shelf.keep(); paint(); }); status(); }
+  if (stepped) { guard(paint); status(); }
 }
 function chase() {
   forgetTaps();
@@ -95,13 +95,13 @@ function status() {
 
 $('toggle').onclick = () => { crashed = false; pause(!paused); };
 $('prev').onclick = () => { pause(true); go(session.tick - 1); };
-$('next').onclick = () => { pause(true); guard(() => { session.step(nextInput()); paint(); }); status(); };
+$('next').onclick = () => { pause(true); guard(() => { advance(); paint(); }); status(); };
 $('seek').oninput = e => { pause(true); go(+e.target.value); };
 $('back').onclick = () => { go(session.tick - 180); pause(false); };
-$('cut').onclick = () => { setLoop(null); session.cut(); pause(false); status(); canvas.focus(); };
+$('cut').onclick = () => { setLoop(null); session.cut(); shelf.write(); pause(false); status(); canvas.focus(); };
 function setLoop(l) { loop = l; $('loop').setAttribute('aria-pressed', !!l); }
 $('loop').onclick = () => { if (loop) return setLoop(null); const to = session.tick; if (to < 30) return; setLoop({ from: Math.max(0, to - 180), to }); pause(false); };
-$('fresh').onclick = () => { setLoop(null); session.fresh(Date.now(), shelf.read()); shelf.follow(true); pause(false); paint(); status(); canvas.focus(); };
+$('fresh').onclick = () => { setLoop(null); session.fresh(Date.now(), shelf.read()); shelf.keeping = true; pause(false); paint(); status(); canvas.focus(); };
 $('volume').oninput = e => speaker.setVolume(+e.target.value);
 
 function apply() { const ok = session.tune(tuningValues(knobs, changed)); if (paused && ok) guard(paint); return ok; }
@@ -129,16 +129,19 @@ $('open').onclick = () => $('file').click();
 $('file').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) try { open(JSON.parse(await f.text())); if (trouble.game.title === unopened) report([]); } catch (e) { report([{ text: String(e.message ?? e) }], unopened); } };
 const stopped = '実行中のエラー';
 const unopened = '記録を開けませんでした';
-function open(data) { session.open(data); shelf.follow(false); setLoop(null); changed = Object.fromEntries(knobs.map((k, i) => [k.name, session.values[i]])); showKnobs(); pause(false); paint(); status(); }
+function open(data) { session.open(data); shelf.keeping = false; setLoop(null); changed = Object.fromEntries(knobs.map((k, i) => [k.name, session.values[i]])); showKnobs(); pause(false); paint(); status(); }
 let game; const recordOfThisGame = () => `igata ${game}`;
 const stash = () => { try { sessionStorage[recordOfThisGame()] = JSON.stringify({ ...session.save(), keeping: shelf.keeping }); } catch { } };
 const shelf = {
-  keeping: false, last: null,
+  keeping: true, unwritten: null,
   get place() { return `igata ${game} saved`; },
-  read() { try { return localStorage.getItem(this.place); } catch { return null; } },
-  follow(keeping) { this.keeping = keeping; this.last = session.toSave(); },
-  keep() { if (!this.keeping || !session.live) return; const now = session.toSave(); if (now === this.last) return; this.last = now; try { localStorage.setItem(this.place, now); } catch { } },
+  read() { try { return this.unwritten ?? localStorage.getItem(this.place); } catch { return null; } },
+  write() { const now = session.toSave(); if (!this.keeping || now === null) return; try { localStorage.setItem(this.place, now); this.unwritten = null; } catch { this.unwritten = now; } },
 };
+function advance() {
+  const input = nextInput(), before = input && session.toSave(); session.step(input);
+  if (input && session.toSave() !== before) shelf.write();
+}
 
 const trouble = { game: { notes: [] }, tuning: { notes: [] } };
 function report(notes, title = '直前のコードのまま動いています') {
@@ -166,7 +169,7 @@ async function update(m) {
   const at = session.log.length ? session.tick : 0;
   const kept = await session.load(m.code, bytes, m.fingerprint, tuningValues(knobs, changed));
   crashed = false; if (m.edition !== edition || trouble.game.title !== stopped) report([]); reportTuning(m.tuningProblem); showKnobs(); showActions();
-  if (!kept) { if (at) await go(at); shelf.follow(shelf.keeping); }
+  if (!kept && at) await go(at);
   else if (loop && !m.quiet) session.seek(loop.from);
   shown = m.id; edition = m.edition; guard(paint); await painted();
   if (m.sound && session.game.cueCount()) speaker.play(session.sounds());
@@ -178,7 +181,7 @@ const inOrder = f => queue = queue.then(f).catch(e => report([{ text: String(e.m
 async function start() {
   const alone = window.IGATA, first = alone ?? await (await fetch('/state')).json(); game = first.game;
   document.body.classList.toggle('alone', !!alone); if (alone) $('model').removeAttribute('target');
-  session = new Session(await Runtime.load(await bytes(first.runtime ?? '/runtime.wasm')), +(query.get('seed') ?? 1), shelf.read()); shelf.keeping = true;
+  session = new Session(await Runtime.load(await bytes(first.runtime ?? '/runtime.wasm')), +(query.get('seed') ?? 1), shelf.read());
   $('busy').hidden = true;
   window.igata = { session, go, pause, screen, get info() { return { ...info, step: average }; } };
   if (first.code) await update(first); if (first.notes?.length) report(first.notes); reportTuning(first.tuningProblem); heard = tuningText(first);
@@ -186,8 +189,9 @@ async function start() {
     const data = await (await fetch('/shot-input')).json(); pause(true); session.open(data.replay); session.seek(data.tick); paint();
     canvas.toBlob(b => fetch('/shot', { method: 'POST', headers: { 'content-type': 'image/png' }, body: b })); return;
   }
+  fit(); requestAnimationFrame(frame);
   if (!alone) {
-    const left = sessionStorage[recordOfThisGame()]; if (left) { const d = JSON.parse(left); if (d.ticks && d.actions) { session.open({ ...d, tuning: null }); await go(d.ticks); shelf.follow(d.keeping ?? true); } }
+    const left = sessionStorage[recordOfThisGame()]; if (left) { const d = JSON.parse(left); if (d.ticks && d.actions) { session.open({ ...d, tuning: null }); shelf.keeping = d.keeping ?? true; await go(d.ticks); } }
     setInterval(stash, 2000); addEventListener('pagehide', stash);
     const es = new EventSource('/events');
     es.onmessage = e => { const m = JSON.parse(e.data); if (m.game && m.game !== game) return location.reload(); inOrder(async () => {
@@ -199,6 +203,5 @@ async function start() {
       const r = await (await post('/painted', { id: m.id, kept })).json(); info.reload = `${(r.total / 1000).toFixed(2)}秒${kept ? '' : '(最初から再生)'}`;
     }); };
   }
-  fit(); requestAnimationFrame(frame);
 }
 start().catch(e => { if (query.has('shot')) post('/shot-failed', { text: String(e.message ?? e) }); report([{ text: String(e.stack ?? e) }], '始められませんでした'); });
