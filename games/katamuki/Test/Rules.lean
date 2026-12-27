@@ -26,7 +26,7 @@ def laws : Array Law := #[
   { name := "解けた面は、最短より少ない手数にならない"
     holds _ after _ := do
       for (id : LevelId) in List.finRange levelCount do
-        if let some best := after.progress.bestOf id then expect best.val ≥ id.level.shortest.val }]
+        if let some best := after.records.of? id.level.mark then expect best.val ≥ id.level.shortest.val }]
 
 def letters (b : Board) : String := .ofList <| b.cells.toList.map fun
   | .wall => '#'
@@ -66,10 +66,10 @@ def solve (level : LevelId) : Script World Cue Unit := do
   expect way.length = level.level.shortest.val
   for dir in way do tap (.tilt dir)
   waitFor "解ける" 200 fun _ cues => cues.any (· matches .cleared)
-  expect (← world).progress.bestOf level = some level.level.shortest
+  expect (← world).records.of? level.level.mark = some level.level.shortest
 
 def opened (level : LevelId) : World :=
-  { phase := .playing (Phase.Choosing.boot.begin level), progress := .none, effects := {} }
+  { phase := .playing (Phase.Choosing.boot.begin level), records := .blank, effects := {} }
 
 def solvable (level : LevelId) : Scenario :=
   { name := s!"{level.val + 1}面は、最短{level.level.shortest.val}手で解ける", start := opened level, script := solve level }

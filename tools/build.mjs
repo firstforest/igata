@@ -48,8 +48,8 @@ class MadeBefore {
   keep(c, from) { const kept = this.#kept(c), half = `${kept}.${process.pid}`; fs.copyFileSync(from, half); fs.renameSync(half, kept); }
 }
 
-const runtimeParts = ['Igata.Basic', 'Igata.Traits', 'Igata.Crowd', 'Igata.Trail', 'Igata.Grid', 'Igata.Emits', 'Igata.Color', 'Igata.Camera', 'Igata.Draw', 'Igata.Ui', 'Igata.Sound', 'Igata.Test', 'Igata.Knob', 'Igata'];
-const engineParts = ['Igata.Basic', 'Igata.Trait', 'Igata.Traits', 'Igata.Crowd', 'Igata.Trail', 'Igata.Grid', 'Igata.Emits', 'Igata.Color', 'Igata.Camera', 'Igata.Draw', 'Igata.Ui', 'Igata.Sound', 'Igata.Test', 'Igata.Model', 'Igata.Stage', 'Igata.Knob', 'Igata.Tuning', 'Igata.Actions', 'Igata'];
+const runtimeParts = ['Igata.Basic', 'Igata.Traits', 'Igata.Crowd', 'Igata.Trail', 'Igata.Grid', 'Igata.Emits', 'Igata.Color', 'Igata.Camera', 'Igata.Draw', 'Igata.Ui', 'Igata.Sound', 'Igata.Save', 'Igata.Test', 'Igata.Knob', 'Igata'];
+const engineParts = ['Igata.Basic', 'Igata.Trait', 'Igata.Traits', 'Igata.Crowd', 'Igata.Trail', 'Igata.Grid', 'Igata.Emits', 'Igata.Color', 'Igata.Camera', 'Igata.Draw', 'Igata.Ui', 'Igata.Sound', 'Igata.Save', 'Igata.Test', 'Igata.Model', 'Igata.Stage', 'Igata.Knob', 'Igata.Tuning', 'Igata.Actions', 'Igata.Saves', 'Igata'];
 const file = m => m.replaceAll('.', '/');
 
 export async function buildEngine(log = () => {}) {

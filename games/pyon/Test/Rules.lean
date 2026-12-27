@@ -93,7 +93,11 @@ def playing : Script World Cue Trip := do
   return t
 
 def opened (course : CourseId) : World :=
-  { phase := .playing (Phase.Choosing.boot.begin course), album := .blank, effects := {} }
+  { phase := .playing (Phase.Choosing.boot.begin course), records := .blank, effects := {} }
+
+def graduated : World :=
+  let w := init 1
+  { w with records := w.records.record (0 : CourseId).course.mark { steps := 900, drops := 5 } Best.both |>.record (0 : CourseId).course.mark { steps := 1000, drops := 7 } Best.both }
 
 def passable (course : CourseId) : Scenario :=
   { name := s!"{course.val + 1}の道は、池まで行ける"
@@ -106,7 +110,7 @@ def passable (course : CourseId) : Scenario :=
           let run : List Action.Held := match toward with | some .left => [.run .left] | some .right => [.run .right] | none => []
           if trip? (← world) |>.isSome then hold (run ++ if jump then [.jump] else []) stride
         waitFor "成績が出る" 200 fun w _ => w.phase matches .cleared _
-        expect ((← world).album.bestOf course).isSome }
+        expect ((← world).records.of? course.course.mark).isSome }
 
 def highest (steps : Nat) : Script World Cue Float := do
   wait 30
@@ -160,10 +164,31 @@ def scenarios : Array Scenario := (Array.finRange courseCount).map passable ++ #
       waitFor "起き上がる" 400 fun _ cues => cues.any (· matches .revive)
       expect (← playing).faints = 1
       expect (← playing).frog.pos.x < tile * 3 },
+  { name := "残した成績は、開き直しても読める"
+    start := graduated
+    script := do
+      let some again := restore (init 1) (saved (← world)) | throw "読めない"
+      expect (((again.records.of? (0 : CourseId).course.mark).map (·.steps)) = some 900)
+      expect (((again.records.of? (0 : CourseId).course.mark).map (·.drops)) = some 7)
+      expect (again.records.of? (1 : CourseId).course.mark).isNone },
+  { name := "形の違う成績と、途中で切れた成績は読まない"
+    start := graduated
+    script := do
+      let text := saved (← world)
+      for broken in ["", "Nat 1", text.replace "steps" "ticks", text ++ " 1", " ".intercalate (text.splitOn " ").dropLast, text.replace "900" "-900"] do
+        expect (restore (init 1) broken).isNone },
+  { name := "地図を直した道の成績は、残っていても使わない"
+    start := graduated
+    script := do
+      expect ((← world).records.of? (.of ["P..G", "####"])).isNone },
   { name := "選ぶ画面は、矢印と決定だけで遊べる"
     start := init 1
     script := do
       ui [.move .right] 1
+      wait 1
+      ui [.move .down] 1
+      wait 1
+      ui [.move .up] 1
       wait 1
       ui [.accept] 1
       expect (← playing).course.val = 1 }]

@@ -58,6 +58,10 @@ export async function test(p, { replay, seed, plays, ticks, log = console.log })
       if (!known || at < known.tick) first.set(name, { broken, tick: at, record: s.save() });
       break;
     }
+    if (!crashed && s.saves) {
+      const left = s.toSave(); s.fresh(seed + k, left);
+      if (s.toSave() !== left) { bad++; log(`✗ 残した物を読み直すと、同じ物になる\n    種 ${seed + k}: ${left} が ${s.toSave()} になった`); break; }
+    }
   }
   const dir = inGame(p.game, 'replays');
   for (const { broken, tick, record } of first.values()) {

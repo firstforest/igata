@@ -12,6 +12,7 @@
 | `shortcut 操作 キー` | `button` に、[actions.md](actions.md)の `Press` の操作を足す。キーの名前は `Shortcuts.key` で出す |
 | `pad fun 中心からの位置 => 操作` | `button` と同じで、押した場所も受け取る。地図など |
 | `anywhere 操作` | どこをクリックしても、「決める」でも押せる |
+| `choices (perLine := 4) (gap := 16) 選択中 fun 番号 選択中か => …` | 並んだ札から1つ選ぶ。札の見た目はゲームが書き、向きでの移動と押した判定は部品が持つ |
 | `onMove fun 向き => 操作` | 「選択を動かす」を、中身のどの部品よりも先に受ける |
 | `posed 見え方` | 中身を動かす。中は押せない。書き方は[motion.md](motion.md) |
 

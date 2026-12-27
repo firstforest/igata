@@ -5,29 +5,29 @@ open Igata
 
 variable [Tuning]
 
-def stepPhase (p : Phase) (album : Album) (i : Input) : Phase × Album × Array Cue :=
+def stepPhase (p : Phase) (records : Records Best) (i : Input) : Phase × Records Best × Array Cue :=
   match p with
-  | .choosing c => match (c.screen album).pressed i with
-    | some (.act course) => (.playing (c.begin course), album, #[.start])
-    | some (.look focus) => (.choosing (c.regard focus), album, if focus = c.focus then #[] else #[.look])
-    | none => (.choosing c, album, #[])
+  | .choosing c => match (c.screen records).pressed i with
+    | some (.act course) => (.playing (c.begin course), records, #[.start])
+    | some (.look focus) => (.choosing (c.regard focus), records, if focus = c.focus then #[] else #[.look])
+    | none => (.choosing c, records, #[])
   | .playing p => match p.screen.receive i with
-    | .act .leave => (.choosing p.leave, album, #[.leave])
-    | .rest action => let (outcome, cues) := stepTrip action p.trip; ((p.advance outcome).any, album, cues)
+    | .act .leave => (.choosing p.leave, records, #[.leave])
+    | .rest action => let (outcome, cues) := stepTrip action p.trip; ((p.advance outcome).any, records, cues)
   | .fainted f => match f.revive with
-    | .fainted f => (.fainted f, album, #[])
-    | .playing p => (.playing p, album, #[.revive])
+    | .fainted f => (.fainted f, records, #[])
+    | .playing p => (.playing p, records, #[.revive])
   | .arrived a => match a.settle with
-    | .arrived a => (.arrived a, album, #[])
-    | .cleared c => (.cleared c, album.record c.course c.score, #[])
+    | .arrived a => (.arrived a, records, #[])
+    | .cleared c => (.cleared c, records.record c.course.course.mark { steps := c.score.steps, drops := c.score.drops } Best.both, #[])
   | .cleared c => match c.screen.pressed i with
-    | some (.begin course) => (.playing (c.begin course), album, #[.start])
-    | some .leave => (.choosing c.leave, album, #[.leave])
-    | none => (.cleared c, album, #[])
+    | some (.begin course) => (.playing (c.begin course), records, #[.start])
+    | some .leave => (.choosing c.leave, records, #[.leave])
+    | none => (.cleared c, records, #[])
 
-@[export game_init] def init (_seed : UInt32) : World := { phase := .choosing .boot, album := .blank, effects := {} }
+@[export game_init] def init (_seed : UInt32) : World := { phase := .choosing .boot, records := .blank, effects := {} }
 
 @[export game_step] def step [Tuning] (w : World) (i : Input) : World × Array Cue :=
-  let (phase, album, cues) := stepPhase w.phase w.album i
-  ({ phase, album, effects := w.effects.next phase cues }, cues)
+  let (phase, records, cues) := stepPhase w.phase w.records i
+  ({ phase, records, effects := w.effects.next phase cues }, cues)
 end Game
