@@ -32,6 +32,8 @@ private def partNames : Expr → Array Name
 
 private def headOf (e : Expr) : MetaM (Option Name) := return (← whnfR (← inferType e)).getAppFn.constName?
 
+def unread : Array Gift := #[{ maker := none, parts := #[none] }]
+
 private abbrev Elements := IO.Ref (FVarIdMap Expr)
 private abbrev Tracing := ReaderT Elements MetaM
 

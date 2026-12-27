@@ -358,8 +358,8 @@ partial def typesFrom (env : Environment) (root : Name) (todo : List Name) (seen
 def knobsJson (knobs : Array Igata.Model.KnobInfo) : Json := toJson (knobs.map fun k => Json.mkObj [("name", k.name), ("label", k.label), ("lo", toJson k.lo), ("hi", toJson k.hi), ("default", toJson k.default), ("color", toJson k.color)])
 
 def giftsJson (env : Environment) (rule : Igata.Model.SystemInfo) : IO Json := do
-  let ctx : Core.Context := { fileName := "<model>", fileMap := default, maxHeartbeats := 0 }
-  let (gifts, _) ← ((Gives.giftsOf rule).run').toIO ctx { env }
+  let ctx : Core.Context := { fileName := "<model>", fileMap := default }
+  let gifts ← try Prod.fst <$> ((Gives.giftsOf rule).run').toIO ctx { env } catch _ => pure Gives.unread
   let named (n : Name) : IO (List (String × Json)) := return [("name", n.toString), ("label", toJson (← label env n))]
   return toJson (← gifts.mapM fun g => do
     let parts ← g.parts.mapM fun part => part.mapM (·.mapM fun c => return Json.mkObj ((← named c.name) ++ [("value", toJson c.value)]))
