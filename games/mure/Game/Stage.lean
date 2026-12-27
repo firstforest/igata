@@ -6,6 +6,8 @@ inductive Target (names : Array Nat)
   | foe (ref : Ref names)
   | hero
 
+instance : Coe (Ref names) (Target names) := ⟨.foe⟩
+
 /-- 動いた後の様子 -/
 structure Scene (names : Array Nat) where
   /-- 経過ステップ -/
@@ -15,7 +17,7 @@ structure Scene (names : Array Nat) where
   /-- 生きている敵 -/
   foes : Crowd names Enemy.Alive
   /-- 動く前の敵の位置 -/
-  nearBeforeMove : Grid names
+  foesBeforeMove : Grid names
   /-- 場の物 -/
   props : Props names
   /-- 着弾 -/
@@ -56,9 +58,21 @@ instance : Gathers (Blows names) (Target names × Hit) where
 
 @[always_inline, inline] def hit (target : Target names) (h : Hit) : Emits (Blows names) Unit := emit (target, h)
 
-@[always_inline, inline] def everyoneNear (near : @& Grid names) (hero : @& Hero) (p : Vec2) (r : Float) (f : Target names → Vec2 → Emits (Blows names) Unit) : Emits (Blows names) Unit := do
-  near.each p r fun ref q => f (.foe ref) q
-  if Vec2.dist p hero.pos < r then f .hero hero.pos
+structure Everyone (names : Array Nat) where
+  foes : Grid names
+  hero : Vec2
+
+/-- 敵と主人公の位置 -/
+@[inline] def Scene.everyone (s : @& Scene names) : Everyone names := { foes := s.foesBeforeMove, hero := s.hero.pos }
+
+@[always_inline, inline] def Everyone.within (e : Everyone names) (r : Float) (center : Vec2) : Each (Target names) :=
+  ⟨fun init f =>
+    let acc := (e.foes.within r center).fold init fun acc foe => f acc (.foe foe)
+    if Vec2.dist center e.hero < r then f acc .hero else acc⟩
+
+@[inline] def Everyone.pos (e : @& Everyone names) : Target names → Vec2
+  | .foe r => e.foes.pos r
+  | .hero => e.hero
 
 structure Toll (names : Array Nat) where
   foes : Crowd.Sifted names Enemy.Alive Enemy.Dying

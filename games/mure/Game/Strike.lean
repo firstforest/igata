@@ -6,9 +6,9 @@ def bladePosition (h : Hero) (clock i : Nat) : Vec2 :=
   h.pos + Vec2.polar 78 (clock.fastFloat * 0.07 + i.fastFloat * 6.2832 / h.arsenal.blades.val.fastFloat)
 
 def nearestFrom (s : @& Scene names) (p : Vec2) (reach : Float) (struck : Array (Ref names)) : Option (Ref names) :=
-  (s.nearBeforeMove.foldNear p reach (none : Option (Float × Ref names)) fun best r q =>
+  (s.foesBeforeMove.foldNear p reach (none : Option (Float × Ref names)) fun best r q =>
     let d := Vec2.dist2 p q
-    if struck.any (·.index == r.index) || best.any (fun b => b.1 < d || (b.1 == d && b.2.index < r.index)) then best else some (d, r)).map (·.2)
+    if struck.contains r || best.any (fun b => b.1 < d || (b.1 == d && b.2.isBefore r)) then best else some (d, r)).map (·.2)
 
 /-- 雷の通り道 -/
 def Scene.thunderPath (s : @& Scene names) : Array (Ref names) :=
@@ -34,43 +34,52 @@ stage strike : Scene names → Blows names
 
 /-- 着弾 -/
 system landing in strike reads landed := do
-  for blow in landed do emit blow
+  for (target, blow) in landed do
+    hit target blow
 
 /-- 回る刃 -/
-system blades in strike reads clock, hero, nearBeforeMove := do
+system blades in strike reads clock, hero, foesBeforeMove := do
   if clock % 8 = 0 then
     for k in [0:hero.arsenal.blades.val] do
-      nearBeforeMove.each (bladePosition hero clock k) 26 fun r _ => hit (.foe r) { power := 2 + hero.arsenal.power.val }
+      for foe in foesBeforeMove.within 26 (bladePosition hero clock k) do
+        hit foe { power := 2 + hero.arsenal.power.val }
 
 /-- 体当たり -/
-system bump in strike reads hero, nearBeforeMove := do
-  if nearBeforeMove.foldNear hero.pos 20 false fun _ _ _ => true then hit .hero { power := 1 }
+system bump in strike reads hero, foesBeforeMove := do
+  unless (foesBeforeMove.within 20 hero.pos).isEmpty do
+    hit .hero { power := 1 }
 
 /-- 雷 -/
 system thunder in strike reads thunderPath, hero := do
-  for r in thunderPath do hit (.foe r) { power := 5 + hero.arsenal.power.val }
+  for foe in thunderPath do
+    hit foe { power := 5 + hero.arsenal.power.val }
 
 /-- 毒の沼 -/
-system pools in strike reads props.pools, hero, nearBeforeMove := do
+system pools in strike reads props.pools, everyone := do
   for pool in pools do
-    everyoneNear nearBeforeMove hero pool.pos poolRadius fun target _ => hit target { venom := 20 }
+    for target in everyone.within poolRadius pool.pos do
+      hit target { venom := 20 }
 
 /-- 衝撃波 -/
-system wave in strike reads waveReach, hero, nearBeforeMove := do
+system wave in strike reads waveReach, hero, foesBeforeMove := do
   if let some reach := waveReach then
-    nearBeforeMove.each hero.pos reach fun r q => hit (.foe r) { power := 1, push := .of ((q - hero.pos).unit * (14 : Float)) }
+    for foe in foesBeforeMove.within reach hero.pos do
+      let away := (foesBeforeMove.pos foe - hero.pos).unit
+      hit foe { power := 1, push := .of (away * (14 : Float)) }
 
 /-- 爆発 -/
-system bursts in strike reads bursts, hero, nearBeforeMove := do
-  for p in bursts do
-    everyoneNear nearBeforeMove hero p burstRadius fun target q => hit target { power := 3, fire := 30, push := .of ((q - p).unit * (8 : Float)) }
+system bursts in strike reads bursts, everyone := do
+  for center in bursts do
+    for target in everyone.within burstRadius center do
+      let away := (everyone.pos target - center).unit
+      hit target { power := 3, fire := 30, push := .of (away * (8 : Float)) }
 
 /-- 手当て -/
-system mending in strike reads clock, foes, nearBeforeMove := do
-  foes.each fun self e => do
+system mending in strike reads clock, foes, foesBeforeMove := do
+  for (healer, e) in foes.entries do
     if e.mending clock then
-      nearBeforeMove.each e.pos mendRadius fun r _ => do
-        unless r.index = self.index do hit (.foe r) { mend := 3 }
+      for foe in foesBeforeMove.within mendRadius e.pos do
+        if foe != healer then hit foe { mend := 3 }
 
 assemble strike
 end Game

@@ -5,7 +5,7 @@ body > h2 { font-size: 17px; color: var(--text); margin: 32px 0 4px; } h3 { font
 .box { fill: #1c2540; stroke: #4a5a86; } .state .box { stroke: var(--mark); } .name { font-weight: 650 !important; } .soft { fill: var(--soft) !important; font-size: 12px !important; } .proof { fill: #ffd166 !important; font-size: 12px !important; }
 .line { fill: none; stroke: #7d8bb0; stroke-width: 1.4; } .line.ref { stroke: #ffd166; stroke-dasharray: 5 4; } .dot { fill: var(--mark); } .end { fill: none; stroke: var(--mark); stroke-width: 2; }
 .tag rect { fill: var(--panel); } .tag text { fill: #c9d2e8; font-size: 12px; }
-#types svg.focus g:not(.on) { opacity: .15; } #alert { color: var(--warn); }
+#types svg.focus g:not(.on) { opacity: .15; }
 .trait { fill: #c4b5fd !important; font-size: 12px !important; }
 #table { overflow-x: auto; margin-top: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; } table { border-collapse: collapse; width: 100%; min-width: 760px; }
 th, td { text-align: left; vertical-align: top; padding: 10px 16px; border-top: 1px solid var(--line); } thead th { border-top: 0; color: var(--soft); font-weight: 600; } tbody th { color: #c4b5fd; font-weight: 600; white-space: nowrap; }

@@ -68,8 +68,6 @@ function show(model) {
     for (const g of groups) if (g.dataset?.node) g.classList.toggle('on', near.has(g.dataset.node));
   });
   document.getElementById('types').replaceChildren(svg);
-  const a = document.getElementById('alert'); a.hidden = !model.loopholes.length;
-  a.textContent = '図に載らない遷移があります: ' + model.loopholes.map(([f, s]) => `${f} が ${last(s)} をじかに作っている`).join('、');
 }
 const load = async () => show(await (await fetch('/model.json')).json());
 if (window.IGATA_MODEL) show(window.IGATA_MODEL); else { load(); new EventSource('/events').onmessage = e => { const m = JSON.parse(e.data); if (m.kind === 'code' && (!m.quiet || m.model)) load(); }; }

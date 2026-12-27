@@ -104,6 +104,7 @@ private def findStage (i : Ident) : CommandElabM StageInfo := do
 
 elab_rules : command
   | `($[$doc:docComment]? stage $name:ident : $type:term) => do
+    if doc.isNone then throwErrorAt name "段の表示名 `/-- … -/` が無い"
     let `($takes:term → $gives:term) := type | throwErrorAt type "段の型は「受け取る物 → 出す物」の形で書く"
     elabCommand (← `(command| example (_ : $takes) : $gives := Emits.gather (pure ())))
     if (← get).messages.hasErrors then return
@@ -111,6 +112,7 @@ elab_rules : command
     modifyEnv (stageExt.addEntry · { name := (← getCurrNamespace) ++ name.getId, label, takes := withoutPlace takes, gives := withoutPlace gives })
 
   | `($[$doc:docComment]? system $n:ident in $goal:ident $[reads $paths,*]? $body:declValSimple) => do
+    if doc.isNone then throwErrorAt n "規則の表示名 `/-- … -/` が無い"
     let st ← findStage goal
     if (← getEnv).contains st.name then throwErrorAt n "`assemble {goal.getId}` より後の規則は動かない。前に書く"
     let `(declValSimple| := $value:term) := body | throwErrorAt body "system の本体に where は書けない"

@@ -16,14 +16,16 @@
 
 ```lean
 /-- 毒の沼 -/
-system pools in strike reads props.pools, hero, nearBeforeMove := do
+system pools in strike reads props.pools, everyone := do
   for pool in pools do
-    everyoneNear nearBeforeMove hero pool.pos poolRadius fun target _ => hit target { venom := 20 }
+    for target in everyone.within poolRadius pool.pos do
+      hit target { venom := 20 }
 ```
 
 - `reads` には、`Scene` の欄か、`Scene.名前` の関数を書く。最後の名前で使える。書いていない欄を読む、書いて読まない、のどちらも型エラーになる。
+- 近くの物は `for … in ….within 半径 中心` で回す。敵だけなら `foesBeforeMove`、主人公も含むなら `everyone`。
 - `hit` で出せるだけで、途中の合計は読めない。
-- 並べる順で結果は変わらない。`Hit` に欄を足したら、`join_comm` と `join_assoc` を通す。小数の和は通らないので、`Nudge` のような整数を使う。
+- 並べる順で結果は変わらない。`Hit` に欄を足したら、`join_comm` と `join_assoc` を通す。無いと `Gathers` が型エラーになる。小数の和は通らないので、`Nudge` のような整数を使う。
 - 倒れた結果でまた当てる物(爆弾)は、`Props` に置いて後のステップで当てる。
 
 ## 段を足す

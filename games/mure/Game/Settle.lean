@@ -10,11 +10,9 @@ def Hero.suffer (h : Hero) (hit : Hit) (clock : Nat) : Option Hero :=
     { h with guard := if felt.power > 0 then some 40 else h.guard.bind (·.pred?) }
 
 def popHits (room : Nat) (foes : @& Crowd names Enemy.Alive) (hits : @& Crowd names Hit) : Array Pop :=
-  (Array.range names.size).foldl (init := #[]) fun pops k =>
-    match Crowd.ref? names k with
-    | some r => let h := hits.get r
-      if h.power > 0 && pops.size < room then pops.push { pos := (foes.get r).pos + ⟨0, -14⟩, amount := h.power, left := 28 } else pops
-    | none => pops
+  foes.foldRef (init := #[]) fun pops r e =>
+    let h := hits.get r
+    if h.power > 0 && pops.size < room then pops.push { pos := e.pos + ⟨0, -14⟩, amount := h.power, left := 28 } else pops
 
 def suffer (s : @& Scene names) (blows : @& Blows names) : Toll names where
   foes := s.foes.sift fun r e => match e.suffer (blows.foes.get r) s.clock with

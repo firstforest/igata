@@ -6,8 +6,11 @@ import { Runtime, Session } from '../host/core.js';
 const range = n => Array.from({ length: n }, (_, k) => k + 1);
 const file = (imports, body) => `${imports.map(i => `import ${i}`).join('\n')}\nnamespace Game\nopen Igata\n\n${body}\nend Game\n`;
 
-const ward = k => file(['Game.Base'], `structure Ward${k} where
+const ward = k => file(['Game.Base'], `/-- 区画 -/
+structure Ward${k} where
+  /-- 数 -/
   count : Nat := 0
+  /-- 命 -/
   life : Life := ⟨3, by decide⟩
 deriving Repr
 
@@ -48,7 +51,20 @@ instance plain : Scored Nat := ⟨fun n => n⟩
 macro "seven" : term => \`(7)
 `),
   ...Object.fromEntries(range(wards).map(k => [`Ward${k}`, ward(k)])),
-  Use: file(['Game.Base'], `def useSeven : Nat := seven
+  Use: file(['Game.Base'], `/-- 灯り -/
+machine Lamp where
+  /-- 消 -/
+  state Dark
+  /-- 点 -/
+  state Lit where
+    /-- 油 -/
+    oil : Nat
+  /-- 置く -/
+  entry place : Dark := {}
+  /-- 点ける -/
+  transition light (_d : Dark) : Lit := { oil := 9 }
+
+def useSeven : Nat := seven
 
 section
 variable (extra : Nat)
@@ -62,8 +78,10 @@ def total : Nat := table.foldl (· + ·) 0
 `),
   World: file([...range(wards).map(k => `Game.Ward${k}`), 'Game.Use'], `inductive Cue | tick
 
+/-- 世界 -/
 structure World where
-${range(wards).map(k => `  ward${k} : Ward${k} := {}`).join('\n')}
+${range(wards).map(k => `  /-- 区画${k} -/
+  ward${k} : Ward${k} := {}`).join('\n')}
 deriving Repr
 `),
   Step: file(['Game.World'], `@[export game_init] def init (_ : UInt32) : World := {}
@@ -81,6 +99,7 @@ deriving Repr
 const swap = (name, from, to) => files => { if (!files[name].includes(from)) throw new Error(`${name} に「${from}」が無い`); return { ...files, [name]: files[name].replace(from, () => to) }; };
 const both = (...fs) => files => fs.reduce((x, f) => f(x), files);
 const computing = what => both(swap('Use', 'def total', `def lone : Nat := ${what}\n\ndef total`), swap('Look', '+ total', '+ total + lone'));
+const beforeTotal = code => swap('Use', 'def total', `${code}\n\ndef total`);
 const each = f => files => Object.keys(files).filter(n => /^Ward/.test(n)).reduce((x, n) => f(n)(x), files);
 
 const staged = both(swap('Use', 'def table', `structure Scene where
@@ -89,21 +108,24 @@ const staged = both(swap('Use', 'def table', `structure Scene where
 
 instance : Gathers Nat Nat := ⟨0, Nat.add, Nat.add_right_comm⟩
 
+/-- 合計 -/
 stage sum : Scene → Nat
 
+/-- 1つ目 -/
 system first in sum reads seen := emit (twice seen)
 
+/-- 2つ目 -/
 system second in sum reads other := emit other
 
 assemble sum
 
 def table`), computing('sum ⟨5, 6⟩'));
-const third = 'system third in sum reads seen := emit seen\n\n';
+const third = '/-- 3つ目 -/\nsystem third in sum reads seen := emit seen\n\n';
 
 const changes = [
   { name: '段の規則の中身', before: staged, change: swap('Use', 'emit other', 'emit (other + 1)'), checked: 1, moves: true },
   { name: '段の規則を足す', before: staged, change: swap('Use', 'assemble sum', `${third}assemble sum`), moves: true },
-  { name: '段の規則を消す', before: staged, change: swap('Use', 'system second in sum reads other := emit other\n\n', ''), moves: true },
+  { name: '段の規則を消す', before: staged, change: swap('Use', '/-- 2つ目 -/\nsystem second in sum reads other := emit other\n\n', ''), moves: true },
   { name: '組み立てた後の規則', before: staged, change: swap('Use', 'def table', `${third}def table`), wrong: ['Use', 'assemble'] },
   { name: '段の型', before: staged, change: swap('Use', 'stage sum : Scene → Nat', 'stage sum : Scene → String'), wrong: ['Use', 'Gathers'] },
   { name: '宣言していない物を読む規則', before: staged, change: swap('Use', 'emit other', 'emit (other + seen)'), wrong: ['Use', 'reads'] },
@@ -149,6 +171,33 @@ const changes = [
   { name: '欄の初期値を消す', change: swap('Ward1', 'count : Nat := 0', 'count : Nat'), wrong: ['World', ''] },
   { name: '例の、名前に現れない前提', before: swap('Use', 'section', '#guard Scored.score 1 == 1\n\nsection'), change: swap('Base', 'fun n => n⟩', 'fun n => n + 1⟩'), wrong: ['Use', ''] },
   { name: '途中で切れたimport', change: swap('Use', 'import Game.Base', 'import Game.Base\nimport'), wrong: ['Use', ''] },
+  { name: 'sorryで黙らせる', change: beforeTotal('def lone : Nat := sorry'), wrong: ['Use', 'sorry'] },
+  { name: '例の中のsorry', change: beforeTotal('example : 1 = 2 := by sorry'), wrong: ['Use', 'sorry'] },
+  { name: '証明の無い公理', change: beforeTotal('axiom lone : 1 = 2'), wrong: ['Use', '公理'] },
+  { name: 'partialへ逃げる', change: beforeTotal('partial def lone (n : Nat) : Nat := lone (n + 1)'), wrong: ['Use', 'partial'] },
+  { name: '!の付いた取り出し', change: beforeTotal('def lone (a : Array Nat) : Nat := a[5]!'), wrong: ['Use', '!'] },
+  { name: '無い時に止める', change: beforeTotal('def lone : Nat → Nat | 0 => unreachable! | n => n'), wrong: ['Use', 'panic'] },
+  { name: '同じファイルで状態を作る', change: beforeTotal('def lone : Lamp.Lit := { oil := 1 }'), wrong: ['Use', '状態 Game.Lamp.Lit'] },
+  { name: '同じファイルで状態を書き換える', change: beforeTotal('def lone (l : Lamp.Lit) : Lamp.Lit := { l with oil := 1 }'), wrong: ['Use', '状態 Game.Lamp.Lit'] },
+  { name: 'opaqueで状態を作る', change: beforeTotal('opaque lone : Lamp.Lit := { oil := 1 }'), wrong: ['Use', '状態 Game.Lamp.Lit'] },
+  { name: 'ほかのmachineの遷移の中で状態を作る', change: beforeTotal('/-- 棚 -/\nmachine Shelf where\n  /-- 有 -/\n  state Full where\n    /-- 灯り -/\n    lamp : Lamp.Lit\n  /-- 置く -/\n  entry fill : Full := { lamp := { oil := 1 } }'), wrong: ['Use', '状態 Game.Lamp.Lit'] },
+  { name: '状態を読む', change: beforeTotal('deriving instance Repr, BEq for Lamp.Lit\n\ndef lone (l : Lamp.Lit) : Nat := l.oil') },
+  { name: '群れの中の配列を読む', change: beforeTotal('def lone (c : Crowd names Nat) : Array Nat := c.items'), wrong: ['Use', 'Igata.Crowd.items'] },
+  { name: '参照の番号を読む', change: beforeTotal('def lone (r : Ref names) : Nat := r.index'), wrong: ['Use', 'Igata.Ref.index'] },
+  { name: '分解して、群れの中の配列を読む', change: beforeTotal('def lone (c : Crowd names Nat) : Array Nat := let ⟨items, _⟩ := c; items'), wrong: ['Use', '内側の `Igata.Crowd'] },
+  { name: '分解して、参照の番号を読む', change: beforeTotal('def lone : Ref names → Nat | ⟨i, _⟩ => i'), wrong: ['Use', '内側の `Igata.Ref'] },
+  { name: '式の中のunsafe', change: beforeTotal('def lone (n : Nat) : Nat := unsafe unsafeCast n'), wrong: ['Use', 'unsafe'] },
+  { name: '証明を途中で止める', change: beforeTotal('example : 1 = 2 := by stop rfl'), wrong: ['Use', 'sorry'] },
+  { name: '外の関数につなぐ', change: beforeTotal('@[extern "nope"] opaque lone (n : Nat) : Nat'), wrong: ['Use', 'extern'] },
+  { name: '確かめない中身に差し替える', change: beforeTotal('def other : Nat := 2\n\n@[implemented_by other] def lone : Nat := 1'), wrong: ['Use', 'implemented_by'] },
+  { name: '状態を比べる', change: beforeTotal('deriving instance DecidableEq for Lamp.Lit, Lamp.Dark\n\ndef lone (l : Lamp.Lit) : Nat := match _h : l with | ⟨oil⟩ => oil') },
+  { name: '型を継ぐ', change: both(beforeTotal('/-- 札 -/\nstructure Plain where\n  /-- 1 -/\n  one : Nat := 1\nderiving Repr\n\n/-- 厚い札 -/\nstructure Thick extends Plain where\n  /-- 2 -/\n  two : Nat := 2\nderiving Repr'), swap('World', 'where\n', 'where\n  /-- 札 -/\n  thick : Thick := {}\n')) },
+  { name: 'モデルから見た目を使う', change: beforeTotal('def lone : Motion := Change.fade 0 1 |>.over 5'), wrong: ['Use', '見た目か音'] },
+  { name: 'モデルから色を使う', change: beforeTotal('def lone : Color := 7') },
+  { name: '欄の表示名が無い', change: swap('Ward1', '  /-- 命 -/\n', ''), wrong: ['Ward1', 'Game.Ward1.life'] },
+  { name: '遷移の表示名が無い', change: swap('Use', '  /-- 点ける -/\n', ''), wrong: ['Use', 'Game.Lamp.Dark.light'] },
+  { name: 'つまみの表示名が無い', change: swap('Tuning', '  /-- 広さ -/\n', ''), wrong: ['Tuning', 'Game.Tuning.width'] },
+  { name: 'モデルに加えた型の表示名が無い', before: beforeTotal('structure Plain where\n  one : Nat := 1\nderiving Repr'), change: swap('World', 'where\n', 'where\n  /-- 札 -/\n  plain : Plain := {}\n'), wrong: ['Use', 'Game.Plain'] },
 ];
 
 function write(dir, files) {
@@ -244,11 +293,34 @@ async function started(home) {
   try { return (await hidden.check()).ok ? 'つながりの無いファイルで付けた属性を見落とした' : null; } finally { hidden.stop(); }
 }
 
+async function named(home) {
+  const files = fixture(2), dir = path.join(home, 'named'), compiler = new Compiler(dir, { settlesLater: true }), label = '  /-- 足した欄 -/\n';
+  const kinds = {
+    '構造体の欄': (now, label) => swap('Ward1', '  /-- 命 -/', `${label}  more : Nat := 0\n  /-- 命 -/`)(now),
+    '性質の欄': (now, label) => both(swap('Use', 'def useSeven', `/-- 濡れる -/\ntrait Wet where\n${label}  drops : Nat\n\n/-- 布 -/\nstructure Cloth has Wet\n\nderiving instance Repr for Cloth\n\ndef useSeven`),
+      swap('World', 'where\n', 'where\n  /-- 布 -/\n  cloth : Cloth := { drops := 1 }\n'))(now),
+    '2つの親から継ぐ欄': (now, label) => both(swap('Use', 'def useSeven', `/-- 甲 -/\nstructure A where\n  /-- 1 -/\n  one : Nat := 1\nderiving Repr\n\n/-- 乙 -/\nstructure B extends A\nderiving Repr\n\n/-- 丙 -/\nstructure C extends A where\n${label}  two : Nat := 2\nderiving Repr\n\n/-- 丁 -/\nstructure D extends B, C\nderiving Repr\n\ndef useSeven`),
+      swap('World', 'where\n', 'where\n  /-- 丁 -/\n  d : D := {}\n'))(now),
+  };
+  try {
+    write(dir, files); await compiler.start(); const first = await compiler.check(); if (!first.ok) return found(first);
+    for (const [kind, add] of Object.entries(kinds)) {
+      write(dir, add(files, '')); if ((await compiler.check()).ok) return `${kind}: 表示名が無いのに通った`;
+      write(dir, add(files, label)); const r = await compiler.check(); if (!r.ok) return `${kind}: 表示名を足しても、${found(r)}`;
+      if (r.fingerprint === first.fingerprint) return `${kind}: 状態の型が変わったのに、同じ型と知らせた`;
+      const whole = await compiler.afresh(); if (whole.fingerprint !== r.fingerprint) return `${kind}: 全体の検査と、状態の型の指紋が違う`;
+      write(dir, files); await compiler.check();
+    }
+    return null;
+  } finally { compiler.stop(); }
+}
+
 export async function reload(log = console.log) {
   await buildEngine(); const home = path.join(root, '.igata/reload', String(process.pid));
   try {
-    const [small, large, lost, unlike, late] = await Promise.all([through(2, home), through(12, home), removed(home), swapped(home), started(home)]); let bad = (lost ? 1 : 0) + (late ? 1 : 0);
+    const [small, large, lost, unlike, late, stuck] = await Promise.all([through(2, home), through(12, home), removed(home), swapped(home), started(home), named(home)]); let bad = [lost, late, stuck].filter(Boolean).length;
     log(`${late ? '✗' : '✓'} 間違い、importの漏れ、同じ名前、離れた所で付けた属性があるまま起動する${late ? `\n    ${late}` : ''}`);
+    log(`${stuck ? '✗' : '✓'} 書き忘れた表示名を足す${stuck ? `\n    ${stuck}` : ''}`);
     log(`${lost ? '✗' : '✓'} ファイルを消す、戻す、Cにできないまま消す${lost ? `\n    ${lost}` : ''}`);
     for (const { name, checked } of changes) {
       const a = small.get(name), b = large.get(name), grown = checked !== undefined && (a.checked !== checked || b.checked !== checked);

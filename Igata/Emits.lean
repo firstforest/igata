@@ -22,10 +22,24 @@ end Emits
 
 @[always_inline, inline] def emit {out item : Type} [Gathers out item] (a : item) : Emits out Unit := ⟨fun o => ((), Gathers.add o a)⟩
 
-@[always_inline, inline] def Grid.each {out item : Type} {names : Array Nat} [Gathers out item] (g : @& Grid names) (p : Vec2) (r : Float) (f : Ref names → Vec2 → Emits out Unit) : Emits out Unit :=
-  ⟨fun o => ((), letI : Inhabited out := ⟨Gathers.blank⟩; g.foldNear p r o fun o r q => ((f r q).run o).2)⟩
+structure Each (α : Type) where
+  fold : {β : Type} → [Inhabited β] → β → (β → α → β) → β
 
-@[always_inline, inline] def Crowd.each {out α : Type} {names : Array Nat} (c : @& Crowd names α) (f : Ref names → α → Emits out Unit) : Emits out Unit :=
-  ⟨fun o => ((), c.foldRef o fun o r a => ((f r a).run o).2)⟩
+@[always_inline, inline] def Each.isEmpty {α : Type} (xs : Each α) : Bool := xs.fold true fun _ _ => false
 
+@[always_inline] instance {out α : Type} [Gathers out item] : ForIn (Emits out) (Each α) α where
+  forIn xs init f := ⟨fun o =>
+    letI : Inhabited out := ⟨Gathers.blank⟩
+    letI := Inhabited.mk init
+    let (s, o) := xs.fold (ForInStep.yield init, o) fun (s, o) a =>
+      match s with
+      | .done b => (.done b, o)
+      | .yield b => (f a b).run o
+    (s.value, o)⟩
+
+@[always_inline, inline] def Grid.within {names : Array Nat} (g : Grid names) (r : Float) (center : Vec2) : Each (Ref names) :=
+  ⟨fun init f => g.foldNear center r init fun acc foe _ => f acc foe⟩
+
+@[always_inline, inline] def Crowd.entries {α : Type} {names : Array Nat} (c : Crowd names α) : Each (Ref names × α) :=
+  ⟨fun init f => c.foldRef init fun acc r a => f acc (r, a)⟩
 end Igata

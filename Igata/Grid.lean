@@ -30,6 +30,8 @@ where
     else { cell, xs, ys, headPlusOne, nextPlusOne }
   termination_by names.size - i
 
+@[inline] def pos (g : @& Grid names) (r : Ref names) : Vec2 := ⟨g.xs.get! r.index, g.ys.get! r.index⟩
+
 @[specialize] private partial def foldBucket [Inhabited β] (g : @& Grid names) (p : Vec2) (r2 : Float) (f : β → Ref names → Vec2 → β) (j : Nat) (acc : β) : β :=
   if h : 0 < j ∧ j - 1 < names.size then
     let i := j - 1

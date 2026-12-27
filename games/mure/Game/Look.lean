@@ -127,7 +127,7 @@ def drawBattle (b : Battle) : Draw Unit := do
     if onScreen eye g then polygon 4 g.pos (if g.worth.val > 1 then 9 else 5) (if g.worth.val > 1 then gold else mint) (b.clock.fastFloat * 0.04)
   for d in b.props.dying do
     if onScreen eye d then drawDying eye d
-  for e in b.foes.items do
+  for e in b.foes do
     if onScreen eye e then drawFoe eye e
   drawHero b
   for s in b.props.shots do drawShot s
