@@ -52,16 +52,18 @@ abbrev Draw := StateM FloatArray
 
 namespace Draw
 
-@[inline] private def put (kind x y w h rot round outline : Float) (c : Color) : Draw Unit := modify fun b =>
-  ((((((((((b.push kind).push x).push y).push w).push h).push rot).push round).push outline).push c.rgb.toFloat).push c.alpha)
+@[inline] private def cell (kind x y w h rot round outline role alpha : Float) : Draw Unit := modify fun b =>
+  ((((((((((b.push kind).push x).push y).push w).push h).push rot).push round).push outline).push role).push alpha)
+@[inline] private def put (kind x y w h rot round outline : Float) (c : Color) : Draw Unit := cell kind x y w h rot round outline c.role c.alpha
+@[inline] private def tell (kind x y w h : Float) : Draw Unit := cell kind x y w h 0 0 0 0 0
 
 def clear (c : Color) : Draw Unit := put 4 0 0 0 0 0 0 0 c
 def through (c : Camera) (inWorld : Draw Unit) : Draw Unit := do
-  put 3 c.focus.x c.focus.y c.zoom 0 0 0 0 0
+  tell 3 c.focus.x c.focus.y c.zoom 0
   inWorld
-  put 6 0 0 0 0 0 0 0 0
-def wear (theme : Nat) : Draw Unit := put 7 theme.toFloat 0 0 0 0 0 0 0
-def pressArea (p size : Vec2) : Draw Unit := put 5 p.x p.y (size.x / 2) (size.y / 2) 0 0 0 0
+  tell 6 0 0 0 0
+private def wear (theme : Nat) : Draw Unit := tell 7 theme.toFloat 0 0 0
+def pressArea (p size : Vec2) : Draw Unit := tell 5 p.x p.y (size.x / 2) (size.y / 2)
 def circle (p : Vec2) (r : Float) (c : Color) (outline : Float := 0) : Draw Unit := put 0 p.x p.y r r 0 r outline c
 def box (p size : Vec2) (c : Color) (round : Float := 0) (rot : Float := 0) (outline : Float := 0) : Draw Unit :=
   put 0 p.x p.y (size.x / 2) (size.y / 2) rot round outline c
@@ -102,6 +104,6 @@ def text (s : String) (p : Vec2) (size : Float) (c : Color) (align : Align := .c
   modify fun b => s.foldl (fun b ch => b.push ch.val.toFloat) b
   modify fun b => (paddedTo10 n - n).fold (fun _ _ b => b.push 0) b
 
-def render (d : Draw Unit) : FloatArray := (d (.emptyWithCapacity 4096)).2
+def renderIn [Themed α] (theme : α) (d : Draw Unit) : FloatArray := ((do wear (Themed.place theme); d : Draw Unit) (.emptyWithCapacity 4096)).2
 end Draw
 end Igata

@@ -13,7 +13,6 @@ import Igata.TileMap
 import Igata.Ui
 import Igata.Sound
 import Igata.Save
-import Igata.Theme
 import Igata.Chart
 import Igata.Readable
 import Igata.Test

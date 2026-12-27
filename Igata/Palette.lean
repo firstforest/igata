@@ -1,5 +1,5 @@
 import Lean.Elab.Command
-import Igata.Theme
+import Igata.Draw
 import Igata.Save
 import Igata.Stage
 namespace Igata.Model

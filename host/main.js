@@ -115,10 +115,6 @@ function apply() { const ok = session.tune(tuningValues(knobs, changed)); if (pa
 function showKnobs() {
   $('knobs').replaceChildren(...knobs.map(k => {
     const l = document.createElement('label');
-    if (k.color) {
-      const i = document.createElement('input'), hex = v => '#' + v.toString(16).padStart(6, '0'); l.className = 'knob paint'; i.type = 'color'; i.value = hex(changed[k.name] ?? k.default);
-      i.oninput = () => { changed[k.name] = parseInt(i.value.slice(1), 16); apply(); }; l.append(k.label, i); return l;
-    }
     const o = document.createElement('output'), i = document.createElement('input'), whole = [k.lo, k.hi, k.default].every(Number.isInteger) && k.hi > 5;
     l.className = 'knob'; i.type = 'range'; i.min = k.lo; i.max = k.hi; i.step = whole ? 1 : (k.hi - k.lo) / 200; i.value = o.textContent = changed[k.name] ?? k.default;
     i.oninput = () => { changed[k.name] = +i.value; o.textContent = whole ? i.value : (+i.value).toFixed(2); apply(); };
