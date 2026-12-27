@@ -20,18 +20,17 @@ structure SystemInfo where
   reads : Array Reading
 deriving Inhabited, Repr
 
-structure StepInfo where
-  name : Name
-  takes : Array String
-  gives : String
+structure Handover where
+  giver : Option Name
+  taker : Option Name
+  type : String
 deriving Inhabited, Repr
 
 structure FlowInfo where
   name : Name
   label : String
-  takes : Array String
-  steps : Array StepInfo
-  returns : Array String
+  stages : Array Name
+  handovers : Array Handover
 deriving Inhabited, Repr
 
 initialize stageExt : SimplePersistentEnvExtension StageInfo (Array StageInfo) ←
@@ -49,9 +48,16 @@ initialize flowExt : SimplePersistentEnvExtension FlowInfo (Array FlowInfo) ←
     addEntryFn := Array.push
     addImportedFn := fun as => as.foldl (· ++ ·) #[] }
 
-def flows (env : Environment) : Array FlowInfo := flowExt.getState env
-def stages (env : Environment) : Array StageInfo := stageExt.getState env
-def systems (env : Environment) : Array SystemInfo := systemExt.getState env
+private def latest {α : Type} (nameOf : α → Name) (all : Array α) : Array α :=
+  let place (a : α) := all.findIdx? (nameOf · == nameOf a)
+  let newest := all.foldl (init := ({} : NameMap α)) fun m a => m.insert (nameOf a) a
+  all.zipIdx.filterMap fun (a, k) => if place a == some k then newest.find? (nameOf a) else none
+
+def flows (env : Environment) : Array FlowInfo := latest (·.name) ((flowExt.getState env).filter (env.contains ·.name))
+def stages (env : Environment) : Array StageInfo := latest (·.name) (stageExt.getState env)
+def systems (env : Environment) : Array SystemInfo := latest (·.name) ((systemExt.getState env).filter (env.contains ·.name))
+def stagesSince (before after : Environment) : Array StageInfo := (stageExt.getState after).extract (stageExt.getState before).size
+def systemsSince (before after : Environment) : Array SystemInfo := (systemExt.getState after).extract (systemExt.getState before).size
 
 syntax (docComment)? "stage " ident (ppSpace bracketedBinder)+ " : " term (declVal)? : command
 syntax (docComment)? "system " ident " in " ident (&" reads " sepBy1(ident, ", "))? Lean.Parser.Command.declValSimple : command
@@ -126,6 +132,7 @@ private structure Product where
   type : Expr
   value : Expr
   source : Syntax
+  giver : Option Name
 
 private def carries (carried : Expr) : MetaM (Option Expr) := do
   let a ← mkFreshExprMVar (mkSort 1)
@@ -148,17 +155,22 @@ private partial def components (type : Expr) : MetaM (Array Expr) := do
   let type ← instantiateMVars type
   if type.isAppOfArity ``Prod 2 then return #[type.appFn!.appArg!] ++ (← components type.appArg!) else return #[type]
 
-elab "flowing% " "[" stages:ident,* "] " : term <= expected => do
-  forallTelescope expected fun inputs result => do
+private def connect (stages : Array Ident) (expected : Expr) : TermElabM (Expr × Array Handover) := do
+  let handovers ← IO.mkRef (#[] : Array Handover)
+  let hand (p : Product) (taker : Option Name) : TermElabM Unit := do
+    let type ← spoken p.type
+    handovers.modify (·.push { giver := p.giver, taker, type })
+  let whole ← forallTelescope expected fun inputs result => do
     let carried ← carries result
     let returned ← components (carried.getD result)
     let mut start : Array Product := #[]
-    for x in inputs do start ← Product.join start { type := ← inferType x, value := x, source := ← getRef }
+    for x in inputs do start ← Product.join start { type := ← inferType x, value := x, source := ← getRef, giver := none }
     let rec go (left : List Ident) (known : Array Product) (read : Array FVarId) : TermElabM Expr := do
       match left with
       | [] =>
         let parts ← returned.mapM fun t => do
           let some p ← Product.find known t | throwError "`{← spoken t}` を出す段が無い"
+          hand p none
           return p.value
         let read := read ++ parts.map (·.fvarId!)
         for p in known do
@@ -175,6 +187,7 @@ elab "flowing% " "[" stages:ident,* "] " : term <= expected => do
           if kind != .default then continue
           let want ← instantiateMVars (← inferType arg)
           let some p ← Product.find known want | throwErrorAt one "`{one.getId}` は `{← spoken want}` を受け取るが、それより前の段は出していない"
+          hand p (some name)
           arg.mvarId!.assign p.value
           read := read.push p.value.fvarId!
         for (arg, kind) in args.zip kinds do
@@ -183,23 +196,14 @@ elab "flowing% " "[" stages:ident,* "] " : term <= expected => do
         let type ← instantiateMVars type
         let made ← carries type
         if made.isSome && carried.isNone then throwErrorAt one "`{one.getId}` は乱数を使うので、流れの結果も `Rand` にする"
-        let next (x : Expr) : TermElabM Expr := do go left (← Product.join known { type := ← inferType x, value := x, source := one }) read
+        let next (x : Expr) : TermElabM Expr := do go left (← Product.join known { type := ← inferType x, value := x, source := one, giver := some name }) read
         match made with
         | some made => mkAppM ``Bind.bind #[call, ← withLocalDeclD (.mkSimple one.getId.getString!) made fun x => do mkLambdaFVars #[x] (← next x)]
         | none => withLetDecl (.mkSimple one.getId.getString!) type call fun x => do mkLetFVars #[x] (← next x)
-    mkLambdaFVars inputs (← go stages.getElems.toList start #[])
+    mkLambdaFVars inputs (← go stages.toList start #[])
+  return (whole, ← handovers.get)
 
-private def spokenType (type : Expr) : MetaM (Array String × Array String) :=
-  forallTelescope type fun xs result => do
-    let given ← xs.filterM fun x => return (← x.fvarId!.getBinderInfo).isExplicit
-    return (← given.mapM fun x => do spoken (← inferType x), ← (← components ((← carries result).getD result)).mapM spoken)
-
-private def flowInfo (name : Name) (label : String) (stages : Array Name) : MetaM FlowInfo := do
-  let (takes, returns) ← spokenType (← getConstInfo name).type
-  let steps ← stages.mapM fun name => do
-    let (takes, gives) ← spokenType (← getConstInfo name).type
-    return { name, takes, gives := " × ".intercalate gives.toList : StepInfo }
-  return { name, label, takes, steps, returns }
+elab "flowing% " "[" stages:ident,* "] " : term <= expected => return (← connect stages.getElems expected).1
 
 elab_rules : command
   | `($[$doc:docComment]? stage $name:ident $bs:bracketedBinder* : $gives:term $[$body:declVal]?) => do
@@ -228,8 +232,8 @@ elab_rules : command
     elabCommand (← `(command| $[$doc:docComment]? def $name:ident : $type := flowing% [$(stages.getElems),*]))
     let full := (← getCurrNamespace) ++ name.getId
     if (← get).messages.hasErrors || !(← getEnv).contains full then return
-    let info ← liftTermElabM <| flowInfo full (← getDocStringText label).trimAscii.toString names
-    modifyEnv (flowExt.addEntry · info)
+    let (_, handovers) ← runTermElabM fun _ => do connect stages.getElems (← instantiateMVars (← Term.elabType type))
+    modifyEnv (flowExt.addEntry · { name := full, label := (← getDocStringText label).trimAscii.toString, stages := names, handovers })
 
   | `($[$doc:docComment]? system $n:ident in $goal:ident $[reads $paths,*]? $body:declValSimple) => do
     if doc.isNone then throwErrorAt n "規則の表示名 `/-- … -/` が無い"

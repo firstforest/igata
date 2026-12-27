@@ -23,8 +23,6 @@ export const holdersOf = (model, trait) => model.types.filter(t => t.traits?.inc
 });
 
 export function flowParts(model, flow) {
-  const stages = new Map(model.stages.map(s => [s.name, s])), from = new Map(flow.takes.map(t => [t, 'start'])), links = [];
-  for (const s of flow.steps) { for (const t of s.takes) links.push({ from: from.get(t), to: s.stage, text: t }); from.set(s.gives, s.stage); }
-  for (const t of flow.returns) links.push({ from: from.get(t), to: 'end', text: t });
-  return { stages: flow.steps.map(s => stages.get(s.stage)), links };
+  const stages = new Map(model.stages.map(s => [s.name, s]));
+  return { stages: flow.stages.map(s => stages.get(s)), links: flow.handovers.map(h => ({ from: h.from ?? 'start', to: h.to ?? 'end', text: h.type })) };
 }

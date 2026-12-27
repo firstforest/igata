@@ -228,8 +228,8 @@ unsafe def elaborate (plan : Plan) (file : Name) (ictx : Parser.InputContext) (s
     { requiredWith := owner, linesBelowStart := place.line - line, column := place.column, name := n }
   let decls := (generated after.env).toArray.map (·.1)
   let known := (Igata.Model.traits before.env).size
-  let opened := (Igata.Model.stages after.env).extract (Igata.Model.stages before.env).size
-  let joined := (Igata.Model.systems after.env).extract (Igata.Model.systems before.env).size
+  let opened := Igata.Model.stagesSince before.env after.env
+  let joined := Igata.Model.systemsSince before.env after.env
   return {
     id, label, file, start, text, tick, added, decls, notes, nameless, after := { after with messages := {} },
     uses := (if added.isEmpty then constantsWritten after stx else added.flatMap usesOf).foldl (fun (s : NameSet) n => s.insert n) {} |>.toArray,
@@ -366,8 +366,8 @@ def modelJson (env : Environment) : IO Json := do
   let stages ← (Igata.Model.stages env).mapM fun s => do
     let systems ← ((Igata.Model.systems env).filter (·.goal == s.name)).mapM fun x => return Json.mkObj [("name", x.name.toString), ("label", toJson (← label env x.name)), ("reads", toJson (x.reads.map (·.label)))]
     return Json.mkObj [("name", s.name.toString), ("label", toJson s.label), ("systems", toJson systems)]
-  let flows := (Igata.Model.flows env).map fun f => Json.mkObj [("name", f.name.toString), ("label", toJson f.label), ("takes", toJson f.takes), ("returns", toJson f.returns),
-    ("steps", toJson (f.steps.map fun s => Json.mkObj [("stage", s.name.toString), ("takes", toJson s.takes), ("gives", s.gives)]))]
+  let flows := (Igata.Model.flows env).map fun f => Json.mkObj [("name", f.name.toString), ("label", toJson f.label), ("stages", toJson (f.stages.map (·.toString))),
+    ("handovers", toJson (f.handovers.map fun h => Json.mkObj [("from", toJson (h.giver.map (·.toString))), ("to", toJson (h.taker.map (·.toString))), ("type", h.type)]))]
   let traits ← (Igata.Model.traits env).mapM fun t => do
     let actions ← t.actions.mapM fun a => return Json.mkObj [("name", a.name.toString), ("label", toJson (← label env (t.name ++ a.name)))]
     let fields ← fieldsOf env `Game (t.name ++ `Self ++ `mk) (some (t.name ++ `Self))
@@ -1000,17 +1000,20 @@ partial def importedFrom (sources : Std.HashMap Name Source) (todo : List Name) 
     | some s => if seen.contains n then importedFrom sources todo seen else importedFrom sources (s.imports.toList ++ todo) (seen.insert n)
     | none => importedFrom sources todo seen
 
-def modelMistakes (st : State) (env : Environment) (parts : Array Part) : Array Part :=
+def modelMistakes (st : State) (env : Environment) (parts : Array Part) : Array Part := Id.run do
   let types := typesHeldBy env [`Game.World]
   let files := importedFrom st.sources ((parts.filter (·.names.contains `Game.World)).map (·.file)).toList
-  let stages := (Igata.Model.stages env).map (·.name)
+  let mut stages : Array Name := #[]
+  let mut openers : NameMap Nat := {}
+  for p in parts do for s in p.goals do
+    unless stages.contains s do stages := stages.push s; openers := openers.insert s p.id
   let flows := Igata.Model.flows env
-  let idle := stages.filter fun s => !flows.any (·.steps.any (·.name == s))
-  parts.filterMap fun p =>
+  let idle := stages.filter fun s => !flows.any (·.stages.contains s)
+  return parts.filterMap fun p =>
     let isFlow := flows.any fun f => p.names.contains f.name
     let astray := if isFlow then #[] else (p.uses.filter fun u => stages.contains u && !p.names.contains u).map fun u =>
       { linesBelowStart := 0, column := 0, severity := "error", text := s!"段 `{u}` をじかに呼んでいます。`flow` に並べます。" : Note }
-    let unused := (idle.filter fun s => p.names.contains s).map fun s =>
+    let unused := (idle.filter fun s => openers.find? s == some p.id).map fun s =>
       { linesBelowStart := 0, column := 0, severity := "error", text := s!"段 `{s}` が、どの `flow` にも並んでいません。" : Note }
     let nameless := (p.nameless.filter fun n => n.requiredWith.all types.contains).map fun n =>
       { linesBelowStart := n.linesBelowStart, column := n.column, severity := "error", text := s!"{n.name} に、図に出す表示名 `/-- … -/` がありません。" : Note }
