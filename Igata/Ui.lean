@@ -106,7 +106,7 @@ def posed (pose : Pose) (inner : Ui Act Unit) : Ui Act' Unit :=
   let inner := line .down 0 inner
   add { size := inner.size, place center :=
     let { look, solid, .. } := inner.place center
-    { look := Draw.posed pose center look, spots := #[], solid := if pose.hidden then #[] else solid } }
+    { look := Draw.posed pose center look, spots := #[], solid := if pose.hidden then #[] else solid.map fun (c, size) => (pose.apply center c, size * pose.scale) } }
 
 private def placed (ui : Ui Act Unit) : Placed Act := (line .down 0 ui).place Draw.center
 

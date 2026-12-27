@@ -30,11 +30,13 @@ function drag(e) {
   if (a > b * 0.41) stick.add(`Drag${across}`); if (b > a * 0.41) stick.add(`Drag${along}`);
 }
 const stopSwipe = () => { if (grip) grip.swiped = true; };
-const release = () => { grip = null; stick.clear(); down.delete('Pointer'); down.delete('RightButton'); };
-canvas.addEventListener('pointermove', e => { aim(e); drag(e); });
+const press = { Pointer(e) { down.add('Pointer'); tapped.add('Pointer'); grip = screen.overPressArea(pointer) ? null : { id: e.pointerId, x: e.clientX, y: e.clientY, finger: e.pointerType === 'touch', swiped: false }; }, RightButton() { down.add('RightButton'); tapped.add('RightButton'); } };
+const lift = { Pointer() { grip = null; stick.clear(); down.delete('Pointer'); }, RightButton() { down.delete('RightButton'); } }, release = () => { lift.Pointer(); lift.RightButton(); };
+function followButtons(e) { for (const [name, bit] of [['Pointer', 1], ['RightButton', 2]]) if (!!(e.buttons & bit) !== down.has(name)) (e.buttons & bit ? press : lift)[name](e); }
+canvas.addEventListener('pointermove', e => { aim(e); drag(e); if (e.pointerType === 'mouse' && canvas.hasPointerCapture(e.pointerId)) followButtons(e); });
 canvas.addEventListener('pointerdown', e => {
-  aim(e); const right = e.button === 2, button = right ? 'RightButton' : 'Pointer'; grip = right || screen.overPressArea(pointer) ? null : { id: e.pointerId, x: e.clientX, y: e.clientY, finger: e.pointerType === 'touch', swiped: false }; canvas.setPointerCapture(e.pointerId);
-  speaker.wakeOnUserGesture(); canvas.focus(); down.add(button); tapped.add(button); });
+  aim(e); canvas.setPointerCapture(e.pointerId); speaker.wakeOnUserGesture(); canvas.focus();
+  if (e.pointerType === 'mouse') followButtons(e); else press.Pointer(e); });
 canvas.addEventListener('contextmenu', e => { if (session?.actions.some(a => a.signals.includes('RightButton'))) e.preventDefault(); });
 addEventListener('pointerup', e => { drag(e); release(); }); addEventListener('pointercancel', release);
 function read() { const now = held(session.actions, new Set([...down, ...stick, ...tapped])); tapped.clear(); return { held: now, ...pointer }; }

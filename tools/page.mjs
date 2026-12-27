@@ -133,7 +133,7 @@ export async function drive({ exe, url, script, out, size: [width, height], log 
     async hold(ks, n) { const all = (ks ?? '').split('+'), many = natural(n, 'ステップ数'); for (const k of all) await key('keyDown', k); await advance(many); for (const k of all) await key('keyUp', k); },
     async click(...words) {
       const what = words.join(' '), spot = what.match(/^(\d+),(\d+)$/), at = spot ? { x: +spot[1], y: +spot[2] } : await tab.call('where', what);
-      for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await tab.send('Input.dispatchMouseEvent', { type, ...at, button: type === 'mouseMoved' ? 'none' : 'left', clickCount: 1 });
+      await tab.send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...at, button: 'none' }); for (const type of ['mousePressed', 'mouseReleased']) await mouse(type, at);
       await tab.call('settle', 100);
       if (tab.opened) throw new Error(`別のタブで開きました。代わりに open ${new URL(tab.opened).pathname} と書きます`);
     },
