@@ -139,9 +139,11 @@ host/(ブラウザ)                 描画、音、記録と巻き戻し
 | `Game.heard` | `Array Cue → FloatArray` |
 | `Game.dump` | `World → String` |
 
+ページを閉じても残す物は、`saves World.欄` で選びます。
+
 関数には、`games/mure/` と同じ `@[export …]` を付けます。`[Tuning]` は、つまみを使わなくても書きます。
 
-詳しくは、[モデルの書き方](docs/model.md)、[1ステップの書き方](docs/step.md)、[操作の書き方](docs/actions.md)、[ゲーム内の画面の書き方](docs/ui.md)、[動きの書き方](docs/motion.md)、[動きの確かめ方](docs/test.md)、[反映の仕組み](docs/reload.md)、[Leanの版の上げ方](docs/lean-upgrade.md)を見てください。
+詳しくは、[モデルの書き方](docs/model.md)、[1ステップの書き方](docs/step.md)、[操作の書き方](docs/actions.md)、[ゲーム内の画面の書き方](docs/ui.md)、[動きの書き方](docs/motion.md)、[残す物の書き方](docs/save.md)、[動きの確かめ方](docs/test.md)、[反映の仕組み](docs/reload.md)、[Leanの版の上げ方](docs/lean-upgrade.md)を見てください。
 
 ## 命令
 

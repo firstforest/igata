@@ -190,7 +190,7 @@ def drawHome : Draw Unit := do
 def drawWorld (w : World) : Draw Unit := do
   clear skyColor
   match w.phase with
-  | .choosing c => drawHome; (c.screen w.album).draw
+  | .choosing c => drawHome; (c.screen w.records).draw
   | .playing p => drawTrip p.trip w.effects true; p.screen.draw
   | .fainted f => drawTrip f.trip w.effects false
   | .arrived a =>

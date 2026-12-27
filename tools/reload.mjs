@@ -107,6 +107,7 @@ const swap = (name, from, to) => files => { if (!files[name].includes(from)) thr
 const both = (...fs) => files => fs.reduce((x, f) => f(x), files);
 const computing = what => both(swap('Use', 'def total', `def lone : Nat := ${what}\n\ndef total`), swap('Look', '+ total', '+ total + lone'));
 const beforeTotal = code => swap('Use', 'def total', `${code}\n\ndef total`);
+const saving = both(beforeTotal('/-- 札 -/\nstructure Plain where\n  /-- 1 -/\n  one : Nat := 1\nderiving Repr, Savable'), swap('World', 'where\n', 'where\n  /-- 札 -/\n  kept : Records Plain := .blank\n'), swap('World', 'end Game', 'saves World.kept\nend Game'), swap('Look', '+ total)', '+ total) ++ saved w'));
 const each = f => files => Object.keys(files).filter(n => /^Ward/.test(n)).reduce((x, n) => f(n)(x), files);
 
 const staged = both(swap('Use', 'def table', `structure Scene where
@@ -215,6 +216,9 @@ def table`)) },
   { name: '引数で渡す関数', before: both(swap('Use', 'def table', '@[noinline] def run (f : Nat → Nat) : Nat := f 3 + 1\n\ndef table'), computing('run twice')), change: swap('Base', 'n * 2', 'n * 3'), moves: true },
   { name: '引数の多い関数', before: both(swap('Use', 'def table', `@[noinline] def many (${range(18).map(k => `a${k}`).join(' ')} : Nat) (b : Array Nat) : Nat := twice a1 + a18 + b.size\n\n@[noinline] def feed (f : Array Nat → Nat) : Nat := f #[1]\n\ndef table`), computing(`feed (many ${range(18).join(' ')})`)), change: swap('Base', 'n * 2', 'n * 3'), moves: true },
   { name: '起動時に動かす計算', before: both(swap('Use', 'def table', 'def mk : IO Nat := do return twice 7\n\ninitialize kept : Nat ← mk\n\ndef table'), swap('Look', '+ total', '+ total + kept')), change: swap('Base', 'n * 2', 'n * 3'), moves: true },
+  { name: '残す物の型', before: saving, change: swap('Use', 'one : Nat := 1', 'one : Nat := 1\n  /-- 2 -/\n  two : Nat := 2'), moves: true },
+  { name: '残す物にした状態', before: saving, change: swap('Use', 'def total', 'deriving instance Savable for Lamp.Lit\n\ndef total'), wrong: ['Use', '作り方を限っている'] },
+  { name: '残す物にした、世界に無い欄', before: saving, change: swap('World', 'saves World.kept', 'saves Plain.one'), wrong: ['World', 'World の欄'] },
   { name: '共有する値', change: swap('Base', 'step1 : Nat := 1', 'step1 : Nat := 2'), moves: true },
   { name: '引数', change: both(swap('Ward1', '(n : Nat) : Ward1', '(n m : Nat) : Ward1'), swap('Ward1', 'w.count + n)', 'w.count + n + m)'), swap('Step', 'grow step1', 'grow step1 1')), checked: 2 },
   { name: '宣言を足す', change: both(swap('Base', 'def spare', 'def added : Nat := 6\n\ndef spare'), swap('Step', 'grow step1', 'grow added')), checked: 2 },

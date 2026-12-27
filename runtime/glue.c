@@ -5,7 +5,7 @@ extern O game_init(uint32_t), game_step(O, O, O), game_draw(O, O), game_hear(O),
 extern void game_modules(void);
 
 #define COMPILE_TIME_ONLY(n) lean_object *n(uint8_t b) { return lean_io_result_mk_ok(lean_box(0)); }
-COMPILE_TIME_ONLY(initialize_Igata_Trait) COMPILE_TIME_ONLY(initialize_Igata_Model) COMPILE_TIME_ONLY(initialize_Igata_Stage) COMPILE_TIME_ONLY(initialize_Igata_Tuning) COMPILE_TIME_ONLY(initialize_Igata_Actions)
+COMPILE_TIME_ONLY(initialize_Igata_Trait) COMPILE_TIME_ONLY(initialize_Igata_Model) COMPILE_TIME_ONLY(initialize_Igata_Stage) COMPILE_TIME_ONLY(initialize_Igata_Tuning) COMPILE_TIME_ONLY(initialize_Igata_Actions) COMPILE_TIME_ONLY(initialize_Igata_Saves)
 extern void lean_initialize_runtime_module(void);
 void lean_initialize(void) { lean_initialize_runtime_module(); }
 
@@ -42,5 +42,13 @@ ABSENT_OUTSIDE_TEST O test_scenario(O, uint32_t), test_broken(O, O, O, O);
 static O words;
 X(actions) const char *actions(void) { return lean_string_cstr(keep(&words, game_actions(lean_box(0)))); }
 X(dump) const char *dump(O s) { lean_inc(s); return lean_string_cstr(keep(&words, game_dump(s))); }
+#define ABSENT_UNLESS_GAME_SAVES extern
+ABSENT_UNLESS_GAME_SAVES O game_saved(O), game_restore(O, O);
+X(saved) const char *saved(O s) { lean_inc(s); return lean_string_cstr(keep(&words, game_saved(s))); }
+X(restore) O restore(O s, const char *text) {
+  lean_inc(s); O r = game_restore(s, lean_mk_string(text));
+  if (lean_is_scalar(r)) return s;
+  O next = lean_ctor_get(r, 0); lean_inc(next); lean_dec(r); lean_dec(s); return next;
+}
 X(scenario) const char *scenario(uint32_t k) { lean_inc(tuning); return lean_string_cstr(keep(&words, test_scenario(tuning, k))); }
 X(broken) const char *broken(O before, O after) { lean_inc(tuning); lean_inc(before); lean_inc(after); lean_inc(cues); return lean_string_cstr(keep(&words, test_broken(tuning, before, after, cues))); }

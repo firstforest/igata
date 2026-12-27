@@ -98,14 +98,13 @@ classDiagram
   class Game_World["世界"]
   class Game_Action["遊びの操作"]
   class Game_Phase["場面"]
-  class Game_Album["これまでの成績"]
+  class Game_Best["道のりの一番良い成績"]
   class Game_Effects["演出"]
   class Game_Phase_Choosing["道のりを選ぶ"]
   class Game_Phase_Playing["進んでいる"]
   class Game_Phase_Fainted["気絶している"]
   class Game_Phase_Arrived["池で喜ぶ"]
   class Game_Phase_Cleared["成績を見る"]
-  class Game_Best["道のりごとの一番良い成績"]
   class Game_Squashed["つぶれた虫"]
   class Game_Spot["升"]
   class Game_Trip["道の途中"]
@@ -126,14 +125,13 @@ classDiagram
   class Game_Lift["動く葉"]
   class Game_Axis["動く向き"]
   Game_World *-- "1" Game_Phase : 場面
-  Game_World *-- "1" Game_Album : これまでの成績
+  Game_World *-- "*" Game_Best : 道のりごとの成績
   Game_World *-- "1" Game_Effects : 演出
   Game_Phase *-- "1" Game_Phase_Choosing
   Game_Phase *-- "1" Game_Phase_Playing
   Game_Phase *-- "1" Game_Phase_Fainted
   Game_Phase *-- "1" Game_Phase_Arrived
   Game_Phase *-- "1" Game_Phase_Cleared
-  Game_Album *-- "0..1" Game_Best : 道のりごとの成績
   Game_Effects *-- "*" Game_Squashed : つぶれた虫
   Game_Effects *-- "*" Game_Spot : 集めたしずく、咲いた花
   Game_Phase_Playing *-- "1" Game_Trip : 道の途中
@@ -168,7 +166,7 @@ classDiagram
 ### 世界(World)
 
 - 場面: `Phase`
-- これまでの成績: `Album`
+- 道のりごとの成績: `Records Best`
 - 演出: `Effects`
 
 ### 遊びの操作(Action)
@@ -185,9 +183,10 @@ classDiagram
 - 池で喜ぶ
 - 成績を見る
 
-### これまでの成績(Album)
+### 道のりの一番良い成績(Best)
 
-- 道のりごとの成績: `Vector (Option Best) courseCount`
+- いちばん短いステップ: `Nat`
+- いちばん多いしずく: `Nat`
 
 ### 演出(Effects)
 
@@ -221,11 +220,6 @@ classDiagram
 
 - 道のり: `CourseId`
 - 成績: `Score`
-
-### 道のりごとの一番良い成績(Best)
-
-- いちばん短いステップ: `Nat`
-- いちばん多いしずく: `Nat`
 
 ### つぶれた虫(Squashed)
 

@@ -13,7 +13,7 @@ def drawWorld (w : World) : Draw Unit := do
   clear ground
   screen
   match w.phase with
-  | .choosing c => (c.screen w.progress).draw
+  | .choosing c => (c.screen w.records).draw
   | .playing p => (p.screen w.effects).draw
   | .settling s => (s.screen w.effects).draw
   | .cleared c => drawBehind c.board; c.screen.draw

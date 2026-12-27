@@ -1,4 +1,4 @@
-const text = new TextDecoder();
+const text = new TextDecoder(), utf8 = new TextEncoder();
 
 function needs(module) {
   const [section] = WebAssembly.Module.customSections(module, 'dylink.0');
@@ -71,6 +71,7 @@ export class Runtime {
     return () => undo.reverse().forEach(f => f());
   }
   floats(ptr, n) { return new Float64Array(this.x.memory.buffer, ptr, n); }
+  withText(words, use) { const b = utf8.encode(words + '\0'), at = this.x.malloc(b.length); new Uint8Array(this.x.memory.buffer).set(b, at); try { return use(at); } finally { this.x.free(at); } }
   string(ptr) { const b = new Uint8Array(this.x.memory.buffer); let e = ptr; while (b[e]) e++; return text.decode(b.subarray(ptr, e)); }
 }
 
@@ -85,9 +86,10 @@ const translator = (from, actions) => {
 };
 
 export class Session {
-  constructor(runtime, seed = 1) { this.rt = runtime; this.seed = seed >>> 0; this.log = []; this.marks = []; this.tick = 0; this.state = 0; this.values = null; this.fingerprint = null; this.code = null; this.modules = []; this.actions = []; }
+  constructor(runtime, seed = 1, saved = null) { this.rt = runtime; this.seed = seed >>> 0; this.saved = saved; this.log = []; this.marks = []; this.tick = 0; this.state = 0; this.values = null; this.fingerprint = null; this.code = null; this.modules = []; this.actions = []; }
 
   get live() { return this.tick >= this.log.length; }
+  get saves() { return 'game_saved' in this.game; }
 
   tune(values) {
     for (const v of values) this.game.push(v);
@@ -119,9 +121,9 @@ export class Session {
 
   restart() {
     this.dropMarks(-1); if (this.state) this.game.release(this.state);
-    this.state = this.game.init(this.seed) >>> 0; this.tick = 0; this.mark();
+    this.state = this.game.init(this.seed) >>> 0; if (this.saves && this.saved !== null) this.state = this.rt.withText(this.saved, at => this.game.restore(this.state, at)) >>> 0; this.tick = 0; this.mark();
   }
-  fresh(seed) { this.seed = seed >>> 0; this.log = []; this.restart(); }
+  fresh(seed, saved = null) { this.seed = seed >>> 0; this.saved = saved; this.log = []; this.restart(); }
 
   dropMarks(after) { while (this.marks.length && this.marks.at(-1).tick > after) this.game.release(this.marks.pop().state); }
   mark() {
@@ -156,19 +158,20 @@ export class Session {
 
   draw() { const p = this.game.draw(this.state); return this.rt.floats(p, this.game.count()); }
   sounds() { const p = this.game.hear(); return this.rt.floats(p, this.game.count()); }
+  toSave() { return this.saves ? this.rt.string(this.game.saved(this.state)) : null; }
   dump() { return this.rt.string(this.game.dump(this.state)); }
-  hash() { let h = 0xcbf29ce484222325n; for (const c of new TextEncoder().encode(this.dump())) h = ((h ^ BigInt(c)) * 0x100000001b3n) & 0xffffffffffffffffn; return h.toString(16).padStart(16, '0'); }
+  hash() { let h = 0xcbf29ce484222325n; for (const c of utf8.encode(this.dump())) h = ((h ^ BigInt(c)) * 0x100000001b3n) & 0xffffffffffffffffn; return h.toString(16).padStart(16, '0'); }
 
   save() {
     const runs = [];
     for (const e of this.log) { const l = runs.at(-1); if (l && l[1] === e[0] && l[2] === e[1] && l[3] === e[2]) l[0]++; else runs.push([1, ...e]); }
-    return { seed: this.seed, ticks: this.log.length, tuning: this.values, actions: this.actions.map(c => c.name), runs };
+    return { seed: this.seed, saved: this.saved, ticks: this.log.length, tuning: this.values, actions: this.actions.map(c => c.name), runs };
   }
   open(data) {
     if (!data.actions) throw new Error('操作の名前が無い、古い記録です');
     const log = data.runs.flatMap(([n, ...e]) => Array.from({ length: n }, () => e));
     if (data.tuning) { if (data.tuning.length !== this.values.length) throw new Error('記録のつまみの数が、いまのゲームと違います'); this.mustTune(data.tuning); }
-    this.seed = data.seed >>> 0; this.log = log.map(translator(data.actions, this.actions)); this.restart();
+    this.seed = data.seed >>> 0; this.saved = data.saved ?? null; this.log = log.map(translator(data.actions, this.actions)); this.restart();
   }
 }
 
