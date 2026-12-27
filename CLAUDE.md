@@ -23,6 +23,7 @@ Lean 4で書く、自分用の2Dブラウザゲームエンジン。始め方と
 - 押せる画面は `Ui 操作` の値で書き、描画と判定を同じ値から作る。座標で判定しない。書き方は[docs/ui.md](docs/ui.md)。
 - 遊びの操作は、ゲームの `actions` に、することの名前で並べる。規則は `Input` ではなく `Action` を受け取る。書き方は[docs/actions.md](docs/actions.md)。
 - 見た目だけの動きは、経過から見え方を返す `Motion` か `Change` で書く。経過は演出(`Effects`)が持ち、`Battle` と規則には置かない。書き方は[docs/motion.md](docs/motion.md)。
+- 世界の絵は `Draw.through camera do …` の中に書く。指した場所を世界の位置に直すカメラは規則の値だけから作り、遅れて追うだけのカメラは演出に置く。書き方は[docs/camera.md](docs/camera.md)。
 - 速さのための配列や番号は `Igata/` の中に隠し、`Crowd` と `Ref` の型を通して使う。`check` が見張る。
 - 型エラーを `sorry`、`partial` への逃げ、`!` 付きの取り出し、既定値で黙らせない。型かモデルを直す。既定値のほかは `check` が見張る。
 
@@ -52,7 +53,7 @@ mise igata same --game 名前 --hold walk.left --tick 2600   # 再生が一致�
 
 - 規則を変えない整理では、`same` の指紋が前後で同じことを確かめる。
 - 規則を足したり直したりしたら、筋書きも足す。型で防げることは書かない。書き方は[docs/test.md](docs/test.md)。
-- モデルを変えたら、`model.md` の差分も見て、一緒にコミットする。
+- モデルを変えたら、`model.md` の差分も見て、一緒にコミットする。PRの本文には `mise igata diff` の結果を貼る。
 - 見た目は `shot`、`host/` と操作は `page`(出てきた絵を必ず見る)、速さは `bench --game mure --set maxFoes=10000,spawnCount=200,spawnEvery=1` で確かめる。
 - 反映の仕組み(`tools/Serve.lean`、`tools/Inside.lean`、`tools/patch.mjs`、`host/core.js` の読み込み)を変えたら、`node igata.mjs reload` を通す。
 - `tools/Serve.lean` を触る前に[docs/reload.md](docs/reload.md)、Leanの版を上げる前に[docs/lean-upgrade.md](docs/lean-upgrade.md)を読む。

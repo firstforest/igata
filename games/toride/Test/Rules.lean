@@ -43,7 +43,7 @@ def battle : Script World Cue Battle := do
   let some b := (← world).phase.battle? | throw "戦いが始まっていない"
   return b
 
-def onScreen (place : Vec2) : Script World Cue Vec2 := return (← battle).camera.toScreen place
+def onScreen (place : Vec2) : Script World Cue OnScreen := return (← battle).camera.toScreen place
 
 def home : Vec2 := keepPlace .mine
 def beforeHome (x y : Float) : Vec2 := home + ⟨x, y⟩

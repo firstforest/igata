@@ -51,11 +51,13 @@ def fireAtNearest (hero : Hero) (foes : @& Crowd names Enemy.Alive) (g : @& Grid
 def Hero.steer (h : Hero) (dir : Vec2) : Hero :=
   { h.moveBy (dir * h.slowed heroSpeed.val + h.carried) with facing := if dir.len2 > 0 then dir else h.facing }
 
+/-- 弾を進める -/
 def moveShots (foes : @& Crowd names Enemy.Alive) (g : @& Grid names) (shots : Array (Shot names)) : Array (Shot names) × Array (Target names × Hit) :=
   shots.foldl (init := (Array.emptyWithCapacity shots.size, #[])) fun (keep, landed) s =>
     let (s', struck) := moveShot foes g s
     (match s' with | some s => keep.push s | none => keep, match struck with | some r => landed.push (.foe r, s.hit) | none => landed)
 
+/-- 毒の玉を進める -/
 def moveGlobs (hero : Vec2) (globs : Array Glob) : Array Glob × Array (Target names × Hit) :=
   (Timed.advance globs).foldl (init := (#[], #[])) fun (keep, landed) g =>
     let g := g.moveBy (g.dir * (3.2 : Float))
@@ -64,6 +66,7 @@ def moveGlobs (hero : Vec2) (globs : Array Glob) : Array Glob × Array (Target n
 def throwSpear (hero : Hero) (clock : Nat) : Array (Spear names) :=
   if hero.arsenal.spear.val > 0 && clock % 80 = 0 then #[{ pos := hero.pos, dir := hero.facing, left := 60, struck := #[] }] else #[]
 
+/-- 槍を進める -/
 def moveSpears (power : Nat) (g : @& Grid names) (spears : Array (Spear names)) : Array (Spear names) × Array (Target names × Hit) :=
   (Timed.advance spears).foldl (init := (#[], #[])) fun (keep, landed) s =>
     let s := s.moveBy (s.dir * (11 : Float))

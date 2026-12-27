@@ -3,10 +3,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { root } from './tools/build.mjs';
+import { root, buildEngine } from './tools/build.mjs';
 import { Project, dev, serve } from './tools/dev.mjs';
 import { chooseGame, gameHolding, games, inGame, inRoot, crossings } from './tools/games.mjs';
 import { drive, verbs } from './tools/page.mjs';
+import { forkPoint, modelAt, nameOfCommit, gamesAt } from './tools/before.mjs';
+import { changesMarkdown } from './tools/model.mjs';
+import { compare } from './host/compare.js';
+import { emptyModel, sheetOf } from './host/shape.js';
 import { reload } from './tools/reload.mjs';
 import { test } from './tools/test.mjs';
 import { Runtime, Session, tuningValues } from './host/core.js';
@@ -15,6 +19,7 @@ const help = `使い方: mise igata <命令>
 
   dev                       手元で動かす。出てくるアドレスをブラウザで開く。ゲームのコードを保存するとすぐ反映される
   check                     型と境目を検査し、図(model.md)を作り直す
+  diff [--since main]       モデルの図の、変更前との差分をMarkdownで出す
   test [記録] [--plays 回数] [--tick N]  筋書きと、いつでも成り立つことを確かめる(記録を渡すと、その記録だけ)
   run  [記録] [--tick N]     画面なしで進め、状態を文字で出す
   shot [記録] [--tick N] [--out 絵.png]  その時点の画面を画像にする
@@ -24,7 +29,7 @@ const help = `使い方: mise igata <命令>
   reload                    反映が、変えた所だけの検査で済み、全体の検査と同じ結果になるか確かめる
   dist                      そのまま公開できる形を dist/ に作る(--about で、公開先の検索用の説明を入れる)
 
-  --game 名前      games/ の中のゲーム。1つしか無い時と、ゲームの中の記録を渡す時は省ける。check と test は、省くとすべてのゲームを確かめる
+  --game 名前      games/ の中のゲーム。1つしか無い時と、ゲームの中の記録を渡す時は省ける。check、diff、test は、省くとすべてのゲームを確かめる
 
 記録は、画面の「記録を保存」でゲームの replays/ に入る。省くと、何も操作しないプレイになる。
   --hold 名前,…    記録の代わりに、押し続ける操作を actions の名前で指定する(例: walk.left)
@@ -68,6 +73,18 @@ function browser() {
 const commands = {
   async dev() { const d = await dev({ game: chooseGame(opt.game), port: +(opt.port ?? 5180) }); process.on('SIGINT', () => { d.stop(); process.exit(); }); },
   async check() { const bad = crossings(); if (bad.length) throw new Error(bad.join('\n')); for (const game of asked()) { const p = await project({ level: 'none', game }); p.compiler.stop(); console.log(`型の検査を通りました。図は ${inRoot(inGame(game, 'model.md'))} にあります。`); } },
+  async diff() {
+    const commit = forkPoint(opt.since ?? 'main'), parts = [`モデルの図の変更(${nameOfCommit(commit)} から)`];
+    const wanted = opt.game ? [opt.game] : [...new Set([...games(), ...gamesAt(commit)])];
+    if (!wanted.every(g => games().includes(g) || gamesAt(commit).includes(g))) chooseGame(opt.game);
+    await buildEngine();
+    for (const game of wanted) {
+      const now = !games().includes(game) ? emptyModel : project({ level: 'none', game }).then(p => { p.compiler.stop(); return p.model; }), read = await Promise.allSettled([modelAt(game, commit), now]);
+      const failed = read.find(r => r.status === 'rejected'); if (failed) process.exitCode = 1;
+      parts.push(`### ${game}`, failed ? String(failed.reason.message ?? failed.reason) : changesMarkdown(compare(...read.map(r => sheetOf(r.value)))));
+    }
+    console.log(parts.join('\n\n'));
+  },
   run: () => headless(s => { const r = record(s.actions); s.open(r); s.seek(+(opt.tick ?? r.ticks)); console.log(s.dump().slice(0, +(opt.chars ?? 1e9))); console.error(`ステップ ${s.tick}  指紋 ${s.hash()}`); }),
   async test() {
     const count = (name, usual) => { const v = opt[name] ?? usual; if (!/^\d+$/.test(v) || +v < 1) throw new Error(`--${name} は、1以上の整数で書きます`); return +v; };
@@ -117,7 +134,7 @@ const commands = {
   },
   async dist() {
     const p = await project(); p.compiler.stop(); const dir = path.join(root, 'dist'); fs.mkdirSync(dir, { recursive: true });
-    for (const f of ['core.js', 'gl.js', 'audio.js', 'main.js', 'style.css', 'model.css', 'model.js', 'shape.js', 'dagre.min.js', 'dagre.LICENSE.txt']) fs.copyFileSync(path.join(root, 'host', f), path.join(dir, f));
+    for (const f of ['core.js', 'gl.js', 'audio.js', 'main.js', 'style.css', 'model.css', 'model.js', 'shape.js', 'compare.js', 'dagre.min.js', 'dagre.LICENSE.txt']) fs.copyFileSync(path.join(root, 'host', f), path.join(dir, f));
     fs.copyFileSync(path.join(root, 'runtime/rt.wasm'), path.join(dir, 'runtime.wasm')); fs.writeFileSync(path.join(dir, 'game.wasm'), p.read(p.state.code.whole));
     const first = { code: { whole: 'game.wasm', patches: [] }, runtime: 'runtime.wasm', knobs: p.model.knobs, tuning: p.tuning, fingerprint: p.state.fingerprint };
     const page = (name, key, value, more = '') => fs.writeFileSync(path.join(dir, name), fs.readFileSync(path.join(root, 'host', name), 'utf8')

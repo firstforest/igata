@@ -87,6 +87,20 @@ stateDiagram-v2
   Game_Phase_Over --> Game_Phase_Title : 題名へ戻る
 ```
 
+## 操作
+
+| 操作 | 受け取る値 | 入力 |
+|---|---|---|
+| 見る所を動かす(pan) | `Vec2` | 矢印<br>WASD |
+| 選ぶ、囲む(select) | `Option Aimed` | 指すか触れる |
+| 命じる(order) | `Option Aimed` | 右ボタン |
+| 働き手を作る(trainWorker) | `Bool` | 1 |
+| 剣兵を作る(trainSword) | `Bool` | 2 |
+| 弓兵を作る(trainBow) | `Bool` | 3 |
+| 兵をすべて選ぶ(everyone) | `Bool` | E |
+| 進み方を変える(manner) | `Bool` | F |
+| 選ぶのをやめる(letGo) | `Bool` | Esc |
+
 ## 種類をまたぐ性質
 
 | 性質 | 持つ欄 | できること | 持っている物 |
@@ -125,17 +139,16 @@ flowchart TD
 
 #### 当てる(strike)
 
-| 規則 | 読む物 |
-|---|---|
-| 矢が当たる(arrows) | 着いた矢 |
-| 剣で斬る(swords) | 振った剣 |
+| 規則 | 読む物 | 与える物 |
+|---|---|---|
+| 矢が当たる(arrows) | 着いた矢 | 動く: 受ける軍、受ける相手、傷の大きさ |
+| 剣で斬る(swords) | 振った剣 | 動く: 受ける軍、受ける相手、傷の大きさ |
 
 ## 何が何を持つか
 
 ```mermaid
 classDiagram
   class Game_World["世界"]
-  class Game_Action["遊びの操作"]
   class Game_Phase["場面"]
   class Game_Effects["演出"]
   class Game_Phase_Title["題名"]
@@ -246,18 +259,6 @@ classDiagram
 - 乱数: `Rng`
 - 場面: `Phase`
 - 演出: `Effects`
-
-### 遊びの操作(Action)
-
-- 見る所を動かす: `Vec2`
-- 選ぶ、囲む: `Option Aimed`
-- 命じる: `Option Aimed`
-- 働き手を作る: `Bool`
-- 剣兵を作る: `Bool`
-- 弓兵を作る: `Bool`
-- 兵をすべて選ぶ: `Bool`
-- 進み方を変える: `Bool`
-- 選ぶのをやめる: `Bool`
 
 ### 場面(Phase)
 

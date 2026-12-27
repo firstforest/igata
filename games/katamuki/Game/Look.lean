@@ -11,7 +11,6 @@ def drawBehind (board : Board) : Draw Unit := do
 
 def drawWorld (w : World) : Draw Unit := do
   clear ground
-  screen
   match w.phase with
   | .choosing c => (c.screen w.progress).draw
   | .playing p => (p.screen w.effects).draw

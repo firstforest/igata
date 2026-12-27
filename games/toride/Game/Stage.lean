@@ -19,8 +19,11 @@ structure Plans (names : Names) where
   intents : Both fun side => Crowd (names.get side) (Intent (names.get side.other))
 
 structure Wound (names : Names) where
+  /-- 受ける軍 -/
   side : Side
+  /-- 受ける相手 -/
   mark : Mark (names.get side)
+  /-- 傷の大きさ -/
   power : Nat
 
 /-- 動いた後の様子 -/

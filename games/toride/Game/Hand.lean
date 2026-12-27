@@ -64,7 +64,11 @@ def deskHeight : Float := 104
 def Battle.camera (b : Battle) : Camera :=
   { focus := b.desk.eye, zoom }
 
-def onLand (c : Camera) : Camera := c.within .zero (landSize + ⟨0, deskHeight / c.zoom⟩)
+def window : Area := { corner := .zero, size := ⟨Draw.screenW, Draw.screenH - deskHeight⟩ }
+
+def land : Area := { corner := .zero, size := landSize }
+
+def onLand (c : Camera) : Camera := c.within land window
 
 def Battle.lookAt (b : Battle) (place : Vec2) : Battle :=
   { b with desk := { b.desk with eye := (onLand { focus := place, zoom }).focus } }
