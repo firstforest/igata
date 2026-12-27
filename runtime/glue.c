@@ -5,7 +5,7 @@ extern O game_init(uint32_t), game_step(O, O, O), game_draw(O, O), game_hear(O),
 extern void game_modules(void);
 
 #define COMPILE_TIME_ONLY(n) lean_object *n(uint8_t b) { return lean_io_result_mk_ok(lean_box(0)); }
-COMPILE_TIME_ONLY(initialize_Igata_Trait) COMPILE_TIME_ONLY(initialize_Igata_Model) COMPILE_TIME_ONLY(initialize_Igata_Stage) COMPILE_TIME_ONLY(initialize_Igata_Tuning) COMPILE_TIME_ONLY(initialize_Igata_Actions) COMPILE_TIME_ONLY(initialize_Igata_Saves)
+COMPILE_TIME_ONLY(initialize_Igata_Trait) COMPILE_TIME_ONLY(initialize_Igata_Model) COMPILE_TIME_ONLY(initialize_Igata_Stage) COMPILE_TIME_ONLY(initialize_Igata_Tuning) COMPILE_TIME_ONLY(initialize_Igata_Actions) COMPILE_TIME_ONLY(initialize_Igata_Saves) COMPILE_TIME_ONLY(initialize_Igata_Readable)
 extern void lean_initialize_runtime_module(void);
 void lean_initialize(void) { lean_initialize_runtime_module(); }
 

@@ -160,6 +160,11 @@ def Input.ui (keys : List UiKey) : Input :=
 
 class Actions (action : outParam Type) where
   read : Input → action
+  sameKeysAs : (ui : UInt32) → UInt32
+
+def Input.without {action : Type} [Actions action] (i : Input) (keys : UInt32) : Input :=
+  let used := i.fresh &&& (keys ||| Actions.sameKeysAs keys)
+  { i with held := i.held &&& ~~~used, fresh := i.fresh &&& ~~~used, covered := i.covered || used &&& Input.touch != 0 }
 
 class Shortcuts (press : outParam Type) where
   bits : press → UInt32

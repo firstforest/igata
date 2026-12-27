@@ -137,21 +137,22 @@ def draw (ui : Ui Act Unit) : Draw Unit := do
 private def covers (center size p : Vec2) : Bool :=
   (p.x - center.x).abs < size.x / 2 && (p.y - center.y).abs < size.y / 2
 
-private def Placed.pressed (placed : Placed Act) (i : Input) : Option Act :=
-  let spot := placed.spots.find? (i.starts ·.keys) <|>
+private def Placed.pressed (placed : Placed Act) (i : Input) : Option (Spot Act) :=
+  placed.spots.find? (i.starts ·.keys) <|>
     if i.starts Input.touch then placed.spots.find? fun s => covers s.center s.size i.pointer.vec else none
-  spot.map fun s => s.act (i.pointer.vec - s.center)
 
-def pressed (ui : Ui Act Unit) (i : Input) : Option Act := ui.placed.pressed i
+private def Spot.actAt (s : Spot Act) (i : Input) : Act := s.act (i.pointer.vec - s.center)
 
-inductive Received (Act action : Type) where
-  | act (act : Act)
-  | rest (action : action)
+def pressed (ui : Ui Act Unit) (i : Input) : Option Act := (ui.placed.pressed i).map (·.actAt i)
+
+structure Received (Act action : Type) where
+  act : Option Act
+  rest : action
 
 def receive {action : Type} [Actions action] (ui : Ui Act Unit) (i : Input) : Received Act action :=
   let placed := ui.placed
-  match placed.pressed i with
-  | some act => .act act
-  | none => .rest { i with covered := placed.solid.any fun (center, size) => covers center size i.pointer.vec }.withoutScreen
+  let spot := placed.pressed i
+  let onPart := { i with covered := placed.solid.any fun (center, size) => covers center size i.pointer.vec }
+  { act := spot.map (·.actAt i), rest := (match spot with | some s => onPart.without s.keys | none => onPart).withoutScreen }
 end Ui
 end Igata

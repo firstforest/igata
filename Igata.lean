@@ -11,6 +11,8 @@ import Igata.Draw
 import Igata.Ui
 import Igata.Sound
 import Igata.Save
+import Igata.Chart
+import Igata.Readable
 import Igata.Test
 import Igata.Model
 import Igata.Stage

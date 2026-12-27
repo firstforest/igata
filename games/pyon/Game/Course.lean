@@ -44,32 +44,34 @@ private def runs (mark : Char) (line : List Char) : List (Nat × Nat) :=
     else (match now with | some run => run :: done | none => done, none)
   last.toList ++ done
 
-private def liftsOf (lines : List (List Char)) (columns : List (List Char)) : Option (List Lift) := do
-  let across ← (lines.zipIdx.flatMap fun (line, y) => (runs '=' line).map fun (x, n) => (Spot.mk x y, n)).mapM fun (start, n) =>
-    (Pos.of? (n - 2)).map ({ start, axis := .across, span := · })
-  let down ← (columns.zipIdx.flatMap fun (column, x) => (runs ':' column).map fun (y, n) => (Spot.mk x y, n)).mapM fun (start, n) =>
-    (Pos.of? (n - 1)).map ({ start, axis := .down, span := · })
+private def liftsOf (lines : List (List Char)) (columns : List (List Char)) : Reading (List Lift) := do
+  let lift (axis : Axis) (leafLength : Nat) (start : Spot) (n : Nat) : Reading Lift :=
+    match Pos.of? (n - leafLength) with
+    | some span => .ok { start, axis, span }
+    | none => .error (.mark start.y start.x s!"動く葉の通り道は、{leafLength + 1}文字以上つなげる")
+  let across ← (lines.zipIdx.flatMap fun (line, y) => (runs '=' line).map fun (x, n) => (Spot.mk x y, n)).mapM fun (start, n) => lift .across 2 start n
+  let down ← (columns.zipIdx.flatMap fun (column, x) => (runs ':' column).map fun (y, n) => (Spot.mk x y, n)).mapM fun (start, n) => lift .down 1 start n
   return across ++ down
 
-def read (name : String) (map : List String) : Option Course := do
+def read (name : String) (map : List String) : Reading Course := do
   let lines := map.map String.toList
-  let width ← (lines.head?.map List.length).bind Pos.of?
-  let height ← Pos.of? lines.length
-  let tiles ← lines.flatten.mapM tileOf
+  let some height := Pos.of? lines.length | throw (.whole "1行も無い")
+  let some width := (lines.head?.map List.length).bind Pos.of? | throw (.line 0 "1文字も無い")
+  let chart ← Chart.read width.val height.val map
+  let tiles ← chart.cells tileOf
   let columns := (List.range width.val).map fun x => lines.filterMap (·[x]?)
-  guard (lines.all (·.length = width.val))
-  let supported (s : Spot) : Bool := (lines[s.y + 1]?.bind (·[s.x]?)).any fun c => c = '#' || c = '-'
-  let marked (mark : Char) : List Spot := lines.zipIdx.flatMap fun (line, y) => line.zipIdx.filterMap fun (c, x) => if c = mark then some ⟨x, y⟩ else none
-  let [start] := marked 'P' | none
-  let [goal] := marked 'G' | none
+  let spot : Fin width.val × Fin height.val → Spot := fun (x, y) => ⟨x, y⟩
+  let marked (mark : Char) : List Spot := (chart.spots mark).map spot
+  let start := spot (← chart.only 'P' "始まり")
+  let goal := spot (← chart.only 'G' "池")
   let bugs := (marked 'w').map (Species.ladybug, ·) ++ (marked 'h').map (Species.hopper, ·)
-  guard (([start, goal] ++ marked 'F' ++ bugs.map (·.2)).all supported)
+  let supported (s : Spot) : Bool := (lines[s.y + 1]?.bind (·[s.x]?)).any fun c => c = '#' || c = '-'
+  if let some s := ([start, goal] ++ marked 'F' ++ bugs.map (·.2)).find? (!supported ·) then
+    throw (.mark s.y s.x "すぐ下に、立てる所の `#` か `-` が無い")
   let lifts ← liftsOf lines columns
-  if h : tiles.toArray.size = height.val * width.val then
-    some { name, mark := .of map, start, goal, field := { width, height, tiles := ⟨tiles.toArray, h⟩, lifts }, buds := marked 'F', drops := marked 'o', bugs }
-  else none
+  return { name, mark := .of map, start, goal, field := { width, height, tiles, lifts }, buds := marked 'F', drops := marked 'o', bugs }
 
-def draw (name : String) (map : List String) (readable : (read name map).isSome := by decide +kernel) : Course := (read name map).get readable
+def draw (name : String) (map : List String) (readable : (read name map).sound := by read_map) : Course := (read name map).get readable
 end Course
 
 abbrev courseCount : Nat := 3

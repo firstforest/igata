@@ -43,6 +43,10 @@ private def named (names : List String) : List Source := sources.filter fun s =>
 def linesOfUi : List String :=
   linesOf .step "ui.move" "選択を動かす" (named ["arrows", "wasd"]) ++ linesOf .press "ui.accept" "決める" (named ["enter", "space"])
 
+private def sameKeys (ui actions : List String) : List (UInt32 × UInt32) :=
+  let signals (line : String) : List String := ((line.splitOn "\t")[3]?.getD "").splitOn " "
+  ui.zipIdx.map fun (line, place) => (Input.signal place, Input.bitsOf (fun (other, k) => if (signals other).any (signals line).contains then Input.signal (ui.length + k) else 0) actions.zipIdx)
+
 def mostSignals : Nat := 31
 
 syntax action := atomic((docComment)? ident " : ") ident " := " sepBy1(ident, ", ")
@@ -106,8 +110,13 @@ elab_rules : command
         helds := helds.push (← `(ctor| | $n:ident (dir : Dir)))
         heldBits := heldBits.push (← `(Term.matchAltExpr| | $c:ident dir => Input.fourWay $(quote place) dir))
     if lines.length > mostSignals then throwErrorAt m "操作が多すぎる。向きを4つ、押す物を1つと数えて、{mostSignals - linesOfUi.length}まで"
+    let ui := mkIdent `ui
+    let same ← (sameKeys linesOfUi (lines.drop linesOfUi.length)).foldlM (init := ← `((0 : UInt32))) fun all (key, others) =>
+      `($all ||| if $ui &&& $(quote key.toNat) != 0 then $(quote others.toNat) else 0)
     elabCommand (← `(command| $[$doc:docComment]? structure $m where $(mkIdent `mk):ident :: $fields*))
-    elabCommand (← `(command| instance : Actions $m where read i := ⟨$reads,*⟩))
+    elabCommand (← `(command| instance : Actions $m where
+      read i := ⟨$reads,*⟩
+      sameKeysAs := fun $ui => $same))
     elabCommand (← `(command| inductive $held where $helds*))
     elabCommand (← `(command| instance : Holds $held where
       pointed := $pointed
