@@ -130,4 +130,5 @@ inductive Cue
   | tilt (dir : Dir) (slides : Array Slide)
   | cleared
   | lost
+  | repaint
 end Game

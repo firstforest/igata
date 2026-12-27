@@ -5,6 +5,7 @@ import { root, buildEngine, Compiler } from './build.mjs';
 import { inGame, inRoot } from './games.mjs';
 import { modelMarkdown } from './model.mjs';
 import { forkPoint, modelAt, nameOfCommit } from './before.mjs';
+import { addTheme, recolor } from './palette.mjs';
 import { withinRange } from '../host/core.js';
 
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.wasm': 'application/wasm' };
@@ -30,7 +31,7 @@ export class Project {
     const id = `${this.#born}-${++this.serial}`, bytes = r.wasm ?? r.patch, url = `/game/${id}.wasm`, { code } = this.state; if (bytes) this.wasm.set(url, bytes);
     const now = r.wasm ? { whole: url, patches: [] } : bytes ? { ...code, patches: [...code.patches, url] } : code;
     this.#recent = [...this.#recent, now].slice(-4); const wanted = new Set(this.#recent.flatMap(c => [c.whole, ...c.patches])); for (const u of this.wasm.keys()) if (!wanted.has(u)) this.wasm.delete(u);
-    return this.state = { kind: 'code', id, edition: sameCode ? this.state.edition : id, code: now, fingerprint: r.fingerprint, knobs: r.model.knobs, notes: [], ...this.#tuned(), ...more };
+    return this.state = { kind: 'code', id, edition: sameCode ? this.state.edition : id, code: now, fingerprint: r.fingerprint, knobs: r.model.knobs, palette: r.model.palette, notes: [], ...this.#tuned(), ...more };
   }
   async refresh(level) {
     const r = level === 'none' ? await this.compiler.check() : await this.compiler.build(level);
@@ -70,6 +71,7 @@ export function serve(project, { port = 5180, onPainted, shot } = {}) {
         const j = JSON.parse(data);
         if (url === '/shot-failed') { reply({}); return shot?.fail(new Error(j.text)); }
         if (url === '/tuning') { fs.writeFileSync(tuningFile(project.game), JSON.stringify(j, null, 2) + '\n'); return reply({}); }
+        if (url === '/palette' || url === '/theme') { try { (url === '/theme' ? addTheme : recolor)(project.game, j); return reply({}); } catch (e) { return reply({ error: e.message }); } }
         if (url === '/replay') { const dir = inGame(project.game, 'replays'); fs.mkdirSync(dir, { recursive: true }); const file = path.join(dir, `${new Date().toISOString().slice(0, 19).replaceAll(':', '')}.json`); fs.writeFileSync(file, JSON.stringify(j)); return reply({ file: inRoot(file) }); }
         if (url === '/painted') { const w = waits.get(j.id); waits.delete(j.id); const total = w ? performance.now() - w.t0 : 0; reply({ total }); return w && onPainted?.({ ...w, ...j, total }); }
       }

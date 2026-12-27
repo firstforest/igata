@@ -84,6 +84,7 @@ host/(ブラウザ)                 描画、音、記録と巻き戻し
 | `Game/Board.lean` | 升、駒、盤 |
 | `Game/Level.lean` | 面。読めない地図は型エラーになる |
 | `Game/Phase.lean` | 場面と解いている途中。起きたことの一覧 |
+| `Game/Palette.lean` | 色の役割と配色 |
 | `Game/Effects.lean`、`Game/World.lean`、`Game/Tuning.lean` | 演出、全体、つまみ |
 | `Game/Actions.lean` | 遊びの操作と、割り当てるキーと指の動き |
 | `Game/Roll.lean` | 一手の段と、そのつなぎ |
@@ -157,7 +158,7 @@ host/(ブラウザ)                 描画、音、記録と巻き戻し
 
 関数には、`games/mure/` と同じ `@[export …]` を付けます。`[Tuning]` は、つまみを使わなくても書きます。
 
-詳しくは、[モデルの書き方](docs/model.md)、[1ステップの書き方](docs/step.md)、[操作の書き方](docs/actions.md)、[ゲーム内の画面の書き方](docs/ui.md)、[動きの書き方](docs/motion.md)、[カメラの書き方](docs/camera.md)、[残す物の書き方](docs/save.md)、[曲の書き方](docs/music.md)、[地図の書き方](docs/chart.md)、[動きの確かめ方](docs/test.md)、[反映の仕組み](docs/reload.md)、[Leanの版の上げ方](docs/lean-upgrade.md)を見てください。
+詳しくは、[モデルの書き方](docs/model.md)、[1ステップの書き方](docs/step.md)、[操作の書き方](docs/actions.md)、[ゲーム内の画面の書き方](docs/ui.md)、[色の書き方](docs/palette.md)、[動きの書き方](docs/motion.md)、[カメラの書き方](docs/camera.md)、[残す物の書き方](docs/save.md)、[曲の書き方](docs/music.md)、[地図の書き方](docs/chart.md)、[動きの確かめ方](docs/test.md)、[反映の仕組み](docs/reload.md)、[Leanの版の上げ方](docs/lean-upgrade.md)を見てください。
 
 ## 命令
 

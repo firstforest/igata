@@ -6,6 +6,7 @@ structure Color where
   alpha : Float := 1
 deriving Repr, Inhabited
 instance : OfNat Color n := ⟨{ rgb := UInt32.ofNat n }⟩
+def Color.ofRole (place : Nat) : Color := { rgb := 0x1000000 + .ofNat place }
 @[inline] def Color.fade (c : Color) (a : Float) : Color := { c with alpha := c.alpha * a }
 def Color.mix (a b : Color) (t : Float) : Color :=
   let part (s : UInt32) : UInt32 :=
