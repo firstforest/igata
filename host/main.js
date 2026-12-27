@@ -98,10 +98,10 @@ $('prev').onclick = () => { pause(true); go(session.tick - 1); };
 $('next').onclick = () => { pause(true); guard(() => { advance(); paint(); }); status(); };
 $('seek').oninput = e => { pause(true); go(+e.target.value); };
 $('back').onclick = () => { go(session.tick - 180); pause(false); };
-$('cut').onclick = () => { setLoop(null); session.cut(); shelf.write(); pause(false); status(); canvas.focus(); };
+$('cut').onclick = () => { setLoop(null); session.cut(); shelf.replaceAfterCut(); pause(false); status(); canvas.focus(); };
 function setLoop(l) { loop = l; $('loop').setAttribute('aria-pressed', !!l); }
 $('loop').onclick = () => { if (loop) return setLoop(null); const to = session.tick; if (to < 30) return; setLoop({ from: Math.max(0, to - 180), to }); pause(false); };
-$('fresh').onclick = () => { setLoop(null); session.fresh(Date.now(), shelf.read()); shelf.keeping = true; pause(false); paint(); status(); canvas.focus(); };
+$('fresh').onclick = () => { setLoop(null); session.fresh(Date.now(), shelf.read()); shelf.begin(); pause(false); paint(); status(); canvas.focus(); };
 $('volume').oninput = e => speaker.setVolume(+e.target.value);
 
 function apply() { const ok = session.tune(tuningValues(knobs, changed)); if (paused && ok) guard(paint); return ok; }
@@ -129,25 +129,31 @@ $('open').onclick = () => $('file').click();
 $('file').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) try { open(JSON.parse(await f.text())); if (trouble.game.title === unopened) report([]); } catch (e) { report([{ text: String(e.message ?? e) }], unopened); } };
 const stopped = '実行中のエラー';
 const unopened = '記録を開けませんでした';
-function open(data) { session.open(data); shelf.keeping = false; setLoop(null); changed = Object.fromEntries(knobs.map((k, i) => [k.name, session.values[i]])); showKnobs(); pause(false); paint(); status(); }
+function open(data) { session.open(data); shelf.ignore(); setLoop(null); changed = Object.fromEntries(knobs.map((k, i) => [k.name, session.values[i]])); showKnobs(); pause(false); paint(); status(); }
 let game; const recordOfThisGame = () => `igata ${game}`;
-const stash = () => { try { sessionStorage[recordOfThisGame()] = JSON.stringify({ ...session.save(), keeping: shelf.keeping }); } catch { } };
+const stash = () => { try { sessionStorage[recordOfThisGame()] = JSON.stringify({ ...session.save(), shelf: shelf.standing }); } catch { } };
 const shelf = {
-  keeping: true, unwritten: null,
+  keeping: false, inWorld: null, inStorage: null, unwritten: null,
   get place() { return `igata ${game} saved`; },
   read() { try { return this.unwritten ?? localStorage.getItem(this.place); } catch { return null; } },
-  write() { const now = session.toSave(); if (!this.keeping || now === null) return; try { localStorage.setItem(this.place, now); this.unwritten = null; } catch { this.unwritten = now; } },
+  begin() { Object.assign(this, { keeping: true, inWorld: session.toSave(), inStorage: this.read() }); reportShelf(false); },
+  ignore() { this.keeping = false; reportShelf(false); },
+  replace(before) {
+    const now = session.toSave(); if (!this.keeping || now === before) return;
+    if (before !== this.inWorld || this.read() !== this.inStorage) { this.keeping = false; return reportShelf(true); }
+    this.inWorld = this.inStorage = now; try { localStorage.setItem(this.place, now); this.unwritten = null; } catch { this.unwritten = now; }
+  },
+  replaceAfterCut() { this.replace(this.inWorld); },
+  get standing() { const { keeping, inWorld, inStorage } = this; return { keeping, inWorld, inStorage }; },
 };
-function advance() {
-  const input = nextInput(), before = input && session.toSave(); session.step(input);
-  if (input && session.toSave() !== before) shelf.write();
-}
+function advance() { const input = nextInput(), before = input && session.toSave(); session.step(input); if (input) shelf.replace(before); }
 
-const trouble = { game: { notes: [] }, tuning: { notes: [] } };
+const trouble = { game: { notes: [] }, tuning: { notes: [] }, shelf: { notes: [] } };
 function report(notes, title = '直前のコードのまま動いています') {
   trouble.game = { title, notes }; showTrouble();
 }
 function reportTuning(problem) { trouble.tuning = { title: 'tuning.json を直すまで、前の値か初期値で動きます', notes: problem ? [{ text: problem }] : [] }; showTrouble(); }
+function reportShelf(apart) { trouble.shelf = { title: '記録を残すのを止めています', notes: apart ? [{ text: '残してある記録と、いまの世界の記録が食い違っています。「最初から」で、残してある記録から始めます。' }] : [] }; showTrouble(); }
 function showTrouble() {
   const all = Object.values(trouble).filter(t => t.notes.length); $('errors').hidden = !all.length;
   const heading = title => { const h = document.createElement('h3'); h.textContent = title; return h; };
@@ -166,9 +172,10 @@ function adoptTuning(m) {
 async function update(m) {
   const tuningSolved = trouble.tuning.notes.length > 0 && !m.tuningProblem;
   knobs = m.knobs; if (!session.values || tuningSolved) changed = { ...m.tuning }; dropOutOfRange();
-  const at = session.log.length ? session.tick : 0;
+  const at = session.log.length ? session.tick : 0, isFirst = !session.state;
   const kept = await session.load(m.code, bytes, m.fingerprint, tuningValues(knobs, changed));
   crashed = false; if (m.edition !== edition || trouble.game.title !== stopped) report([]); reportTuning(m.tuningProblem); showKnobs(); showActions();
+  if (isFirst) shelf.begin();
   if (!kept && at) await go(at);
   else if (loop && !m.quiet) session.seek(loop.from);
   shown = m.id; edition = m.edition; guard(paint); await painted();
@@ -191,7 +198,7 @@ async function start() {
   }
   fit(); requestAnimationFrame(frame);
   if (!alone) {
-    const left = sessionStorage[recordOfThisGame()]; if (left) { const d = JSON.parse(left); if (d.ticks && d.actions) { session.open({ ...d, tuning: null }); shelf.keeping = d.keeping ?? true; await go(d.ticks); } }
+    const left = sessionStorage[recordOfThisGame()]; if (left) { const d = JSON.parse(left); if (d.ticks && d.actions) { session.open({ ...d, tuning: null }); Object.assign(shelf, d.shelf); await go(d.ticks); } }
     setInterval(stash, 2000); addEventListener('pagehide', stash);
     const es = new EventSource('/events');
     es.onmessage = e => { const m = JSON.parse(e.data); if (m.game && m.game !== game) return location.reload(); inOrder(async () => {
