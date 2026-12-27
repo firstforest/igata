@@ -66,6 +66,7 @@ function frame(now) {
   if (stepped) { guard(paint); status(); }
 }
 function chase() {
+  tapped.clear();
   const done = guard(() => session.seek(session.goal, 24)); if (crashed) return;
   $('busy').hidden = done; $('busy').textContent = `記録を再生しています ${(session.tick / 60).toFixed(0)} / ${((session.goal ?? session.tick) / 60).toFixed(0)}秒`;
   if (done) { before = performance.now(); guard(paint); status(); arrived(); }
