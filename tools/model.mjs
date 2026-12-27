@@ -12,6 +12,11 @@ export function modelMarkdown(model) {
   }
   out.push('', '## 種類をまたぐ性質', '', '| 性質 | 持つ欄 | できること | 持っている物 |', '|---|---|---|---|');
   for (const t of model.traits) out.push(`| ${nameOf(t)}(${last(t.name)}) | ${t.fields.map(f => `${f.label ?? f.name}: \`${f.type}\``).join('<br>')} | ${t.actions.map(nameOf).join('<br>')} | ${holdersOf(model, t).join('<br>')} |`);
+  if (model.stages.length) out.push('', '## 段と規則');
+  for (const g of model.stages) {
+    out.push('', `### ${nameOf(g)}(${last(g.name)})`, '', '| 規則 | 読む物 |', '|---|---|');
+    for (const s of g.systems) out.push(`| ${nameOf(s)}(${last(s.name)}) | ${s.reads.join('、')} |`);
+  }
   out.push('', '## 何が何を持つか', '', '```mermaid', 'classDiagram');
   for (const t of model.types) out.push(`  class ${id(t.name)}["${safe(nameOf(t))}"]`);
   for (const e of ownership(model)) out.push(`  ${id(e.from)} ${e.how === 'ref' ? '..>' : '*--'} "${counts[e.how]}" ${id(e.to)}${e.labels.length ? ' : ' + safe(e.labels.join('、')) : ''}`);

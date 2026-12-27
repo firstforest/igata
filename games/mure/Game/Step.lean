@@ -15,7 +15,7 @@ def judge (toll : @& Toll names) (b : Battle) : Rand Outcome := do
 def cuesOf (s : @& Scene names) (toll : @& Toll names) (gained : Bool) (o : @& Outcome) : Array Cue :=
   let hurt := toll.hero.any fun h => h.health.now.val < s.hero.health.now.val
   let when (b : Bool) (c : Cue) : Array Cue := if b then #[c] else #[]
-  when s.fired .shoot ++ when (s.props.globs.any (·.left.val == 150)) .spit ++ when ((thunderPath s).size > 0) .thunder ++ when (waveReach s).isSome .wave ++ when (s.bursts.size > 0) .burst ++ when (toll.pops.size > 0) .hit ++ when (toll.foes.left.size > 0) .kill ++ when gained .pickup ++ when hurt .hurt
+  when s.fired .shoot ++ when (s.props.globs.any (·.left.val == 150)) .spit ++ when (s.thunderPath.size > 0) .thunder ++ when s.waveReach.isSome .wave ++ when (s.bursts.size > 0) .burst ++ when (toll.pops.size > 0) .hit ++ when (toll.foes.left.size > 0) .kill ++ when gained .pickup ++ when hurt .hurt
     ++ match o with | .ongoing _ => #[] | .levelUp .. => #[.levelUp] | .dead _ => #[.dead]
 
 def stepBattle (b : Battle) (i : Input) : Rand (Outcome × Array Cue) := do

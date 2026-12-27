@@ -46,6 +46,7 @@ structure Part where
   offers : Array Nat := #[]
   aliases : Array (Name × Name) := #[]
   traits : String := ""
+  joins : Array (Name × String) := #[]
   modifiers : String := ""
   isAmbient : Bool := false
   scope : Option String := none
@@ -135,6 +136,8 @@ unsafe def elaborate (plan : Plan) (file : Name) (ictx : Parser.InputContext) (s
     notes := notes.push ⟨place.line - line, place.column, "error", text⟩
   let decls := (generated after.env).toArray.map (·.1)
   let known := (Igata.Model.traits before.env).size
+  let opened := (Igata.Model.stages after.env).extract (Igata.Model.stages before.env).size
+  let joined := (Igata.Model.systems after.env).extract (Igata.Model.systems before.env).size
   return {
     id, label, file, start, text, tick, added, decls, notes, after := { after with messages := {} },
     uses := (if added.isEmpty then constantsWritten after stx else added.flatMap usesOf).foldl (fun (s : NameSet) n => s.insert n) {} |>.toArray,
@@ -143,6 +146,7 @@ unsafe def elaborate (plan : Plan) (file : Name) (ictx : Parser.InputContext) (s
     knobs := (Igata.Model.knobs after.env).extract (Igata.Model.knobs before.env).size,
     offers := offers plan before.env after.env, aliases := newAliases before.env after.env,
     traits := toString (repr ((Igata.Model.traits after.env).extract known)),
+    joins := opened.map (fun x => (x.name, s!"{x.takes} {x.gives}")) ++ joined.map fun x => (x.goal, x.name.toString),
     modifiers := modifiers stx, isAmbient := isAmbient stx || !(strangers plan before.env after.env).isEmpty, scope := if scopeOf before == scopeOf after then none else some (scopeOf after) }
 
 def isGame (env : Environment) (n : Name) : Bool := (env.getModuleIdxFor? n).isNone && (env.find? n).isSome
@@ -281,11 +285,14 @@ def modelJson (env : Environment) : IO Json := do
       ("from", toJson (t.source.map (·.toString))), ("to", toJson (t.targets.map fun x => x.map (·.toString)))]
     return Json.mkObj [("name", m.name.toString), ("label", toJson (← label env m.name)), ("states", toJson states), ("transitions", toJson trans)]
   let types ← typesFrom env `Game [`Game.World] {} #[]
+  let stages ← (Igata.Model.stages env).mapM fun s => do
+    let systems ← ((Igata.Model.systems env).filter (·.goal == s.name)).mapM fun x => return Json.mkObj [("name", x.name.toString), ("label", toJson (← label env x.name)), ("reads", toJson (x.reads.map (·.label)))]
+    return Json.mkObj [("name", s.name.toString), ("label", toJson s.label), ("systems", toJson systems)]
   let traits ← (Igata.Model.traits env).mapM fun t => do
     let actions ← t.actions.mapM fun a => return Json.mkObj [("name", a.name.toString), ("label", toJson (← label env (t.name ++ a.name)))]
     let fields ← fieldsOf env `Game (t.name ++ `Self ++ `mk) (some (t.name ++ `Self))
     return Json.mkObj [("name", t.name.toString), ("label", toJson (← label env t.name)), ("fields", toJson (fields.map fieldJson)), ("actions", toJson actions)]
-  return Json.mkObj [("machines", toJson machines), ("types", toJson types), ("traits", toJson traits), ("knobs", knobsJson (Igata.Model.knobs env)),
+  return Json.mkObj [("machines", toJson machines), ("types", toJson types), ("traits", toJson traits), ("stages", toJson stages), ("knobs", knobsJson (Igata.Model.knobs env)),
     ("loopholes", toJson ((loopholes env ms).map fun (n, s) => Json.arr #[toJson n.toString, toJson s.toString]))]
 
 def contract : List (Name × String) := [
@@ -384,10 +391,14 @@ def differ (old new : Part) : IO Marks := do
   if old.modifiers != new.modifiers then m := { m with typed := new.names.foldl (·.insert ·) m.typed }
   for (short, _) in old.aliases.filter (!new.aliases.contains ·) ++ new.aliases.filter (!old.aliases.contains ·) do
     if let .str _ w := short then m := { m with words := m.words.insert w }
+  if old.joins != new.joins then for (goal, _) in old.joins ++ new.joins do
+    if let .str _ w := goal then m := { m with words := m.words.insert w }
   return m
 
+def Part.goals (p : Part) : Array Name := p.joins.map (·.1)
+
 def loss (p : Part) : Marks :=
-  { typed := p.names.foldl (·.insert ·) {}, words := (p.names ++ p.aliases.map (·.1)).foldl (fun w n => match n with | .str _ s => w.insert s | _ => w) {} }
+  { typed := p.names.foldl (·.insert ·) {}, words := (p.names ++ p.goals ++ p.aliases.map (·.1)).foldl (fun w n => match n with | .str _ s => w.insert s | _ => w) {} }
 
 def gain (p : Part) : Marks := { words := (loss p).words }
 

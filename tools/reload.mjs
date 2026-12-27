@@ -83,7 +83,30 @@ const both = (...fs) => files => fs.reduce((x, f) => f(x), files);
 const computing = what => both(swap('Use', 'def total', `def lone : Nat := ${what}\n\ndef total`), swap('Look', '+ total', '+ total + lone'));
 const each = f => files => Object.keys(files).filter(n => /^Ward/.test(n)).reduce((x, n) => f(n)(x), files);
 
+const staged = both(swap('Use', 'def table', `structure Scene where
+  seen : Nat
+  other : Nat
+
+instance : Gathers Nat Nat := ⟨0, Nat.add, Nat.add_right_comm⟩
+
+stage sum : Scene → Nat
+
+system first in sum reads seen := emit (twice seen)
+
+system second in sum reads other := emit other
+
+assemble sum
+
+def table`), computing('sum ⟨5, 6⟩'));
+const third = 'system third in sum reads seen := emit seen\n\n';
+
 const changes = [
+  { name: '段の規則の中身', before: staged, change: swap('Use', 'emit other', 'emit (other + 1)'), checked: 1, moves: true },
+  { name: '段の規則を足す', before: staged, change: swap('Use', 'assemble sum', `${third}assemble sum`), moves: true },
+  { name: '段の規則を消す', before: staged, change: swap('Use', 'system second in sum reads other := emit other\n\n', ''), moves: true },
+  { name: '組み立てた後の規則', before: staged, change: swap('Use', 'def table', `${third}def table`), wrong: ['Use', 'assemble'] },
+  { name: '段の型', before: staged, change: swap('Use', 'stage sum : Scene → Nat', 'stage sum : Scene → String'), wrong: ['Use', 'Gathers'] },
+  { name: '宣言していない物を読む規則', before: staged, change: swap('Use', 'emit other', 'emit (other + seen)'), wrong: ['Use', 'reads'] },
   { name: '関数の中身', change: swap('Ward1', 'w.count + n)', 'w.count + n + 1)'), checked: 1 },
   { name: '共有する関数の中身', change: swap('Base', 'n * 2', 'n + n'), checked: 1 },
   { name: '計算済みの値の元', change: swap('Base', 'n * 2', 'n * 3'), checked: 1, moves: true },

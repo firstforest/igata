@@ -65,9 +65,9 @@ def light (fallen : @& Array Enemy.Dying) : Array Fuse :=
   fallen.filterMap fun d => match d.was with | .bomb => some { pos := d.pos, left := 8 } | _ => none
 
 def glowsOf (s : @& Scene names) : Array Afterglow :=
-  let path := (thunderPath s).map fun r => (s.foes.get r).pos
+  let path := s.thunderPath.map fun r => (s.foes.get r).pos
   let bolts := if path.isEmpty then #[] else #[Glow.bolt (#[s.hero.pos] ++ path)]
-  let waves := (waveReach s).toArray.map (Glow.wave s.hero.pos)
+  let waves := s.waveReach.toArray.map (Glow.wave s.hero.pos)
   let mends := s.foes.foldRef #[] fun out _ e => if e.mending s.clock then out.push (Glow.mend e.pos) else out
   (bolts ++ waves ++ s.bursts.map Glow.burst ++ mends).map ({ glow := ·, left := 14 })
 

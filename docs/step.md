@@ -12,17 +12,27 @@
 
 ## 当てる物を足す
 
-`Source` に1つ足し、`all` と `Source.attack` に書く。漏れは型エラーになる。
+`assemble strike` より前に、`system` を1つ足す。
 
 ```lean
-| .pools => fun s ledger =>
-  s.props.pools.foldl (init := ledger) fun ledger pool =>
-    s.everyoneNear pool.pos poolRadius ledger fun l target _ => l.hit target { venom := 20 }
+/-- 毒の沼 -/
+system pools in strike reads props.pools, hero, nearBeforeMove := do
+  for pool in pools do
+    everyoneNear nearBeforeMove hero pool.pos poolRadius fun target _ => hit target { venom := 20 }
 ```
 
-- 書き足せるだけで、途中の合計は読めない。
-- 並べる順で結果を変えない。`Hit` に欄を足したら、`join_comm` と `join_assoc` を通す。小数の和は通らないので、`Nudge` のような整数を使う。
+- `reads` には、`Scene` の欄か、`Scene.名前` の関数を書く。最後の名前で使える。書いていない欄を読む、書いて読まない、のどちらも型エラーになる。
+- `hit` で出せるだけで、途中の合計は読めない。
+- 並べる順で結果は変わらない。`Hit` に欄を足したら、`join_comm` と `join_assoc` を通す。小数の和は通らないので、`Nudge` のような整数を使う。
 - 倒れた結果でまた当てる物(爆弾)は、`Props` に置いて後のステップで当てる。
+
+## 段を足す
+
+```lean
+stage strike : Scene names → Blows names
+```
+
+`Gathers` で、出す物の型に、空の値、1つ足す計算、足す順で結果が変わらない証明を付ける。`assemble strike` が、それまでの規則をすべて動かす関数 `strike` を作る。
 
 ## 場に残る物を足す
 
