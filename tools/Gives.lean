@@ -138,16 +138,27 @@ private partial def storedIn (part struct field : Name) (opened : NameSet) : Met
   return (← found.get).getD .handed
 end
 
-private def giftsIn (parts : Array Name) (body : Expr) : MetaM (Array (Array Origin)) := do
+private partial def giftsIn (parts : Array Name) (body : Expr) (opened : NameSet := {}) : MetaM (Array (Array Origin)) := do
+  let env ← getEnv
   let found ← IO.mkRef #[]
+  let unread := parts.map fun _ => Origin.handed
   visit body fun e => do
-    unless e.isAppOf ``Prod.mk || (← headOf e) == some ``Igata.Emits do return
+    let some f := e.getAppFn.constName? | return
+    let emits := (← headOf e) == some ``Igata.Emits
+    if emits && inGame env f && !isMatcherCore env f then
+      let inner ← if opened.contains f then pure #[unread] else match ← unfoldDefinition? e with
+        | some body => giftsIn parts body (opened.insert f)
+        | none => pure #[unread]
+      found.modify (· ++ inner)
+      return
+    unless f == ``Prod.mk || f == ``Igata.emit do return
     let args ← e.getAppArgs.filterM fun a => return !(← isType a)
     let heads ← args.mapM headOf
     let given := parts.filterMap fun p => (heads.findIdx? (· == some p)).map (args[·]!)
     if given.size == parts.size then
       let origins ← (parts.zip given).mapM fun (p, a) => origin p a {}
       found.modify (·.push origins)
+    else if f == ``Igata.emit && !(← whnfCore e.appArg!).isAppOf ``Prod.mk then found.modify (·.push unread)
   found.get
 
 private def everyChoice (env : Environment) (part : Name) : Option (Array Chosen) :=

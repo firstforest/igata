@@ -78,8 +78,8 @@ const commands = {
     await buildEngine();
     for (const game of asked()) {
       const now = project({ level: 'none', game }).then(p => { p.compiler.stop(); return p.model; }), read = await Promise.allSettled([modelAt(game, commit), now]);
-      const failed = read.find(r => r.status === 'rejected'); if (failed) throw failed.reason;
-      parts.push(`### ${game}`, changesMarkdown(compare(...read.map(r => sheetOf(r.value)))));
+      const failed = read.find(r => r.status === 'rejected'); if (failed) process.exitCode = 1;
+      parts.push(`### ${game}`, failed ? String(failed.reason.message ?? failed.reason) : changesMarkdown(compare(...read.map(r => sheetOf(r.value)))));
     }
     console.log(parts.join('\n\n'));
   },
