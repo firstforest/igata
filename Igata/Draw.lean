@@ -60,6 +60,7 @@ def through (c : Camera) (inWorld : Draw Unit) : Draw Unit := do
   put 3 c.focus.x c.focus.y c.zoom 0 0 0 0 0
   inWorld
   put 6 0 0 0 0 0 0 0 0
+def wear (theme : Nat) : Draw Unit := put 7 theme.toFloat 0 0 0 0 0 0 0
 def pressArea (p size : Vec2) : Draw Unit := put 5 p.x p.y (size.x / 2) (size.y / 2) 0 0 0 0
 def circle (p : Vec2) (r : Float) (c : Color) (outline : Float := 0) : Draw Unit := put 0 p.x p.y r r 0 r outline c
 def box (p size : Vec2) (c : Color) (round : Float := 0) (rot : Float := 0) (outline : Float := 0) : Draw Unit :=

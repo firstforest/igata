@@ -10,14 +10,4 @@ tuning Tuning where
   settleSteps : 1 .. 60 := 26
   /-- かたむく大きさ -/
   sway : 0 .. 20 := 7
-  /-- 背景の色 -/
-  ground : color := 0x171a2b
-  /-- 床の色 -/
-  floorColor : color := 0x2c3350
-  /-- 壁の色 -/
-  wallColor : color := 0x505a85
-  /-- 青の色 -/
-  blueColor : color := 0x5ab8ff
-  /-- 赤の色 -/
-  redColor : color := 0xff7a6b
 end Game

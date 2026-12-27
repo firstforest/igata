@@ -1,33 +1,39 @@
 import Game.Paint
+import Game.World
 import Game.Actions
 namespace Game
 open Igata Ui
 
 variable [Tuning]
 
-def panel : Color := 0x232842
-
 def plate (label : String) (focused : Bool) : Ui Empty Unit :=
-  frame ⟨176, 84⟩ (fill := if focused then 0x4a4326 else panel) (edge := if focused then gold else 0x6f7aa8) (round := 12) do
+  frame ⟨176, 84⟩ (fill := if focused then lit else panel) (edge := if focused then gold else edge) (round := 12) do
     text label 21 (if focused then gold else paper)
 
 def key (act : Act) (press : Action.Press) (label : String) (focused : Bool := false) : Ui Act Unit :=
   Ui.shortcut act press (focused := focused) do plate s!"{label} {Shortcuts.key press}" focused
 
 def card (id : LevelId) (best : Option Pos) (focused : Bool) : Ui Empty Unit :=
-  frame ⟨190, 162⟩ (fill := if focused then 0x2f3760 else panel) (edge := if focused then gold else 0x3c4468) (round := 14) do
+  frame ⟨190, 162⟩ (fill := if focused then lit else panel) (edge := if focused then gold else wall) (round := 14) do
     column (gap := 8) do
       picture (boardSize 14) fun center => drawBoard { center, size := 14 } id.level.start.board
       text s!"{id.val + 1} {id.level.name}" 16 paper
       match best with
-      | some moves => text s!"{moves.val}手で解けた" 13 (if moves.val ≤ id.level.shortest.val then gold else 0x9bdcff)
+      | some moves => text s!"{moves.val}手で解けた" 13 (if moves.val ≤ id.level.shortest.val then gold else blue)
       | none => text "まだ" 13 (paper.fade 0.45)
 
-def Phase.Choosing.screen (c : Phase.Choosing) (records : Records Pos) : Ui (Answer LevelId LevelId) Unit :=
+inductive ChooseAct | begin (level : LevelId) | repaint
+
+def Phase.Choosing.screen (c : Phase.Choosing) (kept : Kept) : Ui (Answer LevelId ChooseAct) Unit :=
   column (gap := 20) do
     text "かたむき" 44 gold
     text "盤をかたむけて、玉を同じ色の輪へ" 18 paper
-    choices (perLine := 4) (gap := 16) c.focus fun (id : LevelId) => card id (records.of? id.level.mark)
+    (choices (perLine := 4) (gap := 16) c.focus fun (id : LevelId) => card id (kept.records.of? id.level.mark)).map fun
+      | .look focus => .look focus
+      | .act level => .act (.begin level)
+    button (.act .repaint) do
+      frame ⟨230, 34⟩ (fill := panel) (edge := edge) (round := 8) do
+        text s!"配色 {kept.theme.label} {Shortcuts.key Action.Press.repaint}" 15 paper
 
 inductive PlayAct | undo | restart | leave
 
@@ -70,7 +76,7 @@ inductive LostAct | takeBack | restart | leave
 
 def Phase.Lost.screen (_l : Phase.Lost) : Ui LostAct Unit :=
   column (gap := 30) do
-    text "玉が穴に落ちた" 44 redColor
+    text "玉が穴に落ちた" 44 red
     row (gap := 20) do
       key .takeBack .undo "もどす" (focused := true)
       key .restart .restart "やりなおす"

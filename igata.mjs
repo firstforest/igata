@@ -134,9 +134,9 @@ const commands = {
   },
   async dist() {
     const p = await project(); p.compiler.stop(); const dir = path.join(root, 'dist'); fs.mkdirSync(dir, { recursive: true });
-    for (const f of ['core.js', 'gl.js', 'audio.js', 'main.js', 'style.css', 'model.css', 'model.js', 'shape.js', 'compare.js', 'dagre.min.js', 'dagre.LICENSE.txt']) fs.copyFileSync(path.join(root, 'host', f), path.join(dir, f));
+    for (const f of ['core.js', 'gl.js', 'audio.js', 'main.js', 'palette.js', 'style.css', 'model.css', 'model.js', 'shape.js', 'compare.js', 'dagre.min.js', 'dagre.LICENSE.txt']) fs.copyFileSync(path.join(root, 'host', f), path.join(dir, f));
     fs.copyFileSync(path.join(root, 'runtime/rt.wasm'), path.join(dir, 'runtime.wasm')); fs.writeFileSync(path.join(dir, 'game.wasm'), p.read(p.state.code.whole));
-    const first = { game: p.game, code: { whole: 'game.wasm', patches: [] }, runtime: 'runtime.wasm', knobs: p.model.knobs, tuning: p.tuning, fingerprint: p.state.fingerprint };
+    const first = { game: p.game, code: { whole: 'game.wasm', patches: [] }, runtime: 'runtime.wasm', knobs: p.model.knobs, palette: p.model.palette, tuning: p.tuning, fingerprint: p.state.fingerprint };
     const page = (name, key, value, more = '') => fs.writeFileSync(path.join(dir, name), fs.readFileSync(path.join(root, 'host', name), 'utf8')
       .replace('</title>', () => '</title>' + more).replace('<script', () => `<script>window.${key} = ${JSON.stringify(value).replaceAll('<', '\\u003c')}</script>\n<script`));
     page('index.html', 'IGATA', first, opt.about ? `\n<meta name="claude:search" content="${opt.about.replaceAll('"', '&quot;')}">` : ''); page('model.html', 'IGATA_MODEL', p.model);
