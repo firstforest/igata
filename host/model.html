@@ -4,9 +4,9 @@
 <body><header><a href="index.html">ゲームへ戻る</a><h1>モデルの図</h1><p>コードから自動で作っています。</p>
 <form id="compare"><label>比べる相手 <input id="since" name="since" value="main" size="16"></label><button>変更前と比べる</button><a class="all" href="model.html">全体を見る</a></form>
 <p class="key marks"><span class="added">足した物</span><span class="removed">消した物</span><span class="changed">中身が変わった物</span></p><p id="said"></p></header>
-<article><h2>状態と遷移</h2><div id="machines"></div></article>
-<article><h2>段と規則</h2><p class="key">1ステップを上から順に進みます。線の名前は、段の間で渡す物です。表の ← は、左の相手に右の物を与えることを示します。数字は、いつも同じ量の時だけ出ます。</p><div id="flows"></div></article>
-<article><h2>操作</h2><div id="inputs"></div></article>
-<article><h2>種類をまたぐ性質</h2><p class="key">同じ性質を持つ物には、同じ規則が効きます。図の箱では ◇ で示します。</p><div id="traits"></div></article>
-<article><h2>何が何を持つか</h2><p class="key">◆から出る線は「持つ」、点線は「指す」。数字は、1がちょうど1つ、0..1がないこともある、*がいくつでも。型にマウスを乗せると、関係する所だけが残ります。</p><div id="types"></div></article>
+<article hidden><h2>状態と遷移</h2><div id="machines"></div></article>
+<article hidden><h2>段と規則</h2><p class="key">1ステップを上から順に進みます。線の名前は、段の間で渡す物です。表の ← は、左の相手に右の物を与えることを示します。数字は、いつも同じ量の時だけ出ます。</p><div id="flows"></div></article>
+<article hidden><h2>操作</h2><div id="inputs"></div></article>
+<article hidden><h2>種類をまたぐ性質</h2><p class="key">同じ性質を持つ物には、同じ規則が効きます。図の箱では ◇ で示します。</p><div id="traits"></div></article>
+<article hidden><h2>何が何を持つか</h2><p class="key">◆から出る線は「持つ」、点線は「指す」。数字は、1がちょうど1つ、0..1がないこともある、*がいくつでも。型にマウスを乗せると、関係する所だけが残ります。</p><div id="types"></div></article>
 <script src="dagre.min.js"></script><script type="module" src="model.js"></script></body></html>

@@ -77,8 +77,9 @@ const commands = {
     const commit = forkPoint(opt.since ?? 'main'), parts = [`モデルの図の変更(${nameOfCommit(commit)} から)`];
     await buildEngine();
     for (const game of asked()) {
-      const [before, p] = await Promise.all([modelAt(game, commit), project({ level: 'none', game })]); p.compiler.stop();
-      parts.push(`### ${game}`, changesMarkdown(compare(sheetOf(before), sheetOf(p.model))));
+      const now = project({ level: 'none', game }).then(p => { p.compiler.stop(); return p.model; }), read = await Promise.allSettled([modelAt(game, commit), now]);
+      const failed = read.find(r => r.status === 'rejected'); if (failed) throw failed.reason;
+      parts.push(`### ${game}`, changesMarkdown(compare(...read.map(r => sheetOf(r.value)))));
     }
     console.log(parts.join('\n\n'));
   },

@@ -8,13 +8,13 @@ function merge(before, after, key, both = same) {
 }
 const byId = x => x.id, byText = x => x.text, byEnds = l => [l.from, l.to, l.how].join(' ');
 const marked = xs => xs.some(x => x.mark), changedIf = (is, x) => is ? { ...x, mark: 'changed' } : x;
-const titled = (b, a) => b.title === a.title ? a.title : `${b.title} → ${a.title}`;
+const named = (b, a) => b.title === a.title ? {} : { title: `${b.title} → ${a.title}`, renamed: true };
 
-const box = (b, a) => { const rows = merge(b.rows, a.rows, byText); return changedIf(b.title !== a.title || marked(rows), { ...a, title: titled(b, a), rows }); };
+const box = (b, a) => { const rows = merge(b.rows, a.rows, byText); return changedIf(b.title !== a.title || marked(rows), { ...a, ...named(b, a), rows }); };
 const link = (b, a) => { const lines = merge(b.lines, a.lines, byText); return changedIf(marked(lines), { ...a, lines }); };
-const picture = (b, a) => { const boxes = merge(b.boxes, a.boxes, byId, box), links = merge(b.links, a.links, byEnds, link); return changedIf(b.title !== a.title || marked(boxes) || marked(links), { ...a, title: titled(b, a), boxes, links }); };
-const row = (b, a) => { const cells = a.cells.map((c, i) => merge(b.cells[i], c, byText)); return changedIf(b.title !== a.title || cells.some(marked), { ...a, title: titled(b, a), cells }); };
-const table = (b, a) => { const rows = merge(b.rows, a.rows, byId, row); return changedIf(b.title !== a.title || marked(rows), { ...a, title: titled(b, a), rows }); };
+const picture = (b, a) => { const boxes = merge(b.boxes, a.boxes, byId, box), links = merge(b.links, a.links, byEnds, link); return changedIf(b.title !== a.title || marked(boxes) || marked(links), { ...a, ...named(b, a), boxes, links }); };
+const row = (b, a) => { const cells = a.cells.map((c, i) => merge(b.cells[i], c, byText)); return changedIf(b.title !== a.title || cells.some(marked), { ...a, ...named(b, a), cells }); };
+const table = (b, a) => { const rows = merge(b.rows, a.rows, byId, row); return changedIf(b.title !== a.title || marked(rows), { ...a, ...named(b, a), rows }); };
 
 function aroundChanges(p) {
   const near = new Set([...p.boxes.filter(b => b.mark).map(b => b.id), ...p.links.filter(l => l.mark).flatMap(l => [l.from, l.to])]);

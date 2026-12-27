@@ -8,7 +8,7 @@ const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8'
 const commitOf = name => { try { return git('rev-parse', '--verify', '--quiet', '--end-of-options', `${name}^{commit}`).trim(); } catch { return null; } };
 
 export function forkPoint(since) {
-  const commit = (since === 'HEAD' ? null : commitOf(`origin/${since}`)) ?? commitOf(since); if (!commit) throw new Error(`比べる相手 ${since} が、Gitにありません`);
+  const commit = (/^(HEAD|@)/.test(since) ? null : commitOf(`origin/${since}`)) ?? commitOf(since); if (!commit) throw new Error(`比べる相手 ${since} が、Gitにありません`);
   try { return git('merge-base', 'HEAD', commit).trim(); } catch { throw new Error(`${since} と、共通の元がありません`); }
 }
 
@@ -25,5 +25,5 @@ async function readModel(game, commit) {
     for (const f of files) { const to = path.join(copy, f.slice(home.length)); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.writeFileSync(to, git('show', `${commit}:${f}`)); }
     await compiler.start(); const r = await compiler.check(); if (r.ok) return r.model;
     const [first] = r.notes.filter(n => n.severity === 'error'); throw new Error(`変更前(${commit.slice(0, 7)})の ${game} は、いまのエンジンで型の検査を通らないので、比べられません。${first?.text ?? ''}`);
-  } finally { compiler.stop(); fs.rmSync(copy, { recursive: true, force: true }); }
+  } finally { await compiler.stop(); fs.rmSync(copy, { recursive: true, force: true, maxRetries: 5 }); }
 }

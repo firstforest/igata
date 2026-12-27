@@ -66,10 +66,11 @@ document.body.classList.toggle('comparing', since !== null); document.getElement
 const json = async url => { const r = await fetch(url), j = await r.json(); if (!r.ok) throw new Error(j.error); return j; };
 const before = since !== null && json(`/model-before.json?since=${encodeURIComponent(since)}`);
 async function load() {
-  const now = json('/model.json'); if (!before) return show(sheetOf(await now));
+  const now = await json('/model.json'); if (!now.machines) { said.textContent = 'いまのコードに型エラーがあるので、図を出せません。'; document.body.dataset.shown = ''; return; }
+  said.textContent = ''; if (!before) return show(sheetOf(now));
   said.textContent = '変更前のコードを読んでいます。';
   try {
-    const { model, commit } = await before, changes = compare(sheetOf(model), sheetOf(await now));
+    const { model, commit } = await before, changes = compare(sheetOf(model), sheetOf(now));
     said.textContent = `${since} から分かれた所(${commit})と、いまのコードを比べています。${changes.same ? '図に出る変更はありません。' : '変わった所だけを出しています。'}`; show(changesOnly(changes));
   } catch (e) { said.textContent = String(e.message ?? e); document.body.dataset.shown = ''; }
 }

@@ -21,10 +21,8 @@ inductive Origin
 def Origin.or : Origin → Origin → Origin
   | .handed, _ | _, .handed => .handed
   | .known as, .known bs =>
-    let both := as.map fun a => match bs.find? (·.name == a.name) with
-      | some b => { a with value := if a.value == b.value then a.value else none }
-      | none => a
-    .known (both ++ bs.filter fun b => !as.any (·.name == b.name))
+    let both := as.map fun a => { a with value := if bs.contains a then a.value else none }
+    .known (both ++ (bs.filter fun b => !as.any (·.name == b.name)).map ({ · with value := none }))
 
 def inGame (env : Environment) (n : Name) : Bool := (env.getModuleIdxFor? n).isNone && env.contains n
 
@@ -87,15 +85,27 @@ private partial def origin (part : Name) (e : Expr) (opened : NameSet) : MetaM O
     if c.induct != part then return .handed
     unless isStructure env part do return .known #[{ name := f, value := none }]
     let (params, fields) := (args.extract 0 c.numParams, args.extract c.numParams args.size)
+    let copiedFromHanded ← IO.mkRef false
+    let withoutUnset (value : Expr) : MetaM Expr := Meta.transform value (pre := fun e => do
+      let some (struct, field) ← fieldOf? e | return .continue
+      unless struct == part do return .continue
+      let source := match e with | .proj _ _ source => source | _ => e.appArg!
+      match ← origin part source opened with
+      | .handed => copiedFromHanded.set true; return .done e
+      | .known chosen =>
+        let some one := chosen.find? (·.name == part ++ field) | return .done ((← usualValue? part field params fields).getD e)
+        return .done ((one.value.map mkNatLit).getD e))
     let given ← (getStructureFields env part).zip fields |>.filterMapM fun (field, value) => do
       if ← isProof value then return none
-      if let some usual ← usualValue? part field params fields then if ← withReducibleAndInstances (isDefEq value usual) then return none
+      let value ← withoutUnset value
+      if let some usual ← usualValue? part field params fields then if ← isDefEq value usual then return none
       return some { name := part ++ field, value := ← numeral? value }
-    return .known given
+    return if ← copiedFromHanded.get then .handed else .known given
   if e.isIte || e.isDIte then return (← origin part args[3]! opened).or (← origin part args[4]! opened)
   if let some m ← matchMatcherApp? e then
     let ways ← m.alts.mapM fun alt => lambdaTelescope alt fun _ body => origin part body opened
-    return ways.foldl (init := .known #[]) Origin.or
+    let some first := ways[0]? | return .handed
+    return ways.foldl (start := 1) (init := first) Origin.or
   if let some (struct, field) ← fieldOf? e then return ← storedIn part struct field opened
   if !inGame env f || opened.contains f then return .handed
   let some body ← unfoldDefinition? e | return .handed
@@ -151,6 +161,13 @@ private partial def reached (env : Environment) (todo : List Name) (seen : NameS
 private def before (env : Environment) (goal : Name) : List Name :=
   (Igata.Model.flows env).toList.flatMap fun f => if f.stages.contains goal then f.stages.toList.takeWhile (· != goal) else []
 
+private def readsWhole (parts : Array Name) (rule : Expr) : Bool := Id.run do
+  let mut reading := rule.getLambdaBody.getAppFn
+  while reading.isLambda do
+    if parts.all reading.bindingDomain!.getUsedConstants.contains then return true
+    reading := reading.bindingBody!
+  return false
+
 private def itemParts (goal : Name) : MetaM (Array Name) := do
   forallTelescope (← getConstInfo goal).type fun _ out => do
     let item ← mkFreshExprMVar (mkSort 1)
@@ -166,8 +183,9 @@ def giftsOf (rule : Igata.Model.SystemInfo) : MetaM (Array Gift) := do
     let some (.defnInfo d) := env.find? n | return #[]
     giftsIn parts d.value
   let gift (maker : Option Name) (origins : Array Origin) : Gift := { maker, parts := settle env parts origins }
-  let own := (← written rule.name).map (gift none)
-  let (handed, made) := own.partition (·.parts.contains none)
+  let passesOn := ((env.find? rule.name).bind (·.value?)).any (readsWhole parts)
+  let (handed, made) := (← written rule.name).partition fun origins => passesOn && origins.all (· matches .handed)
+  let (handed, made) := (handed.map (gift none), made.map (gift none))
   if handed.isEmpty then return unique made
   let makers := reached env (before env rule.goal) {} #[]
   let passed ← makers.flatMapM fun maker => return (← written maker).map (gift (some maker))

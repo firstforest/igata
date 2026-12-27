@@ -115,7 +115,7 @@ export class Compiler {
     if (this.#dead) return Promise.reject(this.#dead);
     return new Promise((ok, no) => { this.#replies.push({ ok, no }); this.#lean.stdin.write(line + '\n'); });
   }
-  stop() { this.#lean?.kill(); }
+  stop() { const lean = this.#lean; return new Promise(ok => { if (!lean) return ok(); afterExit(lean, ok); lean.kill(); }); }
 
   async #check(how) {
     const r = JSON.parse(await this.#ask(`${how} ${path.relative(this.game, this.#mine).replaceAll('\\', '/')}`));
