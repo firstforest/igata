@@ -1,0 +1,283 @@
+import Igata
+import Game.Step
+namespace Test
+open Igata Game Script
+
+variable [Tuning]
+
+abbrev Law := Igata.Law World Cue
+abbrev Scenario := Igata.Scenario World Cue
+
+def Battle.held (b : Battle) : Array (Body.Held b.names) := b.bodies.filterMap Body.held?
+
+def seedsIn (b : Battle) : Array SeedId := b.bodies.filterMap Body.seed ++ b.sprouts.map (·.id)
+
+def positions (b : Battle) : Array Vec2 :=
+  #[b.hero.pos] ++ b.bodies.filterMap fun
+    | .prowling p => some p.pos | .lying l => some l.pos | .flying f => some f.pos | .held _ | .broken _ => none
+
+def during (before after : World) (check : Battle → Battle → Except String Unit) : Except String Unit :=
+  match before.phase, after.phase.battle? with
+  | .playing p, some b => check p.battle b
+  | _, _ => return
+
+def laws : Array Law := #[
+  { name := "手に持つのは、多くて1つ"
+    holds before after _ := during before after fun _ b => do expect (Battle.held b).size ≤ 1 },
+  { name := "持っている物は、いまのレベル以下の重さ"
+    holds before after _ := during before after fun _ b => do
+      for h in Battle.held b do
+        expect h.load.weight ≤ b.hero.level.val
+        expect h.load.grip.val ≤ b.hero.level.val },
+  { name := "レベルは下がらない"
+    holds before after _ := during before after fun a b => do expect a.hero.level.val ≤ b.hero.level.val },
+  { name := "どれも、崖の中に入らない"
+    holds before after _ := during before after fun _ b => do
+      for p in positions b do
+        expect p.x.isFinite && p.y.isFinite
+        expect !(Spot.under p).isCliff },
+  { name := "同じ所から生えた体は、2つない"
+    holds before after _ := during before after fun a b => do
+      if b.clock % 30 = 0 && b.nextName > a.nextName || b.clock % 300 = 0 then
+        let seeds := (seedsIn b).map (·.val)
+        expect seeds.toList.eraseDups.length = seeds.size },
+  { name := "通し番号は、重ならない"
+    holds before after _ := during before after fun _ b => do
+      for (a, next) in b.names.zip (b.names.extract 1 b.names.size) do expect a < next
+      if let some last := b.names.back? then expect last < b.nextName }]
+
+def home : Vec2 := land.start.center
+def nearHome (x y : Float) : Vec2 := home + ⟨x, y⟩
+
+def fieldOf (hero : Hero) (plants : Array Plant) : World :=
+  { phase := .playing (Phase.Title.boot.begin (.with hero plants)), records := .blank, effects := {} }
+def field (plants : Array Plant := #[]) (level : Level := .first) : World := fieldOf (.atLevel level home) plants
+def wounded (level : Level) (pain : Nat) : Hero := let hero := Hero.atLevel level home; { hero with health := (hero.health.endure pain).getD hero.health }
+
+def foe (species : Species) (x y : Float) : Plant := { kind := .foe species, pos := nearHome x y }
+def thing (t : Thing) (x y : Float) : Plant := { kind := .thing t, pos := nearHome x y }
+def levelOf (n : Nat) (ok : 1 ≤ n ∧ n ≤ topLevel := by decide) : Level := ⟨n, ok⟩
+def seedPlants (wanted : Seed → Bool) : Array Plant :=
+  ((List.finRange land.seeds.size : List SeedId).filter fun (id : SeedId) => wanted id.seed).toArray.map fun (id : SeedId) => id.plant
+def cornered : Hero := .atLevel (levelOf 5) ⟨30 * tile - 31, 8 * tile + 24⟩
+def branchAt (x : Float) : Array Plant :=
+  ((List.finRange land.seeds.size : List SeedId).find? fun (id : SeedId) => id.seed.kind = .thing .branch).toArray.map fun (id : SeedId) =>
+    { id.plant with pos := nearHome x 0 }
+
+def battle : Script World Cue Battle := do
+  let some b := (← world).phase.battle? | throw "戦いが始まっていない"
+  return b
+
+def holding : Script World Cue Bool := return !(Battle.held (← battle)).isEmpty
+def lying : Script World Cue (Array Thing) := return (← battle).bodies.filterMap fun | .lying l => some l.thing | _ => none
+def healthOf (species : Species) : Script World Cue (Option Nat) := do
+  let all := (← battle).bodies.filterMap fun | .prowling p => if p.species = species then some p.health.now.val else none | _ => none
+  return all[0]?
+def broke (kind : Kind) (cues : Array Cue) : Bool := (cues.flatMap Cue.wrecks).any (·.kind = kind)
+
+def foeWithin (reach : Float) (w : World) : Bool :=
+  w.phase.battle?.any fun b => b.bodies.any fun | .prowling p => Vec2.dist p.pos b.hero.pos < reach | _ => false
+
+def press : Script World Cue Unit := do
+  hold [.grab] 1
+  wait 1
+
+def faceDragon : Script World Cue Unit := do
+  let b ← battle
+  let to := b.bodies.foldRef none fun found _ body => match body with
+    | .prowling p => if p.species = .dragon then some (p.pos - b.hero.pos).unit else found
+    | _ => found
+  let some to := to | return
+  let across : List Action.Held := if to.x > 0.4 then [.walk .right] else if to.x < -0.4 then [.walk .left] else []
+  let down : List Action.Held := if to.y > 0.4 then [.walk .down] else if to.y < -0.4 then [.walk .up] else []
+  hold (across ++ down) 1
+
+def reachable (level : Nat) : Vector Bool (rows * cols) := Id.run do
+  let gates := land.seeds.filter fun s => s.gate && s.kind.weight > level
+  let mut seen := Vector.replicate (rows * cols) false
+  let mut waiting := [land.start]
+  for _ in [0:rows * cols] do
+    let s :: rest := waiting | break
+    waiting := rest
+    for (dx, dy) in ([(1, 0), (-1, 0), (0, 1), (0, -1)] : List (Int × Int)) do
+      if let some next := s.beside dx dy then
+        unless next.isCliff || seen[next.index] || gates.any (·.spot = next) do
+          seen := seen.set next.index true
+          waiting := waiting ++ [next]
+  return seen
+
+def scenarios : Array Scenario := #[
+  { name := "行ける場所は、レベルが足りた時だけ広がる"
+    start := field
+    script := do
+      let within (level : Nat) (s : Seed) : Bool := (reachable level)[s.spot.index]
+      for (level, species) in [(1, Species.slime), (2, .goblin), (3, .orc), (4, .golem), (5, .dragon)] do
+        let homes := land.seeds.filter (·.kind = .foe species)
+        expect homes.any (within level)
+        if species ≠ .goblin && level > 1 then expect !homes.any (within (level - 1))
+      for s in land.seeds do expect s.gate || within 5 s },
+  { name := "小石を掴んで投げると、スライムに当たる"
+    start := field #[thing .pebble 20 0, foe .slime 200 0]
+    script := do
+      hold [.walk .right] 1
+      press
+      expect (← holding)
+      press
+      expect !(← holding)
+      waitFor "当たる" 40 fun _ cues => cues.any (· matches .hit _)
+      expect (← healthOf .slime) = some 2 },
+  { name := "重すぎる物は、掴もうとしても持てない"
+    start := field #[thing .rock 30 0]
+    script := do
+      press
+      expect !(← holding)
+      expect (← lying) = #[Thing.rock] },
+  { name := "レベルが足りると、同じ岩を持てる"
+    start := field #[thing .rock 30 0] (levelOf 2)
+    script := do
+      press
+      expect (← holding) },
+  { name := "弱らせたゴブリンは、レベル1でも掴める"
+    start := field #[thing .pebble 24 0, thing .pebble (-24) 0, foe .goblin 170 0]
+    script := do
+      hold [.walk .right] 1
+      for _ in [0:2] do
+        press
+        press
+        waitFor "当たる" 60 fun _ cues => cues.any (· matches .hit _)
+      expect (← healthOf .goblin) = some 6
+      waitFor "寄ってくる" 300 fun w _ => foeWithin 32 w
+      press
+      expect (← holding) },
+  { name := "持っている敵は、やがて抜け出す"
+    start := field #[foe .slime 30 0]
+    script := do
+      press
+      expect (← holding)
+      waitFor "抜け出す" 260 fun _ cues => cues.any (· matches .slip)
+      expect !(← holding)
+      expect (← healthOf .slime) = some 6 },
+  { name := "レベルに余裕があると、長く持てる"
+    start := field #[foe .slime 30 0] (levelOf 3)
+    script := do
+      press
+      wait 320
+      expect (← holding) },
+  { name := "敵を投げると、投げた敵にも当たった敵にも傷が入る"
+    start := field #[foe .slime 30 0, foe .slime 220 0]
+    script := do
+      hold [.walk .right] 1
+      press
+      press
+      wait 60
+      let left := (← battle).bodies.filterMap fun | .prowling p => some p.health.now.val | _ => none
+      expect left = #[2, 2] },
+  { name := "重い物は、何体もなぎ倒す"
+    start := field #[thing .boulder 50 0, foe .slime 160 0, foe .slime 190 5, foe .slime 215 (-5)] (levelOf 4)
+    script := do
+      hold [.walk .right] 1
+      press
+      press
+      wait 60
+      expect (← healthOf .slime).isNone },
+  { name := "樽は当たると爆発し、まわりも巻き込む"
+    start := field #[thing .barrel 36 0, foe .slime 200 0, foe .slime 200 70] (levelOf 2)
+    script := do
+      hold [.walk .right] 1
+      press
+      press
+      waitFor "爆発する" 60 fun _ cues => cues.any (· matches .blast _)
+      wait 2
+      expect (← healthOf .slime).isNone },
+  { name := "小屋は壊れて、岩が3つ残る"
+    start := field #[thing .hut 60 0] (levelOf 4)
+    script := do
+      press
+      press
+      wait 40
+      expect (← lying) = #[Thing.rock, .rock, .rock] },
+  { name := "投げて折れた枝は、元の所にまた生える"
+    start := field (branchAt 24)
+    script := do
+      press
+      press
+      waitFor "折れる" 60 fun _ cues => broke (.thing .branch) cues
+      wait 450
+      expect (← lying).isEmpty
+      wait 60
+      expect (← lying) = #[Thing.branch] },
+  { name := "倒すと経験値が入り、レベルが上がって体力が戻る"
+    start := field (#[thing .boulder 50 0] ++ (Array.range 4).map fun i => foe .goblin (150 + 22 * i.fastFloat) 0) (levelOf 4)
+    script := do
+      hold [.walk .right] 1
+      press
+      press
+      wait 60
+      expect (← battle).hero.xp = 12 },
+  { name := "ゴブリンは、小石を蹴ってくる"
+    start := field #[foe .goblin 230 0, thing .pebble 215 40]
+    script := do
+      waitFor "蹴る" 400 fun _ cues => cues.any (· matches .kick) },
+  { name := "ゴブリンは、道をふさぐ岩を蹴らない"
+    start := field ((seedPlants fun s => s.gate && s.kind = .thing .rock).map (fun p => { p with pos := nearHome 215 40 }) ++ #[foe .goblin 230 0])
+    script := do
+      for _ in [0:300] do
+        wait 1
+        expect !(← get).lastCues.any (· matches .kick) },
+  { name := "持てた敵には、かまれない"
+    start := field #[foe .slime 27 0]
+    script := do
+      press
+      expect (← holding)
+      expect (← battle).hero.health.now.val = 10 },
+  { name := "壁ぎわで抜け出すドラゴンは、壁の向こうへ出ない"
+    start := fieldOf cornered #[]
+    script := do expect (besideHero cornered (.foe .dragon)).x < 30 * tile },
+  { name := "狙われた小石を先に掴むと、ゴブリンはあきらめる"
+    start := field #[foe .goblin 200 0, thing .pebble 25 0]
+    script := do
+      press
+      expect (← holding)
+      wait 60
+      expect !((← battle).bodies.any fun | .prowling p => (p.mind matches .fetch _) | _ => false) },
+  { name := "元気なドラゴンは、レベル5でも掴めない"
+    start := field #[foe .dragon 70 0] (levelOf 5)
+    script := do
+      press
+      expect !(← holding) },
+  { name := "敵を倒すと、体力が少し戻る"
+    start := fieldOf (wounded (levelOf 2) 5) #[thing .rock 30 0, foe .slime 200 0]
+    script := do
+      hold [.walk .right] 1
+      let before := (← battle).hero.health.now.val
+      press
+      press
+      waitFor "倒す" 60 fun _ cues => broke (.foe .slime) cues
+      expect (← battle).hero.health.now.val = before + 1 },
+  { name := "ドラゴンに投げ続けると、勝って記録が残る"
+    start := field (#[foe .dragon 260 0] ++ (Array.range 10).map fun i => thing .tower (-60 + 2 * i.fastFloat) (12 * (i.fastFloat - 4.5))) (levelOf 5)
+    script := do
+      for _ in [0:200] do
+        if (← world).phase matches .playing _ then
+          press
+          faceDragon
+          press
+          wait 6
+      wait 60
+      expect (← world).phase matches .over _
+      expect ((← world).records.of? land.mark).isSome },
+  { name := "体力が無くなると負けて、題名へ戻る"
+    start := field ((Array.range 6).map fun i => foe .golem (60 + i.fastFloat) 0)
+    script := do
+      waitFor "負ける" 1500 fun _ cues => cues.any (· matches .lost)
+      ui [.accept] 1
+      expect !((← world).phase matches .title _)
+      wait 50
+      ui [.accept] 1
+      expect (← world).phase matches .title _ }]
+
+def suite : Suite World Cue := { step, laws, scenarios }
+
+@[export test_scenario] def scenario [Tuning] (k : UInt32) : String := suite.run k
+@[export test_broken] def broken [Tuning] (before after : World) (cues : Array Cue) : String := (suite.broken before after cues).getD ""
+end Test
