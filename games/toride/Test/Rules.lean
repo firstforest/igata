@@ -33,18 +33,11 @@ def laws : Array Law := #[
       let chosen := b.chosen.map (·.name)
       expect chosen.toList.eraseDups.length = chosen.size }]
 
-def soldier (arms : Arms) (pos : Vec2) : Troop := .raised (.soldier arms) pos { side := .mine, number := 0 }
-def worker (pos : Vec2) (ore : OreId) : Troop := .raised .worker pos ore
+def soldier (arms : Arms) (pos : Vec2) : Recruit := { kind := .soldier arms, pos, firstOre := { side := .mine, number := 0 } }
+def worker (pos : Vec2) (firstOre : OreId) : Recruit := { kind := .worker, pos, firstOre }
 
-def army (units : Array Troop) (gold : Nat) (health : Pos) : Army (.range units.size) :=
-  { units := .numbered units, gold, keep := { health := .full health, reload := none, forge := .cold .build } }
-
-def field (mine theirs : Array Troop := #[]) (gold : Nat := 0) (theirKeep : Pos := 700) : World :=
-  let fresh := Battle.fresh
-  let battle : Battle := {
-    clock := 0, names := ⟨.range mine.size, .range theirs.size⟩, armies := ⟨army mine gold 700, army theirs 0 theirKeep⟩
-    shots := ⟨#[], #[]⟩, chosen := #[], desk := fresh.desk, rival := fresh.rival, nextName := max mine.size theirs.size }
-  { rng := ⟨1⟩, phase := .playing (Phase.Title.boot.begin battle), effects := {} }
+def field (mine theirs : Array Recruit := #[]) (gold : Nat := 0) (theirKeep : Pos := 700) : World :=
+  { rng := ⟨1⟩, phase := .playing (Phase.Title.boot.begin (.between mine theirs ⟨gold, 0⟩ ⟨700, theirKeep⟩)), effects := {} }
 
 def battle : Script World Cue Battle := do
   let some b := (← world).phase.battle? | throw "戦いが始まっていない"
@@ -93,7 +86,7 @@ def scenarios : Array Scenario := #[
       let there := b.armies.mine.refs fun t => Vec2.dist t.pos goal < 40
       expect there.size = 2 },
   { name := "働き手と兵を一緒に囲むと、兵だけを選ぶ"
-    start := field #[soldier .sword (beforeHome (-100) 0), .raised .worker (beforeHome (-120) 0) { side := .mine, number := 3 }]
+    start := field #[soldier .sword (beforeHome (-100) 0), worker (beforeHome (-120) 0) { side := .mine, number := 3 }]
     script := do
       aim .select [← onScreen (beforeHome (-180) (-60)), ← onScreen (beforeHome (-60) 60)]
       let b ← battle
@@ -146,6 +139,24 @@ def scenarios : Array Scenario := #[
       expect (← battle).chosen.size = 1
       waitFor "倒れる" 300 fun _ cues => fallenOf .mine cues = 1
       expect (← battle).chosen.size = 0 },
+  { name := "狙うよう命じた兵は、近い敵を素通りして追い、倒すと立つ"
+    start := field #[soldier .bow (beforeHome (-560) 0)] #[worker (beforeHome (-660) 0) { side := .mine, number := 3 }, worker (beforeHome (-900) 0) { side := .mine, number := 3 }]
+    script := do
+      hold [.everyone] 1
+      let start ← battle
+      let some far := unitAt start.armies.theirs.units (beforeHome (-900) 0) | throw "狙う敵がいない"
+      aim .order [← onScreen (start.armies.theirs.units.get far).pos]
+      expect (← battle).armies.mine.units.any fun t => (t.quarry.map (·.name)) = some far.name
+      waitFor "倒す" 900 fun _ cues => fallenOf .theirs cues = 1
+      let b ← battle
+      expect (Ref.named? b.names.theirs far.name).isNone
+      expect b.armies.mine.units.any Troop.isGuarding },
+  { name := "狙う敵が岩の裏にいても、回り込んで倒す"
+    start := field #[soldier .sword (beforeHome (-250) 0)] #[soldier .sword (beforeHome (-450) (-215))]
+    script := do
+      hold [.everyone] 1
+      aim .order [← onScreen (beforeHome (-450) (-215))]
+      waitFor "倒す" 900 fun _ cues => fallenOf .theirs cues + fallenOf .mine cues > 0 },
   { name := "相手のとりでを落とすと勝ち、決定で題名へ戻る"
     start := field #[soldier .sword (keepPlace .theirs + ⟨70, 0⟩)] (theirKeep := 12)
     script := do

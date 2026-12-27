@@ -16,14 +16,14 @@ def Job.work (job : Job) (side : Side) (arrived : Bool) : Job :=
   | .hauling h, true => .heading h.deliver
   | job, _ => job
 
-def Soldier.act (s : Soldier) : Intent foes → Soldier
+def Soldier.act (s : Soldier foes) : Intent foes → Soldier foes
   | .attack _ => s.spend s.arms.rest
   | .arrive => match s.duty with
     | .march m => { s.recover with duty := .guard m.arrive }
-    | .guard _ => s.recover
+    | .guard _ | .chase _ => s.recover
   | .stay | .walk _ => s.recover
 
-def Troop.act (u : Troop) (side : Side) (shove : Vec2) (intent : Intent foes) : Troop :=
+def Troop.act (u : Troop foes) (side : Side) (shove : Vec2) (intent : Intent foes) : Troop foes :=
   let step := match intent with
     | .walk goal => (goal - u.pos).unit * (u.kind.pace * pace.val)
     | _ => .zero
@@ -32,7 +32,7 @@ def Troop.act (u : Troop) (side : Side) (shove : Vec2) (intent : Intent foes) : 
     | .soldier s => .soldier (s.act intent)
   { u.moveTo (slideAlongRocks u.pos (u.pos + step + shove * push.val)) with role }
 
-def Troop.delivery (u : Troop) (intent : Intent foes) : Nat :=
+def Troop.delivery (u : Troop foes) (intent : Intent foes) : Nat :=
   match u.role, intent with
   | .worker (.hauling h), .arrive => h.load.val
   | _, _ => 0
@@ -40,20 +40,20 @@ def Troop.delivery (u : Troop) (intent : Intent foes) : Nat :=
 def keepReach : Float := 190
 def shotSpeed : Float := 7
 
-def Mark.place (foe : Side) (units : @& Crowd foes Troop) : Mark foes → Vec2
+def Mark.place (foe : Side) (units : @& Crowd foes (Troop own)) : Mark foes → Vec2
   | .unit r => (units.get r).pos
   | .keep => keepPlace foe
 
 def Shot.fly (s : Shot foes) (goal : Vec2) : Option (Shot foes) :=
   if Vec2.dist s.pos goal ≤ shotSpeed then none else some (Located.approach s goal shotSpeed)
 
-def bowShot (u : Troop) : Intent foes → Option (Shot foes)
+def bowShot (u : Troop foes) : Intent foes → Option (Shot foes)
   | .attack mark => match u.role with
     | .soldier { arms := .bow, .. } => some { pos := u.pos, mark, power := Arms.bow.power }
     | _ => none
   | _ => none
 
-def swordSwing (u : Troop) : Intent foes → Option (Mark foes × Nat)
+def swordSwing (u : Troop foes) : Intent foes → Option (Mark foes × Nat)
   | .attack mark => match u.role with
     | .soldier { arms := .sword, .. } => some (mark, Arms.sword.power)
     | _ => none
@@ -72,7 +72,7 @@ def Forge.run (forge : Forge) (room : Bool) : Nat → Forge × Option Kind
 
 /-- 片側が動いた結果 -/
 structure Moved (own foes : Array Nat) where
-  army : Army own
+  army : Army own foes
   shots : Array (Shot foes)
   landed : Array (Mark foes × Nat)
   swings : Array (Mark foes × Nat)
@@ -80,10 +80,10 @@ structure Moved (own foes : Array Nat) where
   income : Nat
   fired : Bool
 
-def moveSide (side : Side) (army : Army own) (shots : Array (Shot foes)) (foes_ : @& Crowd foes Troop)
+def moveSide (side : Side) (army : Army own foes) (shots : Array (Shot foes)) (foes_ : @& Crowd foes (Troop own))
     (grid : @& Grid own) (foeGrid : @& Grid foes) (intents : @& Crowd own (Intent foes)) : Moved own foes :=
   let { units, keep, gold } := army
-  let each {α : Type} (f : Troop → Intent foes → Option α) : Array α :=
+  let each {α : Type} (f : Troop foes → Intent foes → Option α) : Array α :=
     units.foldRef #[] fun all r u => match f u (intents.get r) with | some a => all.push a | none => all
   let bows := each bowShot
   let swings := each swordSwing

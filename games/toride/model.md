@@ -28,9 +28,12 @@ stateDiagram-v2
 stateDiagram-v2
   Game_Duty_Guard : 守る
   Game_Duty_March : 進む
+  Game_Duty_Chase : 追う
   [*] --> Game_Duty_Guard : 立つ
   [*] --> Game_Duty_March : 命じられて進む
   Game_Duty_March --> Game_Duty_Guard : 着いた
+  [*] --> Game_Duty_Chase : 命じられて追う
+  Game_Duty_Chase --> Game_Duty_Guard : 見失う
 ```
 
 ### 作る所(Forge)
@@ -175,6 +178,7 @@ classDiagram
   class Game_OreId["鉱石"]
   class Game_Duty_Guard["守る"]
   class Game_Duty_March["進む"]
+  class Game_Duty_Chase["追う"]
   class Game_Tile["升"]
   Game_World *-- "1" Game_Phase : 場面
   Game_World *-- "1" Game_Effects : 演出
@@ -229,10 +233,12 @@ classDiagram
   Game_Job_Hauling *-- "1" Game_OreId : 鉱石
   Game_Duty *-- "1" Game_Duty_Guard
   Game_Duty *-- "1" Game_Duty_March
+  Game_Duty *-- "1" Game_Duty_Chase
   Game_Way *-- "0..1" Game_Tile : 升ごとの次の升
   Game_OreId *-- "1" Game_Side : どちら側か
   Game_Duty_March *-- "1" Game_Way : 道
   Game_Duty_March *-- "1" Game_Manner : 進み方
+  Game_Duty_Chase ..> "指す" Game_Troop : 狙う敵
 ```
 
 ### 世界(World)
@@ -299,7 +305,7 @@ classDiagram
 
 - 経過ステップ: `Nat`
 - 名簿: `Names`
-- 軍: `Both fun side => Army (Both.get names side)`
+- 軍: `Both fun side => Army (Both.get names side) (Both.get names side.other)`
 - 放った矢: `Both fun side => Array (Shot (Both.get names side.other))`
 - 選んでいる駒: `Array (Ref names.mine)`
 - 手元: `Desk`
@@ -318,7 +324,7 @@ classDiagram
 
 ### 軍(Army)
 
-- 駒: `Crowd names Troop`
+- 駒: `Crowd names (Troop foes)`
 - とりで: `Keep`
 - たくわえ: `Nat`
 
@@ -347,7 +353,7 @@ classDiagram
 ### 駒(Troop)
 
 - 性質: 位置を持つ、体力を持つ
-- 役: `Role`
+- 役: `Role foes`
 
 ### とりで(Keep)
 
@@ -415,7 +421,7 @@ classDiagram
 
 - 性質: 攻めの間を持つ
 - 兵種: `Arms`
-- 務め: `Duty`
+- 務め: `Duty foes`
 
 ### 休み(Cold)
 
@@ -454,6 +460,7 @@ classDiagram
 
 - 守る
 - 進む
+- 追う
 
 ### 行き先と道(Way)
 
@@ -474,6 +481,10 @@ classDiagram
 - 道: `Way`
 - 着いたとみなす近さ: `Float`
 - 進み方: `Manner`
+
+### 追う(Chase)
+
+- 狙う敵: `Ref foes`
 
 ### 升(Tile)
 

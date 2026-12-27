@@ -34,9 +34,9 @@ structure Keep has Living, Striking where
   forge : Forge
 
 /-- 軍 -/
-structure Army (names : Array Nat) where
+structure Army (names foes : Array Nat) where
   /-- 駒 -/
-  units : Crowd names Troop
+  units : Crowd names (Troop foes)
   /-- とりで -/
   keep : Keep
   /-- たくわえ -/
@@ -114,7 +114,7 @@ structure Battle where
   /-- 名簿 -/
   names : Names
   /-- 軍 -/
-  armies : Both fun side => Army (names.get side)
+  armies : Both fun side => Army (names.get side) (names.get side.other)
   /-- 放った矢 -/
   shots : Both fun side => Array (Shot (names.get side.other))
   /-- 選んでいる駒 -/

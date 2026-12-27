@@ -56,7 +56,7 @@ def drawBody (pos : Vec2) (kind : Kind) (tint : Color) : Draw Unit := do
     polygon 3 pos 13 tint (-1.5708)
     circle (pos + ⟨0, 1⟩) 3 paper
 
-def drawUnit (side : Side) (u : Troop) (lit chosen : Bool) : Draw Unit := do
+def drawUnit (side : Side) (u : Troop foes) (lit chosen : Bool) : Draw Unit := do
   if chosen then circle u.pos 15 paper 2
   drawBody u.pos u.kind (if lit then paper else side.color)
   if let .worker (.hauling _) := u.role then polygon 6 (u.pos + ⟨0, -11⟩) 6 gold 0.3
@@ -83,7 +83,7 @@ def drawShot (side : Side) (s : Shot foes) (goal : Vec2) : Draw Unit :=
 def collapse : Change := .grow 1.2 0.3 ++ .fade 1 0
 def gather : Change := .grow 1 0.25 ++ .fade 1 0
 
-def drawArmy (side : Side) (army : @& Army own) (foeTroops : @& Crowd foes Troop) (shots : @& Array (Shot foes)) (flash : @& Crowd own (Option (Fin n)))
+def drawArmy (side : Side) (army : @& Army own foes) (foeTroops : @& Crowd foes (Troop own)) (shots : @& Array (Shot foes)) (flash : @& Crowd own (Option (Fin n)))
     (chosen : @& Crowd own Bool) (camera : Camera) : Draw Unit := do
   army.units.forEach fun r u => do
     if camera.sees u.pos 24 then drawUnit side u (flash.get r).isSome (chosen.get r)
@@ -101,6 +101,8 @@ def drawField (b : Battle) (fx : Effects) : Draw Unit := do
   for side in [Side.mine, .theirs] do drawKeep side (b.armies.get side).keep (shaken side)
   for (d, age) in fx.dying do posed (collapse.during age .speedUp) d.pos do drawBody d.pos d.was (d.side.color.mix paper 0.5)
   let chosen := b.chosen.foldl (·.set · true) (.fill b.names.mine false)
+  for r in b.chosen do
+    if let some target := (b.armies.mine.units.get r).quarry then circle (b.armies.theirs.units.get target).pos 17 gold 2
   drawArmy .theirs b.armies.theirs b.armies.mine.units b.shots.theirs (fx.flash.theirs.lit b.names.theirs) (.fill _ false) camera
   drawArmy .mine b.armies.mine b.armies.theirs.units b.shots.mine (fx.flash.mine.lit b.names.mine) chosen camera
   for (p, age) in fx.orders do posed (gather.during age .slowDown) p do circle p 26 leaf 4

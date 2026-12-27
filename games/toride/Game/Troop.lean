@@ -85,7 +85,7 @@ machine Job where
   transition deliver (h : Hauling) : Heading := { ore := h.ore }
 
 /-- 兵の務め -/
-machine Duty where
+machine Duty (foes : Array Nat) where
   /-- 守る -/
   state Guard
   /-- 進む -/
@@ -96,12 +96,20 @@ machine Duty where
     room : Float
     /-- 進み方 -/
     manner : Manner
+  /-- 追う -/
+  state Chase where
+    /-- 狙う敵 -/
+    target : Ref foes
   /-- 立つ -/
   entry stand : Guard := {}
   /-- 命じられて進む -/
   entry order (way : Way) (room : Float) (manner : Manner) : March := { way, room, manner }
   /-- 着いた -/
   transition arrive (_m : March) : Guard := {}
+  /-- 命じられて追う -/
+  entry pursue (target : Ref foes) : Chase := { target }
+  /-- 見失う -/
+  lost lose (_c : Chase) : Guard := {}
 
 /-- 兵種 -/
 inductive Arms
@@ -112,11 +120,11 @@ inductive Arms
 deriving DecidableEq
 
 /-- 兵 -/
-structure Soldier has Striking where
+structure Soldier (foes : Array Nat) has Striking where
   /-- 兵種 -/
   arms : Arms
   /-- 務め -/
-  duty : Duty
+  duty : Duty foes
 
 /-- 作れる駒 -/
 inductive Kind
@@ -127,16 +135,16 @@ inductive Kind
 deriving DecidableEq
 
 /-- 駒の役 -/
-inductive Role
+inductive Role (foes : Array Nat)
   /-- 働き手 -/
   | worker (job : Job)
   /-- 兵 -/
-  | soldier (soldier : Soldier)
+  | soldier (soldier : Soldier foes)
 
 /-- 駒 -/
-structure Troop has Located, Living where
+structure Troop (foes : Array Nat) has Located, Living where
   /-- 役 -/
-  role : Role
+  role : Role foes
 
 /-- 倒れた駒 -/
 structure Fallen has Located where
@@ -161,11 +169,19 @@ def rest : Arms → Pos | .sword => 40 | .bow => 55
 end Arms
 
 namespace Troop
-def raised (kind : Kind) (pos : Vec2) (firstOre : OreId) : Troop :=
+def raised (kind : Kind) (pos : Vec2) (firstOre : OreId) : Troop foes :=
   { pos, health := .full kind.health, role := match kind with
     | .worker => .worker (.heading (.mine firstOre))
     | .soldier arms => .soldier { arms, duty := .guard .stand, reload := none } }
-def kind (u : Troop) : Kind := match u.role with | .worker _ => .worker | .soldier s => .soldier s.arms
-def isSoldier (u : Troop) : Bool := u.role matches .soldier _
+def kind (u : Troop foes) : Kind := match u.role with | .worker _ => .worker | .soldier s => .soldier s.arms
+def isSoldier (u : Troop foes) : Bool := u.role matches .soldier _
+def quarry (u : Troop foes) : Option (Ref foes) :=
+  match u.role with
+  | .soldier { duty := .chase c, .. } => some c.target
+  | _ => none
+def follow (foes : @& Crowd.Remap old new) (u : Troop old) : Troop new :=
+  { u with role := match u.role with
+    | .worker job => .worker job
+    | .soldier s => .soldier { s with duty := s.duty.follow foes } }
 end Troop
 end Game

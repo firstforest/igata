@@ -29,6 +29,33 @@ machine Door where
 
 `Crowd` は、1体ずつ存在が保証された群れです。`Ref` で指した相手は必ず名簿にいて、`sift` で減らした後は、古い参照を `follow` で付け替えないと使えません。
 
+### 状態からほかの駒を指す
+
+`machine` に名簿を渡すと、状態の欄に `Ref` を書けます。
+
+```lean
+/-- 務め -/
+machine Duty (foes : Array Nat) where
+  /-- 守る -/
+  state Guard
+  /-- 追う -/
+  state Chase where
+    /-- 狙う敵 -/
+    target : Ref foes
+  /-- 立つ -/
+  entry stand : Guard := {}
+  /-- 命じられて追う -/
+  entry pursue (target : Ref foes) : Chase := { target }
+  /-- 見失う -/
+  lost lose (_c : Chase) : Guard := {}
+```
+
+- `lost` は、指す相手が消えた時の遷移です。`Ref` を持つ状態に無いと、エラーになります。行き先は `|` で並べられ、`gone` も書けます。
+- 群れを減らした後は、`duty.follow remap` で新しい名簿へ移します。移し忘れも、別の名簿で移すのも、型エラーです。名簿が2つなら、`remap` も同じ順に2つ渡します。
+- `Option (Ref foes)` は `none` になり、`Array (Ref foes)` は消えた相手だけが抜けます。どちらも状態は変わらず、`lost` は要りません。
+- `lost` が受け取る状態の `Ref` は、古い名簿のものです。新しい状態へは入れられません。
+- `Ref` を包む自作の型は、`型名.follow` を書くと欄に使えます。相手が消えると続けられない型は、結果を `Option` にします。
+
 ## 種類をまたぐ性質の書き方
 
 位置や残り時間、毒のように、いろいろな物が同じ形で持つ事柄は、`trait` で1か所に書きます。

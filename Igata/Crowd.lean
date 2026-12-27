@@ -88,6 +88,8 @@ structure Remap (old new : Array Nat) where
       rw [Array.getElem?_eq_getElem r.isLt, Array.getElem?_eq_getElem hk] at e2
       simpa [Ref.name] using e2⟩
 
+@[inline] def Remap.current {old new : Array Nat} (m : @& Remap old new) (r : Ref old) : Option (Ref new) := (m.follow r).map (·.val)
+
 inductive Fate (α β : Type)
   | stay (a : α)
   | leave (b : β)
