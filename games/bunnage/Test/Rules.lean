@@ -35,7 +35,7 @@ def laws : Array Law := #[
     holds before after _ := during before after fun _ b => do
       for p in positions b do
         expect p.x.isFinite && p.y.isFinite
-        expect !(Spot.under p).isCliff },
+        expect !isCliffAt p },
   { name := "同じ所から生えた体は、2つない"
     holds before after _ := during before after fun a b => do
       if b.clock % 30 = 0 && b.nextName > a.nextName || b.clock % 300 = 0 then
@@ -46,7 +46,7 @@ def laws : Array Law := #[
       for (a, next) in b.names.zip (b.names.extract 1 b.names.size) do expect a < next
       if let some last := b.names.back? then expect last < b.nextName }]
 
-def home : Vec2 := land.start.center
+def home : Vec2 := (land.tiles.center land.start)
 def nearHome (x y : Float) : Vec2 := home + ⟨x, y⟩
 
 def fieldOf (hero : Hero) (plants : Array Plant) : World :=
@@ -59,7 +59,7 @@ def thing (t : Thing) (x y : Float) : Plant := { kind := .thing t, pos := nearHo
 def levelOf (n : Nat) (ok : 1 ≤ n ∧ n ≤ topLevel := by decide) : Level := ⟨n, ok⟩
 def seedPlants (wanted : Seed → Bool) : Array Plant :=
   ((List.finRange land.seeds.size : List SeedId).filter fun (id : SeedId) => wanted id.seed).toArray.map fun (id : SeedId) => id.plant
-def cornered : Hero := .atLevel (levelOf 5) ⟨30 * tile - 31, 8 * tile + 24⟩
+def cornered : Hero := .atLevel (levelOf 5) ⟨30 * land.tiles.tileSize - 31, 8 * land.tiles.tileSize + 24⟩
 def branchAt (x : Float) : Array Plant :=
   ((List.finRange land.seeds.size : List SeedId).find? fun (id : SeedId) => id.seed.kind = .thing .branch).toArray.map fun (id : SeedId) =>
     { id.plant with pos := nearHome x 0 }
@@ -95,17 +95,17 @@ def faceDragon : Script World Cue Unit := do
   let down : List Action.Held := if to.y > 0.4 then [.walk .down] else if to.y < -0.4 then [.walk .up] else []
   hold (across ++ down) 1
 
-def reachable (level : Nat) : Vector Bool (rows * cols) := Id.run do
+def reachable (level : Nat) : Tiles cols rows Bool := Id.run do
   let gates := land.seeds.filter fun s => s.gate && s.kind.weight > level
-  let mut seen := Vector.replicate (rows * cols) false
+  let mut seen := Tiles.fill false
   let mut waiting := [land.start]
   for _ in [0:rows * cols] do
     let s :: rest := waiting | break
     waiting := rest
     for (dx, dy) in ([(1, 0), (-1, 0), (0, 1), (0, -1)] : List (Int × Int)) do
       if let some next := s.beside dx dy then
-        unless next.isCliff || seen[next.index] || gates.any (·.spot = next) do
-          seen := seen.set next.index true
+        unless land.tiles[next].isCliff || seen[next] || gates.any (·.spot = next) do
+          seen := seen.set next true
           waiting := waiting ++ [next]
   return seen
 
@@ -113,7 +113,7 @@ def scenarios : Array Scenario := #[
   { name := "行ける場所は、レベルが足りた時だけ広がる"
     start := field
     script := do
-      let within (level : Nat) (s : Seed) : Bool := (reachable level)[s.spot.index]
+      let within (level : Nat) (s : Seed) : Bool := (reachable level)[s.spot]
       for (level, species) in [(1, Species.slime), (2, .goblin), (3, .orc), (4, .golem), (5, .dragon)] do
         let homes := land.seeds.filter (·.kind = .foe species)
         expect homes.any (within level)
@@ -256,7 +256,7 @@ def scenarios : Array Scenario := #[
       expect (← battle).hero.health.now.val = 10 },
   { name := "壁ぎわで抜け出すドラゴンは、壁の向こうへ出ない"
     start := fieldOf cornered #[]
-    script := do expect (besideHero cornered (.foe .dragon)).x < 30 * tile },
+    script := do expect (besideHero cornered (.foe .dragon)).x < 30 * land.tiles.tileSize },
   { name := "狙われた小石を先に掴むと、ゴブリンはあきらめる"
     start := field #[foe .goblin 200 0, thing .pebble 25 0]
     script := do

@@ -114,29 +114,25 @@ def Region.color : Region → Color
   | .waste => grassColor.mix 0xd9a86c 0.75
   | .nest => grassColor.mix 0x7a4f78 0.75
 
-def drawLand (seen : Area) : Draw Unit := do
-  let first := Spot.under seen.corner
-  let last := Spot.under seen.farCorner
-  for y in List.finRange rows do
-    if first.y ≤ y && y ≤ last.y then
-      for x in List.finRange cols do
-        if first.x ≤ x && x ≤ last.x then
-          let s : Spot := { x, y }
-          let p := s.center
-          let n := x.val * 7 + y.val * 13
-          if s.isCliff then
-            let open_ := match s.beside 0 1 with | some below => !below.isCliff | none => false
-            box p ⟨tile + 1, tile + 1⟩ cliffColor
-            if open_ then rect (p + ⟨-tile / 2, tile / 2 - 14⟩) ⟨tile + 1, 15⟩ (cliffColor.mix ink 0.3)
-            else if n % 3 = 0 then circle (p + ⟨(n % 5).fastFloat * 5 - 10, (n % 4).fastFloat * 6 - 9⟩) 5 (cliffColor.mix ink 0.12)
-          else
-            let ground := s.region.color
-            unless s.region matches .field do box p ⟨tile + 1, tile + 1⟩ ground
-            if n % 5 = 0 then
-              for d in [(-5 : Float), 0, 5] do segment (p + ⟨d, 4⟩) (p + ⟨d * 1.6, -4⟩) 2 (ground.mix 0x3f6f48 0.4)
-            if n % 23 = 0 && s.region matches .field | .forest | .village then
-              circle (p + ⟨13, 9⟩) 4 paper
-              circle (p + ⟨13, 9⟩) 1.8 sun
+def Tile.draw (s : Spot) : Tile → Draw Unit
+  | .grass => do
+    let ground := s.region.color
+    unless s.region matches .field do box p whole ground
+    if n % 5 = 0 then
+      for d in [(-5 : Float), 0, 5] do segment (p + ⟨d, 4⟩) (p + ⟨d * 1.6, -4⟩) 2 (ground.mix 0x3f6f48 0.4)
+    if n % 23 = 0 && s.region matches .field | .forest | .village then
+      circle (p + ⟨13, 9⟩) 4 paper
+      circle (p + ⟨13, 9⟩) 1.8 sun
+  | .cliff => do
+    box p whole cliffColor
+    if (s.beside 0 1).any fun below => !land.tiles[below].isCliff then
+      rect (p + ⟨-tile / 2, tile / 2 - 14⟩) ⟨tile + 1, 15⟩ (cliffColor.mix ink 0.3)
+    else if n % 3 = 0 then circle (p + ⟨(n % 5).fastFloat * 5 - 10, (n % 4).fastFloat * 6 - 9⟩) 5 (cliffColor.mix ink 0.12)
+where
+  p : Vec2 := land.tiles.center s
+  tile : Float := land.tiles.tileSize
+  whole : Vec2 := ⟨tile + 1, tile + 1⟩
+  n : Nat := s.x.val * 7 + s.y.val * 13
 
 def lifted (age : Fin steps) (height : Float) : Vec2 := let t := age.val.fastFloat / steps.fastFloat; ⟨0, -height * 4 * t * (1 - t)⟩
 def burstOut : Change := .grow 0.35 1.15 ++ .fade 0.9 0
@@ -275,7 +271,7 @@ def Body.layer (b : Battle) (eye : Camera) (flash : Crowd names (Option (Fin 7))
 def drawBattle (b : Battle) (fx : Effects) : Draw Unit := do
   let eye := { b.camera with focus := b.camera.focus + quakeOf fx b.clock }
   through eye do
-    drawLand eye.shown
+    land.tiles.draw eye.shown fun s tile => tile.draw s
     for body in b.bodies do if let .prowling p := body then drawIntent p
     let held := b.bodies.filterMap Body.held?
     let hero : Array Layer := #[{ depth := b.hero.pos.y, look := do

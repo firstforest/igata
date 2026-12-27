@@ -25,7 +25,7 @@ stage signal (h : @& Handled names) (s : @& Scene names) (toll : @& Toll names) 
 flow stepBattle : Action → Battle → Outcome × Array Cue :=
   survey → handle → move → strike → suffer → turnOver → judge → signal
 
-def Battle.fresh : Battle := .with (.atLevel .first land.start.center) ((List.finRange land.seeds.size).toArray.map SeedId.plant)
+def Battle.fresh : Battle := .with (.atLevel .first (land.tiles.center land.start)) ((List.finRange land.seeds.size).toArray.map SeedId.plant)
 
 def stepPhase (p : Phase) (records : Records Best) (i : Input) : Phase × Records Best × Array Cue :=
   match p with

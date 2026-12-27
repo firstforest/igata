@@ -60,7 +60,7 @@ def read (name : String) (map : List String) : Reading Course := do
   let chart ← Chart.read width.val height.val map
   let tiles ← chart.cells tileOf
   let columns := (List.range width.val).map fun x => lines.filterMap (·[x]?)
-  let spot : Fin width.val × Fin height.val → Spot := fun (x, y) => ⟨x, y⟩
+  let spot (s : Igata.Spot width.val height.val) : Spot := ⟨s.x, s.y⟩
   let marked (mark : Char) : List Spot := (chart.spots mark).map spot
   let start := spot (← chart.only 'P' "始まり")
   let goal := spot (← chart.only 'G' "池")

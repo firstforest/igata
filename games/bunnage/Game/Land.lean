@@ -4,30 +4,19 @@ open Igata
 
 abbrev cols : Nat := 80
 abbrev rows : Nat := 45
-def tile : Float := 48
 
 /-- 升 -/
-structure Spot where
-  /-- 横 -/
-  x : Fin cols
-  /-- 縦 -/
-  y : Fin rows
+abbrev Spot := Igata.Spot cols rows
+
+/-- 升の地形 -/
+inductive Tile
+  /-- 草地 -/
+  | grass
+  /-- 崖 -/
+  | cliff
 deriving DecidableEq
 
-namespace Spot
-def center (s : Spot) : Vec2 := ⟨(s.x.val.fastFloat + 0.5) * tile, (s.y.val.fastFloat + 0.5) * tile⟩
-def index (s : Spot) : Fin (rows * cols) := ⟨s.y.val * cols + s.x.val, by have := s.x.isLt; have := s.y.isLt; simp only [rows, cols] at *; omega⟩
-def all : List Spot := (List.finRange rows).flatMap fun y => (List.finRange cols).map fun x => { x, y }
-
-private def nearest (n : Nat) (h : 0 < n) (v : Float) : Fin n := ⟨min (v / tile).toUInt32.toNat (n - 1), by omega⟩
-def under (p : Vec2) : Spot := { x := nearest cols (by decide) p.x, y := nearest rows (by decide) p.y }
-
-private def shifted (i : Fin n) (d : Int) : Option (Fin n) :=
-  if h : 0 ≤ i.val + d ∧ i.val + d < n then some ⟨(i.val + d).toNat, by omega⟩ else none
-def beside (s : Spot) (dx dy : Int) : Option Spot := do return { x := ← shifted s.x dx, y := ← shifted s.y dy }
-end Spot
-
-def landSize : Vec2 := ⟨cols.fastFloat * tile, rows.fastFloat * tile⟩
+def Tile.isCliff : Tile → Bool | .grass => false | .cliff => true
 
 /-- 初めに置く体 -/
 structure Seed where
@@ -42,18 +31,19 @@ structure Seed where
 structure Land where
   /-- 地図の印 -/
   mark : Mark
-  /-- 崖 -/
-  cliffs : Vector Bool (rows * cols)
+  /-- 升目 -/
+  tiles : TileMap cols rows Tile
   /-- 始まり -/
   start : Spot
   /-- 初めの体 -/
   seeds : Array Seed
 
 namespace Land
-private inductive Sign | grass | cliff | body (kind : Kind) (gate : Bool)
+private inductive Sign | tile (tile : Tile) | body (kind : Kind) (gate : Bool)
+private def Sign.under : Sign → Tile | .tile it => it | .body .. => .grass
 
 private def sign? : Char → Option Sign
-  | '.' | 'P' => some .grass | '#' => some .cliff
+  | '.' | 'P' => some (.tile .grass) | '#' => some (.tile .cliff)
   | 'p' => some (.body (.thing .pebble) false) | 'b' => some (.body (.thing .branch) false)
   | 'r' => some (.body (.thing .rock) false) | 'k' => some (.body (.thing .barrel) false)
   | 't' => some (.body (.thing .tree) false) | 'B' => some (.body (.thing .boulder) false)
@@ -67,11 +57,11 @@ private def sign? : Char → Option Sign
 
 def read (map : List String) : Reading Land := do
   let chart ← Chart.read cols rows map
-  let signs ← chart.cells sign?
-  let (x, y) ← chart.only 'P' "始まり"
+  let signs ← chart.tiles sign?
+  let start ← chart.only 'P' "始まり"
   let _ ← chart.only 'D' "ドラゴン"
-  let seeds := (Spot.all.zip signs.toList).filterMap fun (spot, sign) => match sign with | .body kind gate => some { kind, spot, gate : Seed } | _ => none
-  return { mark := .of map, cliffs := signs.map (· matches .cliff), start := { x, y }, seeds := seeds.toArray }
+  let seeds := Spot.all.filterMap fun (spot : Spot) => match signs[spot] with | .body kind gate => some { kind, spot, gate : Seed } | .tile _ => none
+  return { mark := .of map, tiles := { tileSize := 48, tiles := signs.map Sign.under }, start, seeds := seeds.toArray }
 
 def draw (map : List String) (readable : (read map).sound := by read_map) : Land := (read map).get readable
 end Land
@@ -146,7 +136,7 @@ def Spot.region (s : Spot) : Region :=
   else if s.x.val < 55 then if s.y.val < 22 then .forest else .village
   else if s.y.val < 22 then .nest else .waste
 
-def Spot.isCliff (s : Spot) : Bool := land.cliffs[s.index]
+def isCliffAt (p : Vec2) : Bool := (land.tiles.at p).isCliff
 
 private def ringOrder : List (Int × Int) := [(0, -1), (0, 1), (-1, 0), (1, 0), (-1, -1), (1, -1), (-1, 1), (1, 1)]
 
@@ -155,17 +145,17 @@ def pushOut (p : Vec2) (from_ : Vec2) (room : Float) : Vec2 :=
   if d ≥ room then p else from_ + (if d > 0.001 then (p - from_) * (room / d) else ⟨room, 0⟩)
 
 def outOfCliffs (radius : Float) (p : Vec2) : Vec2 :=
-  let here := Spot.under p
+  let here := land.tiles.under p
   ringOrder.foldl (init := p) fun p (dx, dy) => match here.beside dx dy with
-    | some s => if s.isCliff then
-        let c := s.center
-        let half := tile / 2
+    | some s => if land.tiles[s].isCliff then
+        let c := land.tiles.center s
+        let half := land.tiles.tileSize / 2
         pushOut p ⟨max (c.x - half) (min (c.x + half) p.x), max (c.y - half) (min (c.y + half) p.y)⟩ radius
       else p
     | none => p
 
 def stayingOut (radius : Float) (before after : Vec2) : Vec2 :=
-  let after := if (Spot.under after).isCliff then before else after
+  let after := if isCliffAt after then before else after
   let after := outOfCliffs radius after
-  if (Spot.under after).isCliff then before else after
+  if isCliffAt after then before else after
 end Game

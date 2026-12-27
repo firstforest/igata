@@ -19,7 +19,7 @@ def Battle.ground (b : @& Battle) : Ground b.names :=
   let sifted := b.bodies.sift fun r body => match body.stander r with
     | some s => .stay s
     | none => .leave ()
-  { names := sifted.names, standers := sifted.kept, grid := .build tile sifted.kept }
+  { names := sifted.names, standers := sifted.kept, grid := .build land.tiles.tileSize sifted.kept }
 
 /-- 見回す -/
 stage survey (b : @& Battle) : Ground b.names := b.ground
@@ -37,7 +37,7 @@ def launchSpeed : Nat → Float | 0 | 1 => 12 | 2 => 10 | 3 => 8.5 | 4 => 7 | _ 
 def airTime : Nat → Pos | 0 | 1 => 40 | 2 => 36 | 3 => 32 | 4 => 28 | _ => 26
 def rolling : Kind → Nat | .thing .boulder => 18 | _ => 0
 
-def Battle.camera (b : Battle) : Camera := { b.eye with zoom := b.eye.zoom * zoom.val }.within { corner := .zero, size := landSize }
+def Battle.camera (b : Battle) : Camera := { b.eye with zoom := b.eye.zoom * zoom.val }.within land.tiles.area
 
 def aimed (ground : @& Ground names) (hero : Hero) : Vec2 :=
   let within := (assist.val * 3.14159265 / 180).cos
@@ -54,7 +54,7 @@ def Hero.toward (hero : Hero) (place : Vec2) : Vec2 :=
 def Body.Held.launch (h : Body.Held names) (hero : Hero) (dir : Vec2) : Body.Flying names :=
   let weight := h.load.weight
   let start := hero.pos + dir * hero.level.radius
-  h.throw (if (Spot.under start).isCliff then hero.pos else start) (dir * (launchSpeed weight * throwSpeed.val)) (.add (airTime weight) (rolling h.cargo.kind))
+  h.throw (if isCliffAt start then hero.pos else start) (dir * (launchSpeed weight * throwSpeed.val)) (.add (airTime weight) (rolling h.cargo.kind))
 
 def Body.tryHold (level : Level) : Body names → Option (Body.Held names)
   | .prowling p => if light : p.species.heft p.health ≤ level.val then some (p.seize level light) else none

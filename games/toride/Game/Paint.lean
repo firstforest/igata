@@ -13,25 +13,30 @@ def leaf : Color := 0x8fe388
 
 def Side.color : Side → Color | .mine => mineColor | .theirs => theirsColor
 
-def rockRuns : Array (Vec2 × Vec2) := Id.run do
-  let mut runs := #[]
-  for y in List.finRange rows do
-    let mut length := 0
-    for x in List.finRange cols do
-      if Tile.isOpen { x, y } then length := 0 else
-        length := length + 1
-        if (x.next?.all fun x => Tile.isOpen { x, y }) then
-          let last := Tile.center { x, y }
-          runs := runs.push (last - ⟨(length.fastFloat - 1) * tileSize / 2, 0⟩, ⟨length.fastFloat * tileSize, tileSize⟩)
-  return runs
+def towardRight (s : Spot) : Area :=
+  let size : Vec2 := ⟨land.tileSize, land.tileSize⟩
+  let joins := (s.beside 1 0).any fun right => land[right] = land[s]
+  { corner := land.center s - size * (0.5 : Float), size := if joins then size + ⟨size.x, 0⟩ else size }
 
-def tufts : Array Vec2 := (Tile.all.filter fun t => t.isOpen && (t.x.val * 7 + t.y.val * 13) % 11 = 0).toArray.map fun t =>
-  t.center + ⟨(t.y.val * 5 % 17).fastFloat - 8, (t.x.val * 3 % 19).fastFloat - 9⟩
+def drawTuft (s : Spot) : Draw Unit := do
+  if (s.x.val * 7 + s.y.val * 13) % 11 = 0 then
+    box (land.center s + ⟨(s.y.val * 5 % 17).fastFloat - 8, (s.x.val * 3 % 19).fastFloat - 9⟩) ⟨5, 3⟩ (leaf.fade 0.18) 1
 
-def drawRocks : Draw Unit := do
-  for (p, size) in rockRuns do box (p + ⟨0, 5⟩) (size + ⟨4, 4⟩) (ink.fade 0.55) 12
-  for (p, size) in rockRuns do box p (size + ⟨2, 2⟩) (stone.mix ink 0.35) 11
-  for (p, size) in rockRuns do box (p - ⟨0, 4⟩) (size - ⟨8, 14⟩) stone 9
+inductive Layer | shade | side | top
+
+def Ground.draw (s : Spot) (layer : Layer) : Ground → Draw Unit
+  | .grass => match layer with
+    | .shade => drawTuft s
+    | .side | .top => pure ()
+  | .rock =>
+    let a := towardRight s
+    match layer with
+    | .shade => box (a.center + ⟨0, 5⟩) (a.size + ⟨4, 4⟩) (Tuning.ground.mix ink 0.55) 12
+    | .side => box a.center (a.size + ⟨2, 2⟩) (stone.mix ink 0.35) 11
+    | .top => box (a.center - ⟨0, 4⟩) (a.size - ⟨8, 14⟩) stone 9
+
+def drawGround (seen : Area) : Draw Unit := do
+  for layer in [Layer.shade, .side, .top] do land.draw seen fun s ground => ground.draw s layer
 
 def drawOre (o : OreId) : Draw Unit := do
   for (dx, dy, r) in [(-8.0, 5.0, 9.0), (8.0, 4.0, 10.0), (0.0, -6.0, 11.0)] do
@@ -92,8 +97,7 @@ def drawArmy (side : Side) (army : @& Army own foes) (foeTroops : @& Crowd foes 
 def drawField (b : Battle) (fx : Effects) : Draw Unit := do
   let camera := b.camera
   through camera do
-    for p in tufts do if camera.sees p 10 then box p ⟨5, 3⟩ (leaf.fade 0.18) 1
-    drawRocks
+    drawGround camera.shown
     for o in OreId.all do drawOre o
     let shaken (side : Side) : Bool := Id.run do
       for (hurt, _) in fx.shaken do if hurt = side then return true
@@ -112,17 +116,21 @@ def drawField (b : Battle) (fx : Effects) : Draw Unit := do
         box (Vec2.mix s.start s.now 0.5) size (leaf.fade 0.12)
         box (Vec2.mix s.start s.now 0.5) size leaf 0 0 2
 
-def mapScale : Float := 3.4 / tileSize
-def mapSize : Vec2 := landSize * mapScale
+def mapScale : Float := 3.4 / land.tileSize
+def mapSize : Vec2 := land.area.size * mapScale
+
+def Ground.drawOnMap (s : Spot) (onMap : Vec2 → Vec2) : Ground → Draw Unit
+  | .grass => pure ()
+  | .rock => let a := towardRight s; box (onMap a.center) (a.size * mapScale) stone
 
 def drawMap (b : Battle) (center : Vec2) : Draw Unit := do
-  let onMap (p : Vec2) := center + (p - landSize * (0.5 : Float)) * mapScale
+  let onMap (p : Vec2) := center + (p - land.area.center) * mapScale
   box center mapSize (Tuning.ground.mix ink 0.2) 3
-  for (p, size) in rockRuns do box (onMap p) (size * mapScale) stone
+  land.draw land.area fun s ground => ground.drawOnMap s onMap
   for o in OreId.all do circle (onMap o.place) 1.6 gold
   for side in [Side.mine, .theirs] do
     box (onMap (keepPlace side)) ⟨8, 8⟩ side.color 2
     for u in (b.armies.get side).units do circle (onMap u.pos) 1.5 side.color
-  let seen := (b.camera.shown window).overlap land
+  let seen := (b.camera.shown window).overlap land.area
   box (onMap seen.center) (seen.size * mapScale) paper 1 0 1
 end Game

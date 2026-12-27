@@ -5,33 +5,9 @@ open Igata
 abbrev cols : Nat := 40
 abbrev halfRows : Nat := 13
 abbrev rows : Nat := 26
-abbrev tileCount : Nat := cols * rows
-def tileSize : Float := 36
 
 /-- 升 -/
-structure Tile where
-  /-- 横 -/
-  x : Fin cols
-  /-- 縦 -/
-  y : Fin rows
-deriving DecidableEq
-
-namespace Tile
-@[inline] def index (t : Tile) : Fin tileCount :=
-  ⟨t.y.val * cols + t.x.val, by have := t.x.isLt; have := t.y.isLt; simp only [tileCount, cols, rows] at *; omega⟩
-def all : List Tile := (List.finRange rows).flatMap fun y => (List.finRange cols).map fun x => { x, y }
-def turned (t : Tile) : Tile := { x := t.x.rev, y := t.y.rev }
-def center (t : Tile) : Vec2 := ⟨(t.x.val.fastFloat + 0.5) * tileSize, (t.y.val.fastFloat + 0.5) * tileSize⟩
-
-@[inline] private def nearest (n : Nat) (h : 0 < n) (v : Float) : Fin n := ⟨min (v / tileSize).toUInt32.toNat (n - 1), by omega⟩
-@[inline] def under (p : Vec2) : Tile := { x := nearest cols (by decide) p.x, y := nearest rows (by decide) p.y }
-
-private def shifted (i : Fin n) (d : Int) : Option (Fin n) :=
-  if h : 0 ≤ i.val + d ∧ i.val + d < n then some ⟨(i.val + d).toNat, by omega⟩ else none
-def beside (t : Tile) (dx dy : Int) : Option Tile := do return { x := ← shifted t.x dx, y := ← shifted t.y dy }
-end Tile
-
-def landSize : Vec2 := ⟨cols.fastFloat * tileSize, rows.fastFloat * tileSize⟩
+abbrev Spot := Igata.Spot cols rows
 
 /-- 升の地形 -/
 inductive Ground
@@ -41,16 +17,20 @@ inductive Ground
   | rock
 deriving DecidableEq
 
+def Ground.isOpen : Ground → Bool | .grass => true | .rock => false
+
 abbrev oresPerSide : Nat := 4
+
+abbrev HalfSpot := Igata.Spot cols halfRows
 
 /-- 片側の地形。もう片側は、回して作る -/
 structure HalfLand where
   /-- 升目 -/
-  grounds : Vector Ground (cols * halfRows)
+  grounds : Tiles cols halfRows Ground
   /-- とりでの升 -/
-  keep : Fin cols × Fin halfRows
+  keep : HalfSpot
   /-- 鉱石の升 -/
-  ores : Vector (Fin cols × Fin halfRows) oresPerSide
+  ores : Vector HalfSpot oresPerSide
 
 namespace HalfLand
 private def ground? : Char → Option Ground
@@ -60,7 +40,7 @@ private def ground? : Char → Option Ground
 
 def read (map : List String) : Reading HalfLand := do
   let chart ← Chart.read cols halfRows map
-  let grounds ← chart.cells ground?
+  let grounds ← chart.tiles ground?
   let keep ← chart.only 'K' "とりで"
   let ores := (chart.spots 'o').toArray
   if h : ores.size = oresPerSide then return { grounds, keep, ores := ⟨ores, h⟩ }
@@ -84,17 +64,17 @@ def half : HalfLand := .draw [
   "#......####..........####..............#",
   "#.......##............##...............#"]
 
-private def fromHalf (spot : Fin cols × Fin halfRows) : Tile := { x := spot.1, y := spot.2.castLE (by decide) }
+def HalfSpot.theirs (s : HalfSpot) : Spot := { x := s.x, y := s.y.castLE (by decide) }
+def HalfSpot.mine (s : HalfSpot) : Spot := { x := s.x.rev, y := s.y.rev.natAdd halfRows }
+def HalfSpot.on (s : HalfSpot) : Side → Spot | .mine => s.mine | .theirs => s.theirs
 
-def grounds : Vector Ground tileCount := .ofFn fun i =>
-  let i := min i.val (tileCount - 1 - i.val)
-  if h : i < cols * halfRows then half.grounds[i] else .rock
+def Spot.half (s : Spot) : HalfSpot :=
+  if h : s.y.val < halfRows then { x := s.x, y := ⟨s.y, h⟩ }
+  else { x := s.x.rev, y := ⟨s.y.rev, by have := s.y.isLt; simp only [Fin.val_rev, rows, halfRows] at *; omega⟩ }
 
-@[inline] def Tile.ground (t : Tile) : Ground := grounds[t.index]
-@[inline] def Tile.isOpen (t : Tile) : Bool := t.ground = .grass
+def land : TileMap cols rows Ground := { tileSize := 36, tiles := .ofFn fun (s : Spot) => half.grounds[s.half] }
 
-def keepTile : Side → Tile | .mine => (fromHalf half.keep).turned | .theirs => fromHalf half.keep
-def keepPlace (side : Side) : Vec2 := (keepTile side).center
+def keepPlace (side : Side) : Vec2 := land.center (half.keep.on side)
 def keepRadius : Float := 44
 
 /-- 鉱石 -/
@@ -107,10 +87,7 @@ deriving DecidableEq
 
 namespace OreId
 def all : List OreId := [Side.mine, .theirs].flatMap fun side => (List.finRange oresPerSide).map fun number => { side, number }
-def tile (o : OreId) : Tile :=
-  let t := fromHalf half.ores[o.number]
-  match o.side with | .mine => t.turned | .theirs => t
-def place (o : OreId) : Vec2 := o.tile.center
+def place (o : OreId) : Vec2 := land.center (half.ores[o.number].on o.side)
 end OreId
 
 def clearBetween (a b : Vec2) : Bool :=
@@ -118,11 +95,11 @@ def clearBetween (a b : Vec2) : Bool :=
   go ((b - a) * (1 / n.fastFloat)) n
 where
   go (stride : Vec2) : Nat → Bool
-    | 0 => (Tile.under a).isOpen
-    | k + 1 => (Tile.under (a + stride * (k + 1).fastFloat)).isOpen && go stride k
+    | 0 => (land.at a).isOpen
+    | k + 1 => (land.at (a + stride * (k + 1).fastFloat)).isOpen && go stride k
 
 def slideAlongRocks (start goal : Vec2) : Vec2 :=
-  let free (p : Vec2) := (Tile.under p).isOpen
+  let free (p : Vec2) := (land.at p).isOpen
   if free goal then goal
   else if free ⟨goal.x, start.y⟩ then ⟨goal.x, start.y⟩
   else if free ⟨start.x, goal.y⟩ then ⟨start.x, goal.y⟩
