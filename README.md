@@ -1,6 +1,6 @@
 # Igata
 
-Lean 4で書く、2Dブラウザゲームエンジンです。試作のゲームは `games/mure/` の「むれ」です。
+Lean 4で書く、2Dブラウザゲームエンジンです。試作のゲームは、群れと戦う「むれ」(`games/mure/`)と、ターン制のパズル「かたむき」(`games/katamuki/`)です。
 
 - **ありえない状態を型で防ぎます。** 死亡中の敵に毒を与えるコードも、消えた敵を狙う弾も、コンパイルが通りません。
 - **図でレビューできます。** 状態と遷移、何が何を持つかの図を、コードから[自動で作ります](games/mure/model.md)。
@@ -19,7 +19,7 @@ Lean 4で書く、2Dブラウザゲームエンジンです。試作のゲーム
 
    ```
    mise trust
-   mise igata dev
+   mise igata dev --game mure
    ```
 
 3. `http://localhost:5180` を開きます。
@@ -75,7 +75,21 @@ host/(ブラウザ)                 描画、音、記録と巻き戻し
 | `Game/Look.lean`、`Game/Hear.lean` | 見た目と音 |
 | `Test/Rules.lean` | 筋書きと、いつでも成り立つこと |
 
-エディタでは、エンジンはこのフォルダを、ゲームは `games/mure/` を開きます。`lakefile.toml` はエディタだけが使います。
+**ゲーム「かたむき」**(`games/katamuki/`)。上から順に読みます。
+
+| 場所 | 役目 |
+|---|---|
+| [`model.md`](games/katamuki/model.md) | モデルの図 |
+| `Game/Board.lean` | 升、駒、盤 |
+| `Game/Level.lean` | 面。読めない地図は型エラーになる |
+| `Game/Phase.lean` | 場面と解いている途中。起きたことの一覧 |
+| `Game/Effects.lean`、`Game/World.lean`、`Game/Tuning.lean` | 演出、全体、つまみ |
+| `Game/Roll.lean` | 一手の段と、そのつなぎ |
+| `Game/Step.lean` | 指と矢印を一手にし、場面を進める |
+| `Game/Paint.lean`、`Game/Screen.lean`、`Game/Look.lean`、`Game/Hear.lean` | 盤の絵、画面、見た目、音 |
+| `Test/Rules.lean` | 筋書き、決まり、面が最短の手数で解けること |
+
+エディタでは、エンジンはこのフォルダを、ゲームは `games/名前/` を開きます。`lakefile.toml` はエディタだけが使います。
 
 ### ゲームを足す
 
@@ -97,6 +111,8 @@ host/(ブラウザ)                 描画、音、記録と巻き戻し
 
 ## 命令
 
+`--game 名前` でゲームを選びます。`check` と `test` は、省くとすべてのゲームを確かめます。ゲームの中の記録を渡す時も省けます。
+
 | 命令 | すること |
 |---|---|
 | `mise igata dev` | 手元で動かす |
@@ -106,7 +122,7 @@ host/(ブラウザ)                 描画、音、記録と巻き戻し
 | `mise igata shot 記録.json --tick 600 --out 絵.png` | その時点の画像を作る |
 | `mise igata page "tap enter; hold right 60; film 3 10"` | 実際の画面を裏で操作し、撮る |
 | `mise igata same 記録.json` | 再生が完全に一致するか確かめる |
-| `mise igata bench --set maxFoes=10000,spawnCount=200,spawnEvery=1` | 計算時間を測る |
+| `mise igata bench --game mure --set maxFoes=10000,spawnCount=200,spawnEvery=1` | 計算時間を測る |
 | `mise igata reload` | 反映が、変えた所だけの検査で済むか確かめる |
 | `mise igata dist` | 公開できる形を `dist/` に作る |
 

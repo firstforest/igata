@@ -110,7 +110,8 @@ $('file').onchange = async e => { const f = e.target.files[0]; e.target.value = 
 const stopped = '実行中のエラー';
 const unopened = '記録を開けませんでした';
 function open(data) { session.open(data); setLoop(null); changed = Object.fromEntries(knobs.map((k, i) => [k.name, session.values[i]])); showKnobs(); pause(false); paint(); status(); }
-const stash = () => { try { sessionStorage.igata = JSON.stringify(session.save()); } catch { } };
+let game; const recordOfThisGame = () => `igata ${game}`;
+const stash = () => { try { sessionStorage[recordOfThisGame()] = JSON.stringify(session.save()); } catch { } };
 
 const trouble = { game: { notes: [] }, tuning: { notes: [] } };
 function report(notes, title = '直前のコードのまま動いています') {
@@ -148,7 +149,7 @@ let queue = Promise.resolve();
 const inOrder = f => queue = queue.then(f).catch(e => report([{ text: String(e.message ?? e) }], '読み込めませんでした'));
 
 async function start() {
-  const alone = window.IGATA, first = alone ?? await (await fetch('/state')).json();
+  const alone = window.IGATA, first = alone ?? await (await fetch('/state')).json(); game = first.game;
   document.body.classList.toggle('alone', !!alone); if (alone) $('model').removeAttribute('target');
   session = new Session(await Runtime.load(await bytes(first.runtime ?? '/runtime.wasm')), +(query.get('seed') ?? 1));
   $('busy').hidden = true;
@@ -159,10 +160,10 @@ async function start() {
     canvas.toBlob(b => fetch('/shot', { method: 'POST', headers: { 'content-type': 'image/png' }, body: b })); return;
   }
   if (!alone) {
-    if (sessionStorage.igata) { const d = JSON.parse(sessionStorage.igata); if (d.ticks) { session.open({ ...d, tuning: null }); await go(d.ticks); } }
+    const left = sessionStorage[recordOfThisGame()]; if (left) { const d = JSON.parse(left); if (d.ticks) { session.open({ ...d, tuning: null }); await go(d.ticks); } }
     setInterval(stash, 2000); addEventListener('pagehide', stash);
     const es = new EventSource('/events');
-    es.onmessage = e => { const m = JSON.parse(e.data); inOrder(async () => {
+    es.onmessage = e => { const m = JSON.parse(e.data); if (m.game && m.game !== game) return location.reload(); inOrder(async () => {
       if (m.kind === 'errors') return report(m.notes);
       if (m.kind === 'tuning') {
         adoptTuning(m); await painted(); return post('/painted', { id: m.id, kept: true });
