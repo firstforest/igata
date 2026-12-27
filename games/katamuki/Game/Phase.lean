@@ -120,9 +120,9 @@ machine Phase where
     | .ongoing play => .playing { p with play }
     | .ended level board ending wait => .settling { level, board, ending, left := wait }
   /-- 一手もどす -/
-  transition undo (p : Playing) : Playing := { p with play := p.play.undo.getD p.play }
+  transition undo (p : Playing) : Playing := { play := p.play.undo.getD p.play, finger := .up .release }
   /-- やりなおす -/
-  transition restart (p : Playing) : Playing := { p with play := .start p.play.level }
+  transition restart (p : Playing) : Playing := { play := .start p.play.level, finger := .up .release }
   /-- 面を選びに戻る -/
   transition leave (p : Playing) : Choosing := { focus := p.play.level }
   /-- 落ち着く -/

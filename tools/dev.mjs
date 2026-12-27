@@ -72,8 +72,8 @@ export function serve(project, { port = 5180, onPainted, shot } = {}) {
         if (url === '/replay') { const dir = inGame(project.game, 'replays'); fs.mkdirSync(dir, { recursive: true }); const file = path.join(dir, `${new Date().toISOString().slice(0, 19).replaceAll(':', '')}.json`); fs.writeFileSync(file, JSON.stringify(j)); return reply({ file: inRoot(file) }); }
         if (url === '/painted') { const w = waits.get(j.id); waits.delete(j.id); const total = w ? performance.now() - w.t0 : 0; reply({ total }); return w && onPainted?.({ ...w, ...j, total }); }
       }
-      if (url === '/events') { r.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' }); r.write(`data: ${JSON.stringify({ ...project.state, kind: 'code', quiet: true })}\n\n`); pages.add(r); q.on('close', () => pages.delete(r)); return; }
-      if (url === '/state') return reply({ ...project.state, kind: 'code' });
+      if (url === '/events') { r.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' }); r.write(`data: ${JSON.stringify({ ...project.state, kind: 'code', quiet: true, game: project.game })}\n\n`); pages.add(r); q.on('close', () => pages.delete(r)); return; }
+      if (url === '/state') return reply({ ...project.state, kind: 'code', game: project.game });
       if (url === '/model.json') return reply(project.model ?? {});
       if (url === '/shot-input') return reply(shot?.input ?? {});
       if (url === '/runtime.wasm') return reply(fs.readFileSync(path.join(root, 'runtime/rt.wasm')), types['.wasm']);
