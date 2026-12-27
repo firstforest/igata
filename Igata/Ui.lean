@@ -99,7 +99,7 @@ private def Spot.covers (s : Spot Act) (p : Vec2) : Bool :=
 def pressed (ui : Ui Act Unit) (i : Input) : Option Act :=
   let spots := ui.placed.spots
   let spot := spots.find? (·.keys.any i.pressed) <|>
-    if i.pressed .fire then spots.find? (·.covers i.pointer) else none
+    if i.pressed .click then spots.find? (·.covers i.pointer) else none
   spot.map (·.act)
 end Ui
 end Igata

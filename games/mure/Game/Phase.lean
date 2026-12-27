@@ -117,7 +117,11 @@ machine Phase where
     /-- 戦い -/
     battle : Battle
   /-- 札を配る -/
-  state Dealing has Timed where
+  state Dealing where
+    /-- 配る長さ -/
+    steps : Pos
+    /-- 配り始めてから -/
+    age : Fin steps.val
     /-- 止まっている戦い -/
     battle : Battle
     /-- 選択肢 -/
@@ -142,12 +146,12 @@ machine Phase where
   transition advance (_p : Playing) (o : Outcome) : Playing | Dealing | Over :=
     match o with
     | .ongoing battle => .playing { battle }
-    | .levelUp battle offers wait => .dealing { battle, offers, left := wait }
+    | .levelUp battle offers wait => .dealing { battle, offers, steps := wait, age := ⟨0, wait.property⟩ }
     | .dead battle => .over { battle }
   /-- 配る -/
   transition deal (d : Dealing) : Dealing | Choosing :=
-    match d.tick with
-    | some d => .dealing d
+    match d.age.next? with
+    | some age => .dealing { d with age }
     | none => .choosing { battle := d.battle, offers := d.offers, view := .fresh }
   /-- 見方を変える -/
   transition regard (c : Choosing) (view : ViewState) : Choosing := { c with view }

@@ -173,7 +173,7 @@ def drawWorld (w : World) : Draw Unit := do
   | .playing s => drawBattle s.battle w.effects; drawHud s.battle
   | .dealing s =>
     drawBattle s.battle w.effects; drawHud s.battle
-    posed (dim.pose s.elapsed) center do rect .zero ⟨960, 540⟩ (ink.fade 0.7)
+    posed (dim.pose s.age.val) center do rect .zero ⟨960, 540⟩ (ink.fade 0.7)
     s.screen.draw
   | .choosing s =>
     drawBattle s.battle w.effects; drawHud s.battle

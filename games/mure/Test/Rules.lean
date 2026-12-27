@@ -139,6 +139,27 @@ def scenarios : Array Scenario := #[
       hold [.right] 1
       hold [.up] 1
       expect (← choosing).any fun c => c.view.focus == .b && c.view.detail matches .opened },
+  { name := "選択中の札は、ポインタがどこにあってもSpaceで選べる"
+    start := arena (gems := #[{ pos := .zero, worth := 8 }])
+    script := do
+      waitFor "レベルが上がる" 2 fun _ cues => cues.any (· matches .levelUp)
+      wait 30
+      hold [.right] 1
+      wait 1
+      hold [.right] 1
+      let some c ← choosing | throw "選ぶ画面にいない"
+      expect c.screen.pressed (press .fire) matches some (.act .c) },
+  { name := "説明を開け閉めするボタンは、押しても同じ場所にある"
+    start := arena (gems := #[{ pos := .zero, worth := 8 }])
+    script := do
+      waitFor "レベルが上がる" 2 fun _ cues => cues.any (· matches .levelUp)
+      wait 30
+      let click : Input := { press .click with pointer := ⟨480, 388⟩ }
+      let some c ← choosing | throw "選ぶ画面にいない"
+      expect c.screen.pressed click matches some (.look { detail := .opened, .. })
+      hold [.up] 1
+      let some c ← choosing | throw "選ぶ画面にいない"
+      expect c.screen.pressed click matches some (.look { detail := .closed, .. }) },
   { name := "体力が尽きると負け、決定で題名へ戻る"
     start := arena #[grunt ⟨10, 0⟩ 1000]
     script := do

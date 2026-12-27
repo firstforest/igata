@@ -12,7 +12,7 @@ function fit() {
 }
 if (query.has('shot')) screen.resize(W, H); else new ResizeObserver(fit).observe($('stage'));
 
-const bits = { ArrowLeft: 1, KeyA: 1, ArrowRight: 2, KeyD: 2, ArrowUp: 4, KeyW: 4, ArrowDown: 8, KeyS: 8, Space: 16, Enter: 32, Digit1: 64, Digit2: 128, Digit3: 256, Numpad1: 64, Numpad2: 128, Numpad3: 256 };
+const bits = { ArrowLeft: 1, KeyA: 1, ArrowRight: 2, KeyD: 2, ArrowUp: 4, KeyW: 4, ArrowDown: 8, KeyS: 8, Space: 16, Pointer: 512, Enter: 32, Digit1: 64, Digit2: 128, Digit3: 256, Numpad1: 64, Numpad2: 128, Numpad3: 256 };
 const down = new Set(), tapped = new Set(); let pointer = { x: W / 2, y: H / 2 };
 const typing = e => e.target instanceof HTMLInputElement && e.target.type !== 'range';
 addEventListener('keydown', e => {
@@ -27,11 +27,11 @@ function drag(e) {
   if (touch?.id !== e.pointerId) return; const x = e.clientX - touch.x, y = e.clientY - touch.y; stick.clear(); if (Math.hypot(x, y) < 14) return;
   const a = Math.abs(x), b = Math.abs(y); if (a > b * 0.41) stick.add(x > 0 ? 'KeyD' : 'KeyA'); if (b > a * 0.41) stick.add(y > 0 ? 'KeyS' : 'KeyW');
 }
-const lift = () => { touch = null; stick.clear(); down.delete('Space'); };
+const lift = () => { touch = null; stick.clear(); down.delete('Pointer'); };
 canvas.addEventListener('pointermove', e => { aim(e); drag(e); });
 canvas.addEventListener('pointerdown', e => {
   if (e.pointerType === 'touch') { touch = { id: e.pointerId, x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); }
-  speaker.wakeOnUserGesture(); aim(e); canvas.focus(); down.add('Space'); tapped.add('Space'); });
+  speaker.wakeOnUserGesture(); aim(e); canvas.focus(); down.add('Pointer'); tapped.add('Pointer'); });
 addEventListener('pointerup', lift); addEventListener('pointercancel', lift);
 function read() { let held = 0; for (const k of [...down, ...stick, ...tapped]) held |= bits[k]; tapped.clear(); return { held, ...pointer }; }
 

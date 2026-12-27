@@ -9,6 +9,7 @@ deriving Repr, Inhabited
 
 namespace Pose
 def still : Pose := {}
+def unseen : Pose := { alpha := 0 }
 instance : Append Pose := ⟨fun a b => { shift := a.shift + b.shift, scale := a.scale * b.scale, alpha := a.alpha * b.alpha }⟩
 def hidden (p : Pose) : Bool := p.alpha ≤ 0 || p.scale ≤ 0
 @[inline] def apply (pose : Pose) (pivot p : Vec2) : Vec2 := pivot + (p - pivot) * pose.scale + pose.shift

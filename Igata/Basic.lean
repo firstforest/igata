@@ -83,7 +83,7 @@ def chance (p : Float) : Rand Bool := do return (← unit) < p
 end Rand
 
 inductive Button
-  | left | right | up | down | fire | confirm | one | two | three
+  | left | right | up | down | fire | confirm | one | two | three | click
 deriving Repr, BEq
 
 structure Input where
@@ -97,7 +97,7 @@ deriving Repr, Inhabited
 namespace Button
 def mask : Button → UInt32
   | .left => 1 | .right => 2 | .up => 4 | .down => 8 | .fire => 16
-  | .confirm => 32 | .one => 64 | .two => 128 | .three => 256
+  | .confirm => 32 | .one => 64 | .two => 128 | .three => 256 | .click => 512
 end Button
 
 namespace Input
