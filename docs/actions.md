@@ -15,10 +15,11 @@ actions Action where
 |---|---|---|
 | `Move` | `Vec2`。押している間の向き。長さは1か0 | `arrows`、`wasd`、`drag` |
 | `Step` | `Option Dir`。押した瞬間の1方向 | `arrows`、`wasd`、`swipe` |
+| `Press` | `Bool`。押した瞬間か | `keyA`、`digit1`、`enter`、`space`、`backspace`、`escape`、`tab`、`shiftLeft`、`rightSide` など |
+| `Hold` | `Option Holding`。押した瞬間は `began`、押し続けている間は `going` | `Press` と同じ |
 | `Aim` | `Option Aimed`。押した瞬間は `began 場所`、押している間は `going 場所`。離すと無い | `pointer`、`rightButton` |
-| `Press` | `Bool`。押した瞬間か | `keyA`、`digit1`、`enter`、`space`、`backspace`、`escape`、`tab`、`shiftLeft` など |
 
-`drag` は指を触れた所からずらしている間、`swipe` は指かマウスではらった時。どちらも、押せる部品の上から始めた時は起きない。数字はテンキーも含む。`pointer` は左ボタンか指、`rightButton` はマウスの右ボタン。`pointer` は、`drag` や `swipe` と一緒には使えない。
+`drag` は指を触れた所からずらしている間、`swipe` は指かマウスではらった時。`rightSide` は指が画面の右半分に触れている間で、使うゲームでは、右半分の指は `drag` と `swipe` にならない。どれも、押せる部品の上から始めた時は起きない。数字はテンキーも含む。`pointer` は左ボタンか指、`rightButton` はマウスの右ボタン。`pointer` は、`drag`、`swipe`、`rightSide` と一緒には使えない。
 
 - `Action` は `tilt : Option Dir` と `undo : Bool` を持つ構造になる。規則は `Input` ではなく `Action` を受け取る。
 - 種類に合わない入力、無い入力、2つの操作に使った入力、表示名の無い操作は、型エラーになる。

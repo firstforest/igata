@@ -98,6 +98,9 @@ inductive UiKey
   | move (dir : Dir)
   | accept
 
+inductive Holding | began | going
+deriving DecidableEq, Repr
+
 inductive Aimed
   | began (place : Vec2)
   | going (place : Vec2)
@@ -125,6 +128,8 @@ def move (i : Input) (place : Nat) : Vec2 :=
   ((Listed.all : Array Dir).foldl (fun v dir => if i.holds (fourWay place dir) then v + dir.vec else v) Vec2.zero).unit
 def step (i : Input) (place : Nat) : Option Dir := (Listed.all : Array Dir).find? (i.starts <| fourWay place ·)
 def press (i : Input) (place : Nat) : Bool := i.starts (signal place)
+def hold (i : Input) (place : Nat) : Option Holding :=
+  if i.starts (signal place) then some .began else if i.holds (signal place) then some .going else none
 def aim (i : Input) (place : Nat) : Option Aimed :=
   if i.starts (signal place) && !i.covered then some (.began i.pointer)
   else if i.holds (signal place) then some (.going i.pointer)
