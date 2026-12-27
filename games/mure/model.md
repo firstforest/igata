@@ -80,6 +80,42 @@ stateDiagram-v2
 | 燃える(Burnable) | 炎の残り: `Option Pos` | 燃えているか<br>いまの炎から受ける傷<br>炎を1ステップ進める | 主人公<br>敵の生存 |
 | 押し飛ばされる(Pushable) | 飛ばされる勢い: `Nudge` | 勢いのまま流れる分<br>勢いを1ステップ進める | 主人公<br>敵の生存 |
 
+## 段と規則
+
+### 1ステップ(stepBattle)
+
+```mermaid
+flowchart TD
+  start([始まり]) -- "Input" --> Game_move["動く"]
+  start([始まり]) -- "Battle" --> Game_move["動く"]
+  Game_move["動く"] -- "Scene" --> Game_strike["当てる"]
+  Game_move["動く"] -- "Scene" --> Game_suffer["受ける"]
+  Game_strike["当てる"] -- "Blows" --> Game_suffer["受ける"]
+  Game_move["動く"] -- "Scene" --> Game_turnOver["入れ替わる"]
+  Game_suffer["受ける"] -- "Toll" --> Game_turnOver["入れ替わる"]
+  Game_suffer["受ける"] -- "Toll" --> Game_judge["決まる"]
+  Game_turnOver["入れ替わる"] -- "Settled" --> Game_judge["決まる"]
+  Game_move["動く"] -- "Scene" --> Game_signal["知らせる"]
+  Game_suffer["受ける"] -- "Toll" --> Game_signal["知らせる"]
+  Game_turnOver["入れ替わる"] -- "Settled" --> Game_signal["知らせる"]
+  Game_judge["決まる"] -- "Outcome" --> Game_signal["知らせる"]
+  Game_judge["決まる"] -- "Outcome" --> finish([終わり])
+  Game_signal["知らせる"] -- "Array Cue" --> finish([終わり])
+```
+
+#### 当てる(strike)
+
+| 規則 | 読む物 |
+|---|---|
+| 着弾(landing) | 着弾 |
+| 回る刃(blades) | 経過ステップ、主人公、動く前の敵の位置 |
+| 体当たり(bump) | 主人公、動く前の敵の位置 |
+| 雷(thunder) | 雷の通り道、主人公 |
+| 毒の沼(pools) | 場の物の毒の沼、敵と主人公の位置 |
+| 衝撃波(wave) | 衝撃波の届く先、主人公、動く前の敵の位置 |
+| 爆発(bursts) | 爆発、敵と主人公の位置 |
+| 手当て(mending) | 経過ステップ、生きている敵、動く前の敵の位置 |
+
 ## 何が何を持つか
 
 ```mermaid

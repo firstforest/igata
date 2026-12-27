@@ -53,6 +53,7 @@ structure Part where
   offers : Array Nat := #[]
   aliases : Array (Name × Name) := #[]
   traits : String := ""
+  joins : Array (Name × String) := #[]
   modifiers : String := ""
   isAmbient : Bool := false
   scope : Option String := none
@@ -227,6 +228,8 @@ unsafe def elaborate (plan : Plan) (file : Name) (ictx : Parser.InputContext) (s
     { requiredWith := owner, linesBelowStart := place.line - line, column := place.column, name := n }
   let decls := (generated after.env).toArray.map (·.1)
   let known := (Igata.Model.traits before.env).size
+  let opened := Igata.Model.stagesSince before.env after.env
+  let joined := Igata.Model.systemsSince before.env after.env
   return {
     id, label, file, start, text, tick, added, decls, notes, nameless, after := { after with messages := {} },
     uses := (if added.isEmpty then constantsWritten after stx else added.flatMap usesOf).foldl (fun (s : NameSet) n => s.insert n) {} |>.toArray,
@@ -235,13 +238,14 @@ unsafe def elaborate (plan : Plan) (file : Name) (ictx : Parser.InputContext) (s
     knobs := (Igata.Model.knobs after.env).extract (Igata.Model.knobs before.env).size,
     offers := offers plan before.env after.env, aliases := newAliases before.env after.env,
     traits := toString (repr ((Igata.Model.traits after.env).extract known)),
+    joins := opened.map (fun x => (x.name, (x.gathers.map fun (takes, gives) => s!"{takes} {gives}").getD "")) ++ joined.map fun x => (x.goal, x.name.toString),
     modifiers := modifiers stx, isAmbient := isAmbient stx || !(strangers plan before.env after.env).isEmpty, scope := if scopeOf before == scopeOf after then none else some (scopeOf after) }
 
 def isGame (env : Environment) (n : Name) : Bool := (env.getModuleIdxFor? n).isNone && (env.find? n).isSome
 
 def label (env : Environment) (n : Name) : IO (Option String) := do
   let some d ← findDocString? env n | return none
-  return some ((d.trimAscii.toString.splitOn "\n")[0]!.splitOn "。")[0]!
+  return some (Igata.Model.labelOf d)
 
 partial def fingerprint (env : Environment) (root : Name) : UInt64 × Bool :=
   let ((h, functionFree), _) := (go root).run {}
@@ -359,11 +363,16 @@ def modelJson (env : Environment) : IO Json := do
       ("from", toJson (t.source.map (·.toString))), ("to", toJson (t.targets.map fun x => x.map (·.toString)))]
     return Json.mkObj [("name", m.name.toString), ("label", toJson (← label env m.name)), ("states", toJson states), ("transitions", toJson trans)]
   let types ← typesFrom env `Game [`Game.World] {} #[]
+  let stages ← (Igata.Model.stages env).mapM fun s => do
+    let systems ← ((Igata.Model.systems env).filter (·.goal == s.name)).mapM fun x => return Json.mkObj [("name", x.name.toString), ("label", toJson (← label env x.name)), ("reads", toJson (x.reads.map (·.label)))]
+    return Json.mkObj [("name", s.name.toString), ("label", toJson s.label), ("systems", toJson systems)]
+  let flows := (Igata.Model.flows env).map fun f => Json.mkObj [("name", f.name.toString), ("label", toJson f.label), ("stages", toJson (f.stages.map (·.toString))),
+    ("handovers", toJson (f.handovers.map fun h => Json.mkObj [("from", toJson (h.giver.map (·.toString))), ("to", toJson (h.taker.map (·.toString))), ("type", h.type)]))]
   let traits ← (Igata.Model.traits env).mapM fun t => do
     let actions ← t.actions.mapM fun a => return Json.mkObj [("name", a.name.toString), ("label", toJson (← label env (t.name ++ a.name)))]
     let fields ← fieldsOf env `Game (t.name ++ `Self ++ `mk) (some (t.name ++ `Self))
     return Json.mkObj [("name", t.name.toString), ("label", toJson (← label env t.name)), ("fields", toJson (fields.map fieldJson)), ("actions", toJson actions)]
-  return Json.mkObj [("machines", toJson machines), ("types", toJson types), ("traits", toJson traits), ("knobs", knobsJson (Igata.Model.knobs env))]
+  return Json.mkObj [("machines", toJson machines), ("types", toJson types), ("traits", toJson traits), ("stages", toJson stages), ("flows", toJson flows), ("knobs", knobsJson (Igata.Model.knobs env))]
 
 def contract : List (Name × String) := [
   (`Game.init, "UInt32 → Game.World"),
@@ -461,10 +470,14 @@ def differ (old new : Part) : IO Marks := do
   if old.modifiers != new.modifiers then m := { m with typed := new.names.foldl (·.insert ·) m.typed }
   for (short, _) in old.aliases.filter (!new.aliases.contains ·) ++ new.aliases.filter (!old.aliases.contains ·) do
     if let .str _ w := short then m := { m with words := m.words.insert w }
+  if old.joins != new.joins then for (goal, _) in old.joins ++ new.joins do
+    if let .str _ w := goal then m := { m with words := m.words.insert w }
   return m
 
+def Part.goals (p : Part) : Array Name := p.joins.map (·.1)
+
 def loss (p : Part) : Marks :=
-  { typed := p.names.foldl (·.insert ·) {}, words := (p.names ++ p.aliases.map (·.1)).foldl (fun w n => match n with | .str _ s => w.insert s | _ => w) {} }
+  { typed := p.names.foldl (·.insert ·) {}, words := (p.names ++ p.goals ++ p.aliases.map (·.1)).foldl (fun w n => match n with | .str _ s => w.insert s | _ => w) {} }
 
 def gain (p : Part) : Marks := { words := (loss p).words }
 
@@ -987,16 +1000,33 @@ partial def importedFrom (sources : Std.HashMap Name Source) (todo : List Name) 
     | some s => if seen.contains n then importedFrom sources todo seen else importedFrom sources (s.imports.toList ++ todo) (seen.insert n)
     | none => importedFrom sources todo seen
 
-def modelMistakes (st : State) (env : Environment) (parts : Array Part) : Array Part :=
+def modelMistakes (st : State) (env : Environment) (parts : Array Part) : Array Part := Id.run do
   let types := typesHeldBy env [`Game.World]
   let files := importedFrom st.sources ((parts.filter (·.names.contains `Game.World)).map (·.file)).toList
-  parts.filterMap fun p =>
+  let mut stages : Array Name := #[]
+  let mut openers : NameMap Nat := {}
+  for p in parts do for s in p.goals do
+    unless stages.contains s do stages := stages.push s; openers := openers.insert s p.id
+  let flows := Igata.Model.flows env
+  let systems := Igata.Model.systems env
+  let assemblers := parts.filter fun p => systems.any fun x => p.names.contains x.goal
+  let reached := assemblers.map fun p => (p, importedFrom st.sources [p.file])
+  let idle := stages.filter fun s => !flows.any (·.stages.contains s)
+  return parts.filterMap fun p =>
+    let isFlow := flows.any fun f => p.names.contains f.name
+    let astray := if isFlow then #[] else (p.uses.filter fun u => stages.contains u && !p.names.contains u).map fun u =>
+      { linesBelowStart := 0, column := 0, severity := "error", text := s!"段 `{u}` をじかに呼んでいます。`flow` に並べます。" : Note }
+    let unused := (idle.filter fun s => openers.find? s == some p.id).map fun s =>
+      { linesBelowStart := 0, column := 0, severity := "error", text := s!"段 `{s}` が、どの `flow` にも並んでいません。" : Note }
+    let unassembled := (systems.filter fun x => p.names.contains x.name && reached.any fun (q, files) => q.names.contains x.goal && !(q.uses.contains x.name && files.contains p.file)).map fun x =>
+      { linesBelowStart := 0, column := 0, severity := "error", text := s!"規則 `{x.name}` が、`assemble` に届いていません。`assemble` のあるファイルから読み込みます。" : Note }
     let nameless := (p.nameless.filter fun n => n.requiredWith.all types.contains).map fun n =>
       { linesBelowStart := n.linesBelowStart, column := n.column, severity := "error", text := s!"{n.name} に、図に出す表示名 `/-- … -/` がありません。" : Note }
     let looking := if !files.contains p.file then none else p.uses.find? fun u => (moduleOf? env u).any modulesOfLookAndSound.contains
     let dependent := looking.toArray.map fun u =>
       { linesBelowStart := 0, column := 0, severity := "error", text := s!"モデルが、見た目か音の `{u}` に頼っています。`Game.World` から読み込まないファイルに書きます。" : Note }
-    if (nameless ++ dependent).isEmpty then none else some { p with notes := nameless ++ dependent }
+    let all := nameless ++ dependent ++ astray ++ unused ++ unassembled
+    if all.isEmpty then none else some { p with notes := all }
 
 unsafe def finish (st : State) (fs : Files) (out : System.FilePath) (work : Work) (t0 : Nat) : IO (State × Json) := do
   let mut st := st.settleBodies work.touched work.gone

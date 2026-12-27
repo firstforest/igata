@@ -6,17 +6,31 @@ inductive Target (names : Array Nat)
   | foe (ref : Ref names)
   | hero
 
+instance : Coe (Ref names) (Target names) := ⟨.foe⟩
+
+/-- 動いた後の様子 -/
 structure Scene (names : Array Nat) where
+  /-- 経過ステップ -/
   clock : Nat
+  /-- 主人公 -/
   hero : Hero
+  /-- 生きている敵 -/
   foes : Crowd names Enemy.Alive
-  nearBeforeMove : Grid names
+  /-- 動く前の敵の位置 -/
+  foesBeforeMove : Grid names
+  /-- 場の物 -/
   props : Props names
+  /-- 着弾 -/
   landed : Array (Target names × Hit)
+  /-- 爆発 -/
   bursts : Array Vec2
+  /-- 撃ったか -/
   fired : Bool
+  /-- 次に撃つまで -/
   cooldown : Nat
+  /-- 次の通し番号 -/
   nextName : Nat
+  /-- 倒した数 -/
   kills : Nat
 
 structure Blows (names : Array Nat) where
@@ -24,30 +38,47 @@ structure Blows (names : Array Nat) where
   foes : Crowd names Hit
   hero : Hit
 
-structure Ledger (names : Array Nat) where
-  private mk ::
-  private blows : Blows names
+@[inline] def Blows.add (b : Blows names) : Target names × Hit → Blows names
+  | (.foe r, h) => { b with foes := b.foes.modify r (·.join h) }
+  | (.hero, h) => { b with hero := b.hero.join h }
 
-def Ledger.blank (names : Array Nat) : Ledger names := ⟨⟨.fill names .none, .none⟩⟩
-instance : Inhabited (Ledger names) := ⟨.blank names⟩
+theorem Hit.join_right_comm (a b c : Hit) : (a.join b).join c = (a.join c).join b := by
+  rw [join_assoc, join_comm b c, ← join_assoc]
 
-@[inline] def Ledger.hit (l : Ledger names) (target : Target names) (h : Hit) : Ledger names :=
-  let ⟨foes, hero⟩ := l.blows
-  match target with
-  | .foe r => ⟨foes.modify r (·.join h), hero⟩
-  | .hero => ⟨foes, hero.join h⟩
+instance : Gathers (Blows names) (Target names × Hit) where
+  blank := ⟨.fill names .none, .none⟩
+  add := Blows.add
+  anyOrder := by
+    rintro ⟨⟨foes, _⟩, hero⟩ ⟨r | _, h⟩ ⟨r' | _, h'⟩ <;> simp only [Blows.add, Crowd.modify, Hit.join_right_comm]
+    congr 2
+    apply Array.ext (by simp)
+    intro i _ _
+    simp only [Array.getElem_modify]
+    split <;> split <;> simp [Hit.join_right_comm]
 
-abbrev Attack (names : Array Nat) := @& Scene names → Ledger names → Ledger names
+@[always_inline, inline] def hit (target : Target names) (h : Hit) : Emits (Blows names) Unit := emit (target, h)
 
-def Blows.gather [Listed α] [Std.Commutative Hit.join] [Std.Associative Hit.join] (scene : @& Scene names) (attack : α → Attack names) : Blows names :=
-  ((Listed.all : Array α).foldl (fun ledger a => attack a scene ledger) (Ledger.blank names)).blows
+structure Everyone (names : Array Nat) where
+  foes : Grid names
+  hero : Vec2
 
-@[inline] def Scene.everyoneNear [Inhabited β] (s : @& Scene names) (p : Vec2) (r : Float) (init : β) (f : β → Target names → Vec2 → β) : β :=
-  let acc := s.nearBeforeMove.foldNear p r init fun acc ref q => f acc (.foe ref) q
-  if Vec2.dist p s.hero.pos < r then f acc .hero s.hero.pos else acc
+/-- 敵と主人公の位置 -/
+@[inline] def Scene.everyone (s : @& Scene names) : Everyone names := { foes := s.foesBeforeMove, hero := s.hero.pos }
+
+@[always_inline, inline] def Everyone.within (e : Everyone names) (r : Float) (center : Vec2) : Each (Target names) :=
+  ⟨fun init f =>
+    let acc := (e.foes.within r center).fold init fun acc foe => f acc (.foe foe)
+    if Vec2.dist center e.hero < r then f acc .hero else acc⟩
+
+@[inline] def Everyone.pos (e : @& Everyone names) : Target names → Vec2
+  | .foe r => e.foes.pos r
+  | .hero => e.hero
 
 structure Toll (names : Array Nat) where
   foes : Crowd.Sifted names Enemy.Alive Enemy.Dying
   hero : Option Hero
   pops : Array Pop
+
+structure Settled where
+  battle : Battle
 end Game

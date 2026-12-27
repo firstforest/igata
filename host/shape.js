@@ -21,3 +21,8 @@ export const traitFields = (model, t) => new Set(traitsOf(model, t).flatMap(x =>
 export const holdersOf = (model, trait) => model.types.filter(t => t.traits?.includes(trait.name)).map(t => {
   const m = model.machines.find(m => m.states.some(s => s.name === t.name)); return m ? `${nameOf(m)}の${nameOf(t)}` : nameOf(t);
 });
+
+export function flowParts(model, flow) {
+  const stages = new Map(model.stages.map(s => [s.name, s]));
+  return { stages: flow.stages.map(s => stages.get(s)), links: flow.handovers.map(h => ({ from: h.from ?? 'start', to: h.to ?? 'end', text: h.type })) };
+}

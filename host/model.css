@@ -1,6 +1,6 @@
 body { padding: 24px 32px 60px; max-width: 1600px; margin: 0 auto; } h1 { font-size: 22px; margin: 0; } header p, .key { color: var(--soft); margin: 4px 0 0; }
 body > h2 { font-size: 17px; color: var(--text); margin: 32px 0 4px; } h3 { font-size: 15px; margin: 0 0 6px; } h3 small { color: var(--soft); font-weight: 400; }
-#machines { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 12px; } #machines section, #types { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; overflow-x: auto; }
+#machines, #flows { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 12px; } :is(#machines, #flows) section, #types { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; overflow-x: auto; }
 #types { margin-top: 12px; } #types svg { max-width: 100%; height: auto; } svg { display: block; } svg text { font: 13px system-ui, "Yu Gothic UI", "Hiragino Sans", sans-serif; fill: var(--text); }
 .box { fill: #1c2540; stroke: #4a5a86; } .state .box { stroke: var(--mark); } .name { font-weight: 650 !important; } .soft { fill: var(--soft) !important; font-size: 12px !important; } .proof { fill: #ffd166 !important; font-size: 12px !important; }
 .line { fill: none; stroke: #7d8bb0; stroke-width: 1.4; } .line.ref { stroke: #ffd166; stroke-dasharray: 5 4; } .dot { fill: var(--mark); } .end { fill: none; stroke: var(--mark); stroke-width: 2; }
