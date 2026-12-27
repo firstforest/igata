@@ -34,7 +34,7 @@ abbrev Script (World Cue : Type) := ReaderT (Rules World Cue) (StateT (Play Worl
 namespace Script
 variable {World Cue held : Type} [Holds held]
 
-private def press (held : UInt32) (pointer : Vec2 := ⟨480, 270⟩) : Script World Cue Unit := do
+private def press (held : UInt32) (pointer : OnScreen := ⟨480, 270⟩) : Script World Cue Unit := do
   let p ← get
   let input := { held, fresh := held &&& ~~~p.held, pointer }
   let (world, cues) := (← read).step p.world input
@@ -46,11 +46,11 @@ private def press (held : UInt32) (pointer : Vec2 := ⟨480, 270⟩) : Script Wo
 def hold (keys : List held) (steps : Nat) : Script World Cue Unit := do
   for _ in [0:steps] do press (Input.bitsOf Holds.bits keys)
 
-def aim (key : held) (places : List Vec2) : Script World Cue Unit := do
+def aim (key : held) (places : List OnScreen) : Script World Cue Unit := do
   for place in places do press (Holds.bits key) place
   press 0
 
-def click {held : Type} [Holds held] (place : Vec2) : Script World Cue Unit := do
+def click {held : Type} [Holds held] (place : OnScreen) : Script World Cue Unit := do
   press (Holds.pointed (held := held)) place
   press 0
 

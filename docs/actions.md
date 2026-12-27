@@ -27,7 +27,7 @@ actions Action where
 
 ## 場所を指す
 
-場所は画面の上の位置で届く。世界の位置には、描く時と同じ `Camera` で直す。
+場所は画面の上の位置で届く。世界の位置には、描く時と同じ `Camera` で直す。画面の上の位置(`OnScreen`)と世界の位置(`Vec2`)は型が違い、直し忘れは型エラーになる。
 
 ```lean
 match action.order with
@@ -36,8 +36,7 @@ match action.order with
 ```
 
 - 画面の枠やボタンの上で押し始めた時、`began` は届かない。範囲選択のような続く操作は、`began` で始まる状態を `machine` で持ち、始まっていない間の `going` は捨てる。
-- `camera.within 角 大きさ` は、世界の外を映さない所へ寄せる。`camera.sees 位置` は、画面に入るかを返す。
-- 指す場所の意味が変わるので、動かせるカメラは演出ではなく規則の側に置く。
+- カメラの置き場所は[camera.md](camera.md)。
 
 ## 画面との順
 
