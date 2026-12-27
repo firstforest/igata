@@ -182,7 +182,10 @@ private partial def giftsIn (parts : Array Name) (body : Expr) (opened : NameSet
     unless f == ``Prod.mk || f == ``Igata.emit do return
     let args ← (if f == ``Prod.mk then piecesOf e else e.getAppArgs).filterM fun a => return !(← isType a)
     let heads ← args.mapM (liftM <| headOf ·)
-    let given := parts.filterMap fun p => (heads.findIdx? (· == some p)).map (args[·]!)
+    let given := (parts.foldl (init := ((#[] : Array Expr), args.zip heads)) fun (given, left) p =>
+      match left.findIdx? (·.2 == some p) with
+      | some k => (given.push left[k]!.1, left.extract 0 k ++ left.extract (k + 1) left.size)
+      | none => (given, left)).1
     if given.size == parts.size then
       let origins ← (parts.zip given).mapM fun (p, a) => origin p a {}
       found.modify (·.push origins)
@@ -203,8 +206,15 @@ deriving Inhabited
 private def Source.and (a b : Source) : Source := { names := a.names ++ b.names, gifts := a.gifts ++ b.gifts }
 
 private def sourceOf (parts : Array Name) (e : Expr) (known : FVarIdMap Source) : Tracing Source := do
-  let own : Source := { names := e.getUsedConstants, gifts := ← giftsIn parts e }
-  return (collectFVars {} e).fvarIds.foldl (init := own) fun all x => all.and ((known.get? x).getD {})
+  let env ← getEnv
+  let whole (type : Expr) : Bool := parts.all type.getUsedConstants.contains
+  let unread : Source := { gifts := #[parts.map fun _ => .handed] }
+  let names := e.getUsedConstants
+  let own : Source := { names, gifts := ← giftsIn parts e }
+  let stored := names.any fun n => (env.getProjectionFnInfo? n).isSome && (env.find? n).any (whole ·.type.getForallBody)
+  (collectFVars {} e).fvarIds.foldlM (init := if stored then own.and unread else own) fun all x => do
+    if let some source := known.get? x then return all.and source
+    return if whole (← x.getType) then all.and unread else all
 
 private partial def filling (parts : Array Name) (ctor : ConstructorVal) (index : Nat) (e : Expr) (known : FVarIdMap Source) : Tracing Source := do
   match e with
@@ -225,18 +235,19 @@ private partial def filling (parts : Array Name) (ctor : ConstructorVal) (index 
     (#[f] ++ args).foldlM (init := {}) fun all a => return all.and (← filling parts ctor index a known)
   | _ => return {}
 
-private def readWhole? (parts : Array Name) (rule : Igata.Model.SystemInfo) (body : Expr) : Option (Name × Name) := Id.run do
+private def wholeReads (parts : Array Name) (rule : Igata.Model.SystemInfo) (body : Expr) : Array (Name × Name) := Id.run do
   let mut inner := body
   let mut scene := Name.anonymous
   while inner.isLambda do
     scene := inner.bindingDomain!.consumeMData.getAppFn.constName?.getD scene
     inner := inner.bindingBody!
   let mut reading := inner.getAppFn
+  let mut found := #[]
   for read in rule.reads do
-    unless reading.isLambda do return none
-    if parts.all reading.bindingDomain!.getUsedConstants.contains then return some (scene, read.path.getRoot)
+    unless reading.isLambda do return found
+    if parts.all reading.bindingDomain!.getUsedConstants.contains then found := found.push (scene, read.path.getRoot)
     reading := reading.bindingBody!
-  return none
+  return found
 
 private def itemParts (goal : Name) : MetaM (Array Name) := do
   forallTelescope (← getConstInfo goal).type fun _ out => do
@@ -262,12 +273,16 @@ def giftsOf (rule : Igata.Model.SystemInfo) : MetaM (Array Gift) := do
     let (handed, made) := (← giftsIn parts body).partition (·.all (· matches .handed))
     let made := made.map (gift none)
     if handed.isEmpty then return made
-    let some (scene, read) := readWhole? parts rule body | return made ++ handed.map (gift none)
-    let mut passed := #[]
-    for (place, source) in ← makersOf parts rule.goal scene read do
-      passed := passed ++ source.gifts.map (gift (some place))
-      for maker in reached env source.names.toList {} #[] do
-        if let some (.defnInfo d) := env.find? maker then passed := passed ++ (← giftsIn parts d.value).map (gift (some maker))
-    return made ++ if passed.isEmpty then handed.map (gift none) else passed
+    let reads := wholeReads parts rule body
+    if reads.isEmpty then return made ++ handed.map (gift none)
+    let mut all := made
+    for (scene, read) in reads do
+      let mut passed := #[]
+      for (place, source) in ← makersOf parts rule.goal scene read do
+        passed := passed ++ source.gifts.map (gift (some place))
+        for maker in reached env source.names.toList {} #[] do
+          if let some (.defnInfo d) := env.find? maker then passed := passed ++ (← giftsIn parts d.value).map (gift (some maker))
+      all := all ++ if passed.isEmpty then handed.map (gift none) else passed
+    return all
   return unique (← tracing.run (← IO.mkRef {}))
 end Gives

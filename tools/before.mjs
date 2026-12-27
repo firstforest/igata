@@ -7,13 +7,14 @@ import { emptyModel } from '../host/shape.js';
 const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 1 << 26, stdio: ['ignore', 'pipe', 'pipe'] });
 const commitOf = name => { try { return git('rev-parse', '--verify', '--quiet', '--end-of-options', `${name}^{commit}`).trim(); } catch { return null; } };
 
+const currentBranch = () => { try { return git('symbolic-ref', '--short', '--quiet', 'HEAD').trim(); } catch { return null; } };
 const isAncestor = (a, b) => { try { git('merge-base', '--is-ancestor', a, b); return true; } catch { return false; } };
 
 export function forkPoint(since) {
-  const commits = [commitOf(since), /^(HEAD|@)/.test(since) ? null : commitOf(`origin/${since}`)].filter(Boolean); if (!commits.length) throw new Error(`比べる相手 ${since} が、Gitにありません`);
+  const own = currentBranch() === since;
+  const commits = [own && commitOf(`origin/${since}`) ? null : commitOf(since), /^(HEAD|@)/.test(since) ? null : commitOf(`origin/${since}`)].filter(Boolean); if (!commits.length) throw new Error(`比べる相手 ${since} が、Gitにありません`);
   const forks = commits.flatMap(c => { try { return [git('merge-base', 'HEAD', c).trim()]; } catch { return []; } }); if (!forks.length) throw new Error(`${since} と、共通の元がありません`);
-  const head = commitOf('HEAD'), behind = forks.filter(f => f !== head);
-  return behind.length ? behind.reduce((a, b) => isAncestor(a, b) ? b : a) : head;
+  return forks.reduce((a, b) => isAncestor(a, b) ? b : a);
 }
 
 export const nameOfCommit = commit => git('log', '-1', '--format=%h %s', commit).trim();
