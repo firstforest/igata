@@ -134,6 +134,13 @@ const drawing = map => `def Walls.read (map : List String) : Reading (Vector Boo
 def Walls.draw (map : List String) (readable : (Walls.read map).sound := by read_map) : Vector Bool 6 := (Walls.read map).get readable
 
 def walls : Vector Bool 6 := Walls.draw [${map.map(l => `"${l}"`).join(', ')}]`;
+const humming = bar => swap('Look', '@[export game_hear]', `def hum : Song Unit := .write 120 (steps := 4) (bars := 1) fun _ => .tune (fun hz seconds => Sound.tone .sine hz seconds) ["${bar}"]
+
+def music [Tuning] (_ : World) : List Playing := [hum.play fun _ => 1]
+
+plays music
+
+@[export game_hear]`);
 const anyState = halt => `/-- 扉 -/
 machine Door where
   /-- 閉 -/
@@ -340,6 +347,10 @@ ${received('Ui.text "a" 9 7', 'heard.act.isNone && heard.rest.walk == Dir.left.v
   { name: '地図の読めない印', change: beforeTotal(drawing(['..#', '#?.'])), wrong: ['Use', '2行目の2文字目'] },
   { name: '長さの違う行のある地図', change: beforeTotal(drawing(['..#', '#..#'])), wrong: ['Use', '2行目が読めない'] },
   { name: '読める地図', change: beforeTotal(drawing(['..#', '#..'])) },
+  { name: '曲を付ける', change: humming('c4 - . e4') },
+  { name: '楽譜の無い音', change: humming('c4 - . h4'), wrong: ['Look', '1行目の8文字目'] },
+  { name: '長さの違う小節', change: humming('c4 - .'), wrong: ['Look', '1小節は4個で書く'] },
+  { name: '伸ばす音の無い楽譜', change: humming('c4 . - e4'), wrong: ['Look', '伸ばす音が無い'] },
   { name: 'つまみの表示名が無い', change: swap('Tuning', '  /-- 広さ -/\n', ''), wrong: ['Tuning', 'Game.Tuning.width'] },
   { name: 'モデルに加えた型の表示名が無い', before: beforeTotal('structure Plain where\n  one : Nat := 1\nderiving Repr'), change: swap('World', 'where\n', 'where\n  /-- 札 -/\n  plain : Plain := {}\n'), wrong: ['Use', 'Game.Plain'] },
 ];

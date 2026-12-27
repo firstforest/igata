@@ -86,7 +86,7 @@ def typesClosedToGames : List Name := [`Igata.Crowd, `Igata.Ref, `Igata.Crowd.Re
 def opensClosedType (env : Environment) (n : Name) : Bool :=
   typesClosedToGames.contains n.getPrefix && (env.isConstructor n || env.isProjectionFn n || isCasesOnRecursor env n || isRecOnRecursor env n || n.getString! == "rec")
 
-def modulesOfLookAndSound : List Name := [`Igata.Draw, `Igata.Ui, `Igata.Sound]
+def modulesOfLookAndSound : List Name := [`Igata.Draw, `Igata.Ui, `Igata.Sound, `Igata.Music]
 
 def moduleOf? (env : Environment) (n : Name) : Option Name := (env.getModuleIdxFor? n).bind (env.header.moduleNames[·.toNat]?)
 

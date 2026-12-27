@@ -19,3 +19,5 @@ import Igata.Stage
 import Igata.Tuning
 import Igata.Actions
 import Igata.Saves
+import Igata.Music
+import Igata.Plays

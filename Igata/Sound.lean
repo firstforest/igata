@@ -19,6 +19,9 @@ namespace Sound
 def slide (w : Wave) (a b dur : Float) (vol : Float := 0.3) : Sound :=
   [{ wave := w, pitch := [(0, a), (dur, b)], volume := [(0, 0), (0.004, vol), (dur, 0)] }]
 def tone (w : Wave) (hz dur : Float) (vol : Float := 0.3) : Sound := slide w hz hz dur vol
+def held (w : Wave) (hz dur : Float) (vol : Float := 0.3) : Sound :=
+  let edge := min 0.02 (dur / 4)
+  [{ wave := w, pitch := [(0, hz)], volume := [(0, 0), (edge, vol), (dur - edge, vol * 0.8), (dur, 0)] }]
 def later (s : Sound) (sec : Float) : Sound := s.map fun v => { v with delay := v.delay + sec }
 def note (n : Float) : Float := 440 * Float.pow 2 ((n - 69) / 12)
 def arpeggio (w : Wave) (notes : List Float) (step dur : Float) (vol : Float := 0.25) : Sound :=
