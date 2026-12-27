@@ -1,15 +1,10 @@
 import Game.World
 import Game.Actions
+import Game.Palette
 namespace Game
 open Igata Ui
 
 variable [Tuning]
-
-def ink : Color := 0x21332f
-def paper : Color := 0xfaf6e9
-def leaf : Color := 0x2f7d4f
-def water : Color := 0x3d9ad1
-def petal : Color := 0xf07ca3
 
 def twoDigits (n : Nat) : String := if n < 10 then s!"0{n}" else toString n
 def clockText (steps : Nat) : String := s!"{steps / 3600}:{twoDigits (steps / 60 % 60)}.{twoDigits (steps % 60 * 100 / 60)}"
@@ -22,7 +17,7 @@ def card (id : CourseId) (best : Option Best) (focused : Bool) : Ui Empty Unit :
   frame ⟨250, 190⟩ (fill := if focused then leaf else paper) (edge := if focused then ink else leaf) (round := 20) do
     let words := if focused then paper else ink
     column (gap := 14) do
-      text s!"{id.val + 1}" 44 (if focused then 0xffe08a else leaf)
+      text s!"{id.val + 1}" 44 (if focused then pollen else leaf)
       text id.course.name 22 words
       match best with
       | some b =>

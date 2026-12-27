@@ -34,12 +34,4 @@ tuning Tuning where
   zoom : 0.6 .. 2 := 1.2
   /-- 画面が追いつく速さ -/
   follow : 0.02 .. 1 := 0.09
-  /-- 空の色 -/
-  skyColor : color := 0xbfe3e0
-  /-- 土の色 -/
-  soilColor : color := 0x7a5a44
-  /-- 草の色 -/
-  grassColor : color := 0x6fae4f
-  /-- カエルの色 -/
-  frogColor : color := 0x3fa35b
 end Game
