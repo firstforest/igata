@@ -71,20 +71,20 @@ def frame (size : Vec2) (fill edge : Color) (round : Float := 0) (inner : Ui Act
       Draw.box center size edge round (outline := 2)
     .join #[{ look := back, spots := #[] }, (line .down 0 inner).place center] }
 
-private def pressable (spot : Vec2 → Vec2 → Spot Act) (face : Ui Empty Unit) : Ui Act Unit :=
+private def touchable (spot : Vec2 → Vec2 → Spot Act) (face : Ui Empty Unit) : Ui Act Unit :=
   let face := line .down 0 face
   add { size := face.size, place center := { look := (face.place center).look, spots := #[spot center face.size] } }
 
 private def acceptIf (focused : Bool) : UInt32 := if focused then UiKey.accept.bits else 0
 
 def button (act : Act) (face : Ui Empty Unit) (focused : Bool := false) : Ui Act Unit :=
-  pressable (fun center size => { act, keys := acceptIf focused, center, size }) face
+  touchable (fun center size => { act, keys := acceptIf focused, center, size }) face
 
 def shortcut {press : Type} [Shortcuts press] (act : Act) (key : press) (face : Ui Empty Unit) (focused : Bool := false) : Ui Act Unit :=
-  pressable (fun center size => { act, keys := Shortcuts.bits key ||| acceptIf focused, center, size }) face
+  touchable (fun center size => { act, keys := Shortcuts.bits key ||| acceptIf focused, center, size }) face
 
 def anywhere (act : Act) (face : Ui Empty Unit) : Ui Act Unit :=
-  pressable (fun center size => { act, keys := UiKey.accept.bits ||| Input.touch, center, size }) face
+  touchable (fun center size => { act, keys := UiKey.accept.bits ||| Input.touch, center, size }) face
 
 def onMove (act : Dir → Act) (inner : Ui Act Unit) : Ui Act Unit :=
   let inner := line .down 0 inner
@@ -104,7 +104,13 @@ def posed (pose : Pose) (inner : Ui Act Unit) : Ui Act' Unit :=
 
 private def placed (ui : Ui Act Unit) : Placed Act := (line .down 0 ui).place Draw.center
 
-def draw (ui : Ui Act Unit) : Draw Unit := do Draw.screen; ui.placed.look
+private def Spot.pressable (s : Spot Act) : Bool := s.size.x > 0 && s.keys &&& Input.touch == 0
+
+def draw (ui : Ui Act Unit) : Draw Unit := do
+  let { look, spots } := ui.placed
+  Draw.screen
+  look
+  for s in spots do if s.pressable then Draw.pressArea s.center s.size
 
 private def Spot.covers (s : Spot Act) (p : Vec2) : Bool :=
   (p.x - s.center.x).abs < s.size.x / 2 && (p.y - s.center.y).abs < s.size.y / 2

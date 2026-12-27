@@ -60,6 +60,7 @@ def center : Vec2 := ⟨480, 270⟩
 def clear (c : Color) : Draw Unit := put 4 0 0 0 0 0 0 0 c
 def camera (focus : Vec2) (zoom : Float := 1) : Draw Unit := put 3 focus.x focus.y zoom 0 0 0 0 0
 def screen : Draw Unit := camera center
+def pressArea (p size : Vec2) : Draw Unit := put 5 p.x p.y (size.x / 2) (size.y / 2) 0 0 0 0
 def circle (p : Vec2) (r : Float) (c : Color) (outline : Float := 0) : Draw Unit := put 0 p.x p.y r r 0 r outline c
 def box (p size : Vec2) (c : Color) (round : Float := 0) (rot : Float := 0) (outline : Float := 0) : Draw Unit :=
   put 0 p.x p.y (size.x / 2) (size.y / 2) rot round outline c
@@ -77,7 +78,7 @@ private def repose (pose : Pose) (pivot : Vec2) (stop i : Nat) (b : FloatArray) 
     let kind := b.get! i
     let glyphs := if kind == 2 then paddedTo10 (b.get! (i + 4)).toUInt32.toNat else 0
     let next := i + 10 + glyphs
-    if kind == 3 || kind == 4 then repose pose pivot stop next b else
+    if kind == 3 || kind == 4 || kind == 5 then repose pose pivot stop next b else
       let scaled (b : FloatArray) (k : Nat) : FloatArray := b.set! (i + k) (b.get! (i + k) * pose.scale)
       let p := pose.apply pivot ⟨b.get! (i + 1), b.get! (i + 2)⟩
       let b := scaled ((b.set! (i + 1) p.x).set! (i + 2) p.y) 3

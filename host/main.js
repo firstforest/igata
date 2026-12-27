@@ -32,8 +32,8 @@ function drag(e) {
 const release = () => { grip = null; stick.clear(); down.delete('Pointer'); };
 canvas.addEventListener('pointermove', e => { aim(e); drag(e); });
 canvas.addEventListener('pointerdown', e => {
-  grip = { id: e.pointerId, x: e.clientX, y: e.clientY, finger: e.pointerType === 'touch', swiped: false }; canvas.setPointerCapture(e.pointerId);
-  speaker.wakeOnUserGesture(); aim(e); canvas.focus(); down.add('Pointer'); tapped.add('Pointer'); });
+  aim(e); grip = screen.overPressArea(pointer) ? null : { id: e.pointerId, x: e.clientX, y: e.clientY, finger: e.pointerType === 'touch', swiped: false }; canvas.setPointerCapture(e.pointerId);
+  speaker.wakeOnUserGesture(); canvas.focus(); down.add('Pointer'); tapped.add('Pointer'); });
 addEventListener('pointerup', e => { drag(e); release(); }); addEventListener('pointercancel', release);
 function read() { const now = held(session.actions, new Set([...down, ...stick, ...tapped])); tapped.clear(); return { held: now, ...pointer }; }
 
@@ -164,7 +164,7 @@ async function start() {
     canvas.toBlob(b => fetch('/shot', { method: 'POST', headers: { 'content-type': 'image/png' }, body: b })); return;
   }
   if (!alone) {
-    const left = sessionStorage[recordOfThisGame()]; if (left) { const d = JSON.parse(left); if (d.ticks) { session.open({ ...d, tuning: null }); await go(d.ticks); } }
+    const left = sessionStorage[recordOfThisGame()]; if (left) { const d = JSON.parse(left); if (d.ticks && d.actions) { session.open({ ...d, tuning: null }); await go(d.ticks); } }
     setInterval(stash, 2000); addEventListener('pagehide', stash);
     const es = new EventSource('/events');
     es.onmessage = e => { const m = JSON.parse(e.data); if (m.game && m.game !== game) return location.reload(); inOrder(async () => {

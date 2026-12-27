@@ -71,18 +71,20 @@ export class Screen {
     this.buffer = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
     for (let i = 0; i < 4; i++) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 4, gl.FLOAT, false, STRIDE * 4, i * 16); gl.vertexAttribDivisor(i, 1); }
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    this.glyphs = new Glyphs(gl); this.data = new Float32Array(STRIDE * 4096);
+    this.glyphs = new Glyphs(gl); this.data = new Float32Array(STRIDE * 4096); this.pressAreas = [];
   }
+  overPressArea(p) { return this.pressAreas.some(s => Math.abs(p.x - s.x) < s.w && Math.abs(p.y - s.y) < s.h); }
   resize(w, h) { if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; } }
 
   draw(b) {
-    const { gl } = this, scale = this.canvas.width / W; let clear = [0, 0, 0];
+    const { gl } = this, scale = this.canvas.width / W; this.pressAreas = []; let clear = [0, 0, 0];
     let d = this.data, o = 0, cx = W / 2, cy = H / 2, zoom = 1;
     const room = n => { if (o + n * STRIDE > d.length) { const e = new Float32Array(Math.max(d.length * 2, o + n * STRIDE)); e.set(d); this.data = d = e; } };
     for (let i = 0; i < b.length; i += CELL) {
       const kind = b[i], rgb = b[i + 8];
       if (kind === 3) { cx = b[i + 1]; cy = b[i + 2]; zoom = b[i + 3]; continue; }
       if (kind === 4) { clear = [(rgb >>> 16) / 255, (rgb >>> 8 & 255) / 255, (rgb & 255) / 255]; o = 0; continue; }
+      if (kind === 5) { this.pressAreas.push({ x: b[i + 1], y: b[i + 2], w: b[i + 3], h: b[i + 4] }); continue; }
       const x = (b[i + 1] - cx) * zoom + W / 2, y = (b[i + 2] - cy) * zoom + H / 2, r = (rgb >>> 16) / 255, g = (rgb >>> 8 & 255) / 255, bl = (rgb & 255) / 255, a = b[i + 9];
       if (kind === 2) {
         const size = b[i + 3] * zoom, n = b[i + 4], list = []; let w = 0;

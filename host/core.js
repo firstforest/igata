@@ -100,20 +100,20 @@ export class Session {
     const { rt } = this, had = this.values, grown = this.code?.whole === code.whole && this.code.patches.every((p, i) => p === code.patches[i]);
     const running = grown ? this.modules : [], next = [...running];
     for (const url of grown ? code.patches.slice(this.code.patches.length) : [code.whole, ...code.patches]) next.push(await rt.link(await read(url), next));
-    const old = this.game, undo = [];
+    const old = this.game, undo = []; let actions;
     try {
       for (let i = running.length; i < next.length; i++) { if (i) undo.push(rt.takeOver(next.slice(0, i), next[i])); rt.boot(next[i]); }
-      this.game = next[0].own; if (!this.tune(values ?? had)) throw new Error('調整値が範囲の外にあります');
+      this.game = next[0].own; if (!this.tune(values ?? had)) throw new Error('調整値が範囲の外にあります'); actions = readActions(rt.string(this.game.actions()));
     } catch (e) { rt.x.__stack_pointer.value = rt.stack; this.game = old; undo.reverse().forEach(f => f()); throw e; }
-    this.learnActions(); this.game.forgetCues(); this.code = code; this.modules = next;
+    this.adopt(actions); this.game.forgetCues(); this.code = code; this.modules = next;
     const same = !!this.state && fingerprint !== null && fingerprint === this.fingerprint;
     this.fingerprint = fingerprint;
     if (!same) this.restart();
     return same;
   }
 
-  learnActions() {
-    const was = this.actions.map(c => c.name); this.actions = readActions(this.rt.string(this.game.actions()));
+  adopt(actions) {
+    const was = this.actions.map(c => c.name); this.actions = actions;
     if (was.join() !== this.actions.map(c => c.name).join()) this.log = this.log.map(translator(was, this.actions));
   }
 

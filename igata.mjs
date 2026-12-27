@@ -93,9 +93,10 @@ const commands = {
     }, tuning);
   },
   async shot() {
-    const p = await project(), exe = browser(), out = path.resolve(opt.out ?? 'shot.png'), replay = record((await session(p)).actions);
+    const p = await project(), exe = browser(), out = path.resolve(opt.out ?? 'shot.png');
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'igata-')); let child, web;
     try {
+      const replay = record((await session(p)).actions);
       const png = await new Promise((ok, no) => {
         const timer = setTimeout(() => no(new Error('画像を作れませんでした(60秒で打ち切り)')), 60000);
         serve(p, { port: 0, shot: { input: { replay, tick: +(opt.tick ?? replay.ticks) }, done: d => { clearTimeout(timer); ok(d); }, fail(e) { clearTimeout(timer); no(e); } } }).then(w => {

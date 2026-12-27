@@ -1,5 +1,5 @@
 import Lean.Elab.Command
-import Igata.Basic
+import Igata.Stage
 namespace Igata.Model
 open Lean Elab Command Parser Parser.Command
 
@@ -73,7 +73,7 @@ elab_rules : command
           taken := taken.push (signal, n.getId)
         chosen := chosen ++ [source]
       let place := lines.length
-      lines := lines ++ linesOf n.getId.toString (← getDocStringText d).trimAscii.toString chosen
+      lines := lines ++ linesOf n.getId.toString ((labelOf (← getDocStringText d)).replace "\t" " ") chosen
       let c := mkIdent (held.getId ++ n.getId)
       let (type, read) ← match kind with
         | .move => pure (← `(Vec2), ← `(Input.move i $(quote place)))
