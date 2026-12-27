@@ -101,15 +101,25 @@ inductive UiKey
 inductive Holding | began | going
 deriving DecidableEq, Repr
 
+structure OnScreen where
+  x : Float
+  y : Float
+deriving Repr, Inhabited
+
+namespace OnScreen
+def of (v : Vec2) : OnScreen := ⟨v.x, v.y⟩
+def vec (p : OnScreen) : Vec2 := ⟨p.x, p.y⟩
+end OnScreen
+
 inductive Aimed
-  | began (place : Vec2)
-  | going (place : Vec2)
+  | began (place : OnScreen)
+  | going (place : OnScreen)
 deriving Repr
 
 structure Input where
   held : UInt32
   fresh : UInt32
-  pointer : Vec2
+  pointer : OnScreen
   covered : Bool := false
 deriving Repr, Inhabited
 
@@ -137,7 +147,7 @@ def aim (i : Input) (place : Nat) : Option Aimed :=
 
 def bitsOf {α : Type} (bit : α → UInt32) (all : List α) : UInt32 := all.foldl (· ||| bit ·) 0
 
-def clicked (pointer : Vec2) : Input := { held := touch, fresh := touch, pointer }
+def clicked (pointer : OnScreen) : Input := { held := touch, fresh := touch, pointer }
 end Input
 
 def UiKey.bits : UiKey → UInt32
@@ -146,7 +156,7 @@ def UiKey.bits : UiKey → UInt32
 
 def Input.ui (keys : List UiKey) : Input :=
   let bits := bitsOf UiKey.bits keys
-  { held := bits, fresh := bits, pointer := .zero }
+  { held := bits, fresh := bits, pointer := ⟨0, 0⟩ }
 
 class Actions (action : outParam Type) where
   read : Input → action

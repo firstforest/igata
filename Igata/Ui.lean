@@ -114,8 +114,7 @@ private def Spot.pressable (s : Spot Act) : Bool := s.size.x > 0 && s.keys &&& I
 
 def draw (ui : Ui Act Unit) : Draw Unit := do
   let { look, spots, .. } := ui.placed
-  Draw.screen
-  look
+  Draw.through .screen look
   for s in spots do if s.pressable then Draw.pressArea s.center s.size
 
 private def covers (center size p : Vec2) : Bool :=
@@ -123,8 +122,8 @@ private def covers (center size p : Vec2) : Bool :=
 
 private def Placed.pressed (placed : Placed Act) (i : Input) : Option Act :=
   let spot := placed.spots.find? (i.starts ·.keys) <|>
-    if i.starts Input.touch then placed.spots.find? fun s => covers s.center s.size i.pointer else none
-  spot.map fun s => s.act (i.pointer - s.center)
+    if i.starts Input.touch then placed.spots.find? fun s => covers s.center s.size i.pointer.vec else none
+  spot.map fun s => s.act (i.pointer.vec - s.center)
 
 def pressed (ui : Ui Act Unit) (i : Input) : Option Act := ui.placed.pressed i
 
@@ -136,6 +135,6 @@ def receive {action : Type} [Actions action] (ui : Ui Act Unit) (i : Input) : Re
   let placed := ui.placed
   match placed.pressed i with
   | some act => .act act
-  | none => .rest { i with covered := placed.solid.any fun (center, size) => covers center size i.pointer }.withoutScreen
+  | none => .rest { i with covered := placed.solid.any fun (center, size) => covers center size i.pointer.vec }.withoutScreen
 end Ui
 end Igata

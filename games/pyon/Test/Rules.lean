@@ -25,7 +25,15 @@ def laws : Array Law := #[
   { name := "戻る所は、後ろへ下がらない"
     holds before after cues := do
       if let (some a, some b) := (trip? before, trip? after) then
-        unless cues.any (· matches .start) do expect a.home.x ≤ b.home.x }]
+        unless cues.any (· matches .start) do expect a.home.x ≤ b.home.x },
+  { name := "画面は、道の外を映さない"
+    holds _ after _ := do
+      if let some t := trip? after then
+        let seen := after.effects.eye.shown
+        expect seen.corner.x > -0.01
+        expect seen.corner.y > -0.01
+        expect seen.farCorner.x < t.field.size.x + 0.01
+        expect seen.farCorner.y < t.field.size.y + 0.01 }]
 
 def press (toward : Option Side) (jump : Bool) (was : Bool) : Action :=
   { run := ⟨(toward.map Side.sign).getD 0, 0⟩
