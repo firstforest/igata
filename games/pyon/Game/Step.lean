@@ -11,9 +11,11 @@ def stepPhase (p : Phase) (records : Records Best) (i : Input) : Phase × Record
     | some (.act course) => (.playing (c.begin course), records, #[.start])
     | some (.look focus) => (.choosing (c.regard focus), records, if focus = c.focus then #[] else #[.look])
     | none => (.choosing c, records, #[])
-  | .playing p => match p.screen.receive i with
-    | .act .leave => (.choosing p.leave, records, #[.leave])
-    | .rest action => let (outcome, cues) := stepTrip action p.trip; ((p.advance outcome).any, records, cues)
+  | .playing p =>
+    let heard := p.screen.receive i
+    match heard.act with
+    | some .leave => (.choosing p.leave, records, #[.leave])
+    | none => let (outcome, cues) := stepTrip heard.rest p.trip; ((p.advance outcome).any, records, cues)
   | .fainted f => match f.revive with
     | .fainted f => (.fainted f, records, #[])
     | .playing p => (.playing p, records, #[.revive])

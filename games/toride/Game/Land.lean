@@ -58,21 +58,15 @@ private def ground? : Char → Option Ground
   | '.' | 'o' | 'K' => some .grass
   | _ => none
 
-private def spots (map : List (List Char)) (mark : Char) : List (Fin cols × Fin halfRows) :=
-  (List.finRange halfRows).flatMap fun y => (List.finRange cols).filterMap fun x =>
-    if (map[y.val]?.bind (·[x.val]?)) = some mark then some (x, y) else none
+def read (map : List String) : Reading HalfLand := do
+  let chart ← Chart.read cols halfRows map
+  let grounds ← chart.cells ground?
+  let keep ← chart.only 'K' "とりで"
+  let ores := (chart.spots 'o').toArray
+  if h : ores.size = oresPerSide then return { grounds, keep, ores := ⟨ores, h⟩ }
+  else throw (.whole s!"鉱石の印 `o` は{oresPerSide}つ書く。いまは{ores.size}つ")
 
-def read (map : List String) : Option HalfLand := do
-  let map := map.map String.toList
-  guard (map.all (·.length = cols))
-  let grounds ← map.flatten.mapM ground?
-  let [keep] := spots map 'K' | none
-  let ores := (spots map 'o').toArray
-  if h : grounds.toArray.size = cols * halfRows ∧ ores.size = oresPerSide then
-    some { grounds := ⟨grounds.toArray, h.1⟩, keep, ores := ⟨ores, h.2⟩ }
-  else none
-
-def draw (map : List String) (readable : (read map).isSome := by decide +kernel) : HalfLand := (read map).get readable
+def draw (map : List String) (readable : (read map).sound := by read_map) : HalfLand := (read map).get readable
 end HalfLand
 
 def half : HalfLand := .draw [

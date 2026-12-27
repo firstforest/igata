@@ -94,10 +94,9 @@ def set (b : Board) (s : Spot) (c : Cell) : Board := { cells := b.cells.set s.in
 def count (b : Board) (p : Cell → Bool) : Nat := b.cells.toList.countP p
 def balls (b : Board) : Nat := b.count (·.piece?.any Piece.isBall)
 
-def read (map : List String) : Option Board := do
-  guard (map.all (·.length = cols))
-  let cells ← (map.flatMap String.toList).mapM Cell.read
-  if h : cells.toArray.size = cols * rows then some { cells := ⟨cells.toArray, h⟩ } else none
+def read (map : List String) : Reading Board := do
+  let chart ← Chart.read cols rows map
+  return { cells := ← chart.cells Cell.read }
 end Board
 
 /-- 解きかけの盤 -/
@@ -108,5 +107,7 @@ structure Puzzle where
   unsolved : 0 < board.balls
 
 def Puzzle.of? (board : Board) : Option Puzzle := if h : 0 < board.balls then some ⟨board, h⟩ else none
-def Puzzle.read (map : List String) : Option Puzzle := (Board.read map).bind Puzzle.of?
+def Puzzle.read (map : List String) : Reading Puzzle := do
+  let some puzzle := Puzzle.of? (← Board.read map) | throw (.whole "玉の印 `a` か `b` が無い")
+  return puzzle
 end Game

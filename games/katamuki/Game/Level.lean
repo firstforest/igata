@@ -13,7 +13,7 @@ structure Level where
   /-- 始まりの盤 -/
   start : Puzzle
 
-def Level.draw (name : String) (shortest : Pos) (map : List String) (readable : (Puzzle.read map).isSome := by decide +kernel) : Level :=
+def Level.draw (name : String) (shortest : Pos) (map : List String) (readable : (Puzzle.read map).sound := by read_map) : Level :=
   { name, mark := .of map, shortest, start := (Puzzle.read map).get readable }
 
 abbrev levelCount : Nat := 8
