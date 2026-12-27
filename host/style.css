@@ -23,3 +23,4 @@ a { color: var(--mark); } input[type=range] { accent-color: var(--mark); width: 
 #busy { position: absolute; top: 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 4px 12px; }
 body.alone .dev { display: none; }
 @media (max-width: 800px) { body.play { grid-template-columns: 1fr; height: auto; } #stage { height: 56vw; flex: none; } #time { flex-wrap: wrap; } aside { border-left: 0; } }
+@media (max-height: 500px) { body.alone.play { grid-template-columns: 1fr; height: auto; } body.alone #stage { height: 100dvh; flex: none; } }

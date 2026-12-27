@@ -1,6 +1,6 @@
 # Igata
 
-Lean 4で書く、2Dブラウザゲームエンジンです。試作のゲームは、群れと戦う「むれ」(`games/mure/`)と、ターン制のパズル「かたむき」(`games/katamuki/`)です。
+Lean 4で書く、2Dブラウザゲームエンジンです。試作のゲームは、群れと戦う「むれ」(`games/mure/`)と、ターン制のパズル「かたむき」(`games/katamuki/`)、横スクロールアクション「ぴょん」(`games/pyon/`)です。
 
 - **ありえない状態を型で防ぎます。** 死亡中の敵に毒を与えるコードも、消えた敵を狙う弾も、コンパイルが通りません。
 - **図でレビューできます。** 状態と遷移、何が何を持つかの図を、コードから[自動で作ります](games/mure/model.md)。
@@ -90,6 +90,22 @@ host/(ブラウザ)                 描画、音、記録と巻き戻し
 | `Game/Step.lean` | 操作を一手にし、場面を進める |
 | `Game/Paint.lean`、`Game/Screen.lean`、`Game/Look.lean`、`Game/Hear.lean` | 盤の絵、画面、見た目、音 |
 | `Test/Rules.lean` | 筋書き、決まり、面が最短の手数で解けること |
+
+**ゲーム「ぴょん」**(`games/pyon/`)。上から順に読みます。
+
+| 場所 | 役目 |
+|---|---|
+| [`model.md`](games/pyon/model.md) | モデルの図 |
+| `Game/Field.lean` | 地形と動く葉。ぶつかる所と立てる所を求める |
+| `Game/Course.lean` | 道のり。読めない地図と、宙に浮いた虫は型エラーになる |
+| `Game/Traits.lean`、`Game/Frog.lean`、`Game/Bug.lean` | 走る性質、カエルと虫の状態と遷移 |
+| `Game/Phase.lean` | 場面と道の途中。起きたことの一覧 |
+| `Game/Effects.lean`、`Game/World.lean`、`Game/Tuning.lean` | 演出とカメラ、全体、つまみ |
+| `Game/Actions.lean` | 遊びの操作と、割り当てるキーと指の動き |
+| `Game/Move.lean`、`Game/Meet.lean` | 動く、触れる。1ステップの段と、そのつなぎ |
+| `Game/Step.lean` | 場面を進める |
+| `Game/Screen.lean`、`Game/Look.lean`、`Game/Hear.lean` | 画面、見た目、音 |
+| `Test/Rules.lean` | 筋書き、決まり、どの道も池まで行けること |
 
 エディタでは、エンジンはこのフォルダを、ゲームは `games/名前/` を開きます。`lakefile.toml` はエディタだけが使います。
 
