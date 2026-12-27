@@ -1,0 +1,180 @@
+import Game.Hand
+namespace Game
+open Igata
+
+variable [Tuning]
+
+/-- 敵から見える物 -/
+structure Sight (names : Array Nat) where
+  clock : Nat
+  hero : Hero
+  bodies : Crowd names (Body names)
+  ground : Ground names
+
+def Sight.stoneFor (s : @& Sight names) (p : Body.Prowling names) : Option (Ref names) :=
+  let stones := (s.ground.around 170 p.pos).filter fun x => !x.isFoe && x.weight ≤ 2 && !x.isBarrel
+  (Ground.nearestBy stones p.pos).map (·.body)
+
+def Sight.blowOf (s : @& Sight names) (species : Species) (distance : Float) : Option (Blow × Pos) :=
+  match species with
+  | .slime | .goblin => none
+  | .orc => if distance < 210 then some (.dash, 36) else none
+  | .golem => if distance < 105 then some (.stomp, 44) else none
+  | .dragon =>
+    if distance < 125 then some (.stomp, 40)
+    else if distance < 250 && s.clock / 240 % 2 = 0 then some (.breath, 40)
+    else if distance < 360 then some (.dash, 40) else none
+
+def Blow.lasting : Blow → Pos | .dash => 26 | .stomp => 16 | .breath => 60
+
+def Sight.kicked (s : @& Sight names) (p : Body.Prowling names) : Option (Ref names) :=
+  match p.mind with
+  | .fetch f => match s.bodies.get f.stone with
+    | .lying l => if Vec2.dist p.pos s.hero.pos ≥ 60 && Vec2.dist p.pos l.pos < p.species.radius + l.thing.radius + 7 then some f.stone else none
+    | _ => none
+  | _ => none
+
+def Sight.think (s : @& Sight names) (p : Body.Prowling names) : Mind names :=
+  let gap := Vec2.dist p.pos s.hero.pos
+  let aim := (s.hero.pos - p.pos).unit
+  match p.mind with
+  | .idle i => if gap < p.species.sight then .chase i.notice else .idle i
+  | .chase c =>
+    if gap > p.species.sight * 1.7 then .idle c.lose
+    else if c.calm > 0 then .chase c.wait
+    else match s.blowOf p.species gap with
+      | some (blow, left) => .windup (c.ready blow aim left)
+      | none => if p.species = .goblin && gap > 90 then
+          match s.stoneFor p with | some stone => .fetch (c.spot stone) | none => .chase c
+        else .chase c
+  | .fetch f => if (s.kicked p).isSome then .chase f.kick else match s.bodies.get f.stone with
+    | .lying l => if gap < 60 || Vec2.dist p.pos l.pos > 260 then .chase f.giveUp else .fetch f
+    | _ => .chase f.giveUp
+  | .windup w => (w.charge w.blow.lasting).any
+  | .attack a => a.press.any
+  | .dazed d => d.recover.any
+
+def Sight.stride (s : @& Sight names) (r : Ref names) (p : Body.Prowling names) : Vec2 :=
+  let gap := Vec2.dist p.pos s.hero.pos
+  let to := (s.hero.pos - p.pos).unit
+  let pace := p.species.pace * foeSpeed.val
+  match p.mind with
+  | .idle _ =>
+    let turn := s.clock / 130 + r.name * 3
+    if turn % 2 = 0 then .zero else Vec2.polar (pace * 0.35) (turn.fastFloat * 1.9)
+  | .chase _ =>
+    if gap < p.species.radius + s.hero.level.radius then .zero else
+      let side : Vec2 := if p.species = .goblin && gap > 80 then Vec2.mk (-to.y) to.x * (if r.name % 2 = 0 then 0.8 else -0.8) else .zero
+      (to + side).unit * pace
+  | .fetch f => match s.bodies.get f.stone with
+    | .lying l => (l.pos - p.pos).unit * pace
+    | _ => .zero
+  | .windup w => if w.blow = .dash then w.aim * (-0.4 : Float) else .zero
+  | .attack a => if a.blow = .dash then a.aim * (if p.species = .dragon then 7.5 else 6.2) else .zero
+  | .dazed _ => .zero
+
+def Ground.clear (ground : @& Ground bodies) (radius : Float) (before after : Vec2) : Vec2 :=
+  let blockers := (ground.around radius after).filter (·.kind.blocks)
+  stayingOut radius before (blockers.foldl (fun p s => pushOut p s.pos (radius + s.radius)) after)
+
+def Ground.shoulder (ground : @& Ground bodies) (self : Ref bodies) (p : Body.Prowling bodies) : Vec2 :=
+  let others := (ground.around p.species.radius p.pos).filter fun s => s.isFoe && s.body != self
+  others.foldl (init := .zero) fun sum s =>
+    let away := p.pos - s.pos
+    let away := if away.len2 < 0.01 then Vec2.polar 1 self.name.fastFloat else away.unit
+    sum + away * (p.species.radius + s.radius - Vec2.dist p.pos s.pos)
+
+/-- 1つの体が動いた結果 -/
+structure Moved (names : Array Nat) where
+  body : Body names
+  landed : Array (Target names × Hit) := #[]
+  stomp : Option Blast := none
+  flame : Option Flame := none
+  thud : Option Vec2 := none
+  coming : Option Blast := none
+  slipped : Bool := false
+
+def Sight.prowl (s : @& Sight names) (r : Ref names) (p : Body.Prowling names) : Moved names :=
+  let after := p.pos + s.stride r p + p.carried + s.ground.shoulder r p * push.val
+  let stomp : Option Blast := match p.mind with
+    | .windup w => if w.blow = .stomp && w.left.val = 1 then some { pos := p.pos, reach := p.species.stompReach, power := p.species.bite } else none
+    | _ => none
+  let flame : Option Flame := match p.mind with
+    | .attack a => if a.blow = .breath then some { pos := p.pos + a.aim * p.species.radius, aim := a.aim } else none
+    | _ => none
+  { body := .prowling (p.walk (s.think p) (s.ground.clear p.species.radius p.pos after)), stomp, flame }
+
+def powerOf (weight : Nat) : Nat := 2 ^ (weight + 1)
+def Body.Flying.pierces (f : Body.Flying names) : Nat :=
+  match f.kind, f.weight with
+  | .thing .barrel, _ | _, 0 | _, 1 => 1
+  | _, 2 => 2 | _, 3 => 3 | _, 4 => 5 | _, _ => 8
+
+def Kind.sweep : Kind → Float
+  | .thing .tree => 48
+  | .thing .branch => 20
+  | .thing .hut => 44
+  | kind => kind.radius
+
+def Body.Flying.blow (f : Body.Flying names) : Hit :=
+  let force := match f.kind with | .thing .rock => 15 | _ => 5 + 2 * f.weight.fastFloat
+  { power := powerOf f.weight, push := .of (f.speed.unit * force) }
+
+def tooTallFor (f : Body.Flying names) (at_ : Vec2) (s : Stander names) : Bool :=
+  !s.isFoe && s.weight ≥ 3 && s.weight ≥ f.weight && (s.pos - at_).x * f.speed.x + (s.pos - at_).y * f.speed.y > 0
+
+def Sight.settle (_s : @& Sight names) (f : Body.Flying names) : Moved names :=
+  let pain := match f.flight, f.kind with
+    | .kicked, _ => 0
+    | .thrown, .foe _ => powerOf f.weight
+    | .thrown, .thing _ => 1
+  { body := (f.land pain).any, thud := some f.pos
+    coming := match f.flight, f.kind with
+      | .thrown, .thing .tower => some { pos := f.pos, reach := 120, power := 32 }
+      | _, _ => none }
+
+def Sight.soar (s : @& Sight names) (f : Body.Flying names) : Moved names :=
+  let ahead := f.pos + f.speed
+  let blocked := (Spot.under ahead).isCliff || (s.ground.around 6 ahead).any (tooTallFor f ahead)
+  let pos := if blocked then f.pos else stayingOut (min f.kind.radius 20) f.pos ahead
+  let left := f.left.pred?
+  match f.flight with
+  | .kicked =>
+    let struck := Vec2.dist pos s.hero.pos < f.kind.radius + s.hero.level.radius
+    let landed : Array (Target names × Hit) := if struck then #[(.hero, { power := f.weight, push := .of (f.speed.unit * (4 : Float)) })] else #[]
+    let f := f.soar f.left pos f.speed #[]
+    match left with
+    | some left => if struck || blocked then { s.settle f with landed } else { body := .flying (f.soar left pos f.speed #[]), landed }
+    | none => { s.settle f with landed }
+  | .thrown =>
+    let room := f.pierces - f.struck.size
+    let struck := ((s.ground.around f.kind.sweep pos).filter fun x => x.feels && !f.struck.contains x.body).extract 0 room |>.map (·.body)
+    let landed := struck.map fun r => (Target.body r, f.blow)
+    let speed := if rolling f.kind > 0 && f.left.val = rolling f.kind then f.speed * (0.45 : Float) else f.speed
+    match left with
+    | some left => if blocked || struck.size ≥ room then { s.settle (f.soar left pos speed struck) with landed } else { body := .flying (f.soar left pos speed struck), landed }
+    | none => { s.settle (f.soar f.left pos speed struck) with landed }
+
+def besideHero (hero : Hero) (kind : Kind) : Vec2 := hero.pos + hero.facing * (hero.level.radius + kind.radius + 14)
+
+def Sight.moveBody (s : @& Sight names) (kicked : Array (Ref names)) (r : Ref names) : Body names → Moved names
+  | .prowling p => s.prowl r p
+  | .flying f => s.soar f
+  | .held h => match h.struggle (stayingOut h.cargo.kind.radius s.hero.pos (besideHero s.hero h.cargo.kind)) with
+    | .held h => { body := .held h }
+    | .prowling p => { body := .prowling p, slipped := true }
+  | .lying l => if kicked.contains r then { body := .flying (l.kick ((s.hero.pos - l.pos).unit * (6.5 : Float))) } else { body := .lying l }
+  | .broken b => { body := .broken b }
+
+/-- 動く -/
+stage move (b : @& Battle) (ground : Ground b.names) (h : Handled b.names) : Scene b.names :=
+  let hero := h.hero
+  let hero := hero.moveTo (ground.clear hero.level.radius hero.pos (hero.pos + h.step + hero.carried))
+  let sight : Sight b.names := { clock := b.clock, hero, bodies := h.bodies, ground }
+  let kicked := h.bodies.filterMap fun | .prowling p => sight.kicked p | _ => none
+  let moved := h.bodies.mapRef (sight.moveBody kicked)
+  { hero, ground, bodies := moved.map (·.body), blasts := b.blasts
+    landed := (moved.filterMap fun m => if m.landed.isEmpty then none else some m.landed).flatten
+    stomps := moved.filterMap (·.stomp), flames := moved.filterMap (·.flame), thuds := moved.filterMap (·.thud), coming := moved.filterMap (·.coming)
+    slipped := moved.any (·.slipped), kicked := !kicked.isEmpty }
+end Game

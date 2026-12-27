@@ -1,0 +1,222 @@
+import Game.Land
+import Game.Traits
+namespace Game
+open Igata
+
+/-- 攻め方 -/
+inductive Blow
+  /-- 突進 -/
+  | dash
+  /-- 足踏み -/
+  | stomp
+  /-- 炎 -/
+  | breath
+deriving DecidableEq
+
+/-- 敵の考え -/
+machine Mind (bodies : Array Nat) where
+  /-- うろつく -/
+  state Idle
+  /-- 追う -/
+  state Chase where
+    /-- 次に攻めるまで -/
+    calm : Nat
+  /-- 石を蹴りに行く -/
+  state Fetch where
+    /-- 狙う石 -/
+    stone : Ref bodies, lost => Chase { calm := 30 }
+  /-- 構える -/
+  state Windup has Timed where
+    /-- 攻め方 -/
+    blow : Blow
+    /-- 向き -/
+    aim : Vec2
+  /-- 攻める -/
+  state Attack has Timed where
+    /-- 攻め方 -/
+    blow : Blow
+    /-- 向き -/
+    aim : Vec2
+  /-- 目を回す -/
+  state Dazed has Timed
+  /-- 現れる -/
+  entry wake : Idle := {}
+  /-- 投げられて目を回す -/
+  entry stun (left : Pos) : Dazed := { left }
+  /-- 気づく -/
+  transition notice (_i : Idle) : Chase := { calm := 40 }
+  /-- 間を計る -/
+  transition wait (c : Chase) : Chase := { calm := c.calm - 1 }
+  /-- 見失う -/
+  transition lose (_c : Chase) : Idle := {}
+  /-- 石を見つける -/
+  transition spot (_c : Chase) (stone : Ref bodies) : Fetch := { stone }
+  /-- 蹴った -/
+  transition kick (_f : Fetch) : Chase := { calm := 150 }
+  /-- あきらめる -/
+  transition giveUp (_f : Fetch) : Chase := { calm := 60 }
+  /-- 間合いに入った -/
+  transition ready (_c : Chase) (blow : Blow) (aim : Vec2) (left : Pos) : Windup := { blow, aim, left }
+  /-- 力をためる -/
+  transition charge (w : Windup) (lasting : Pos) : Windup | Attack :=
+    match w.tick with
+    | some w => .windup w
+    | none => .attack { blow := w.blow, aim := w.aim, left := lasting }
+  /-- 攻め続ける -/
+  transition press (a : Attack) : Attack | Dazed :=
+    match a.tick with
+    | some a => .attack a
+    | none => .dazed { left := 50 }
+  /-- 立ち直る -/
+  transition recover (d : Dazed) : Dazed | Chase :=
+    match d.tick with
+    | some d => .dazed d
+    | none => .chase { calm := 50 }
+
+def Mind.startled : Mind bodies → Mind bodies | .idle i => .chase i.notice | mind => mind
+
+def Species.heft (s : Species) (h : Health) : Nat := if h.weak then max 1 (s.weight - 1) else s.weight
+
+theorem Species.lighterWhenHurt (s : Species) (a b : Health) (same : a.max = b.max) (less : b.now.val ≤ a.now.val) : s.heft b ≤ s.heft a := by
+  have : 1 ≤ s.weight := by cases s <;> decide
+  have := congrArg Subtype.val same
+  unfold heft; split <;> split <;> simp only [Health.weak] at * <;> omega
+
+/-- 掴めた重さ -/
+structure Load where
+  /-- 重さ -/
+  weight : Nat
+  /-- 掴んだ時のレベル -/
+  grip : Level
+  /-- 重さがレベル以下 -/
+  light : weight ≤ grip.val
+
+/-- 手の中の物 -/
+inductive Cargo
+  /-- もがく敵 -/
+  | foe (species : Species) (patience : Pos)
+  /-- 物 -/
+  | thing (thing : Thing)
+
+def Cargo.kind : Cargo → Kind | .foe s _ => .foe s | .thing t => .thing t
+
+/-- 飛び方 -/
+inductive Flight
+  /-- 投げた -/
+  | thrown
+  /-- 蹴られた -/
+  | kicked
+
+/-- 壊れた跡 -/
+structure Wreck has Located where
+  /-- 種類 -/
+  kind : Kind
+  /-- 生えた所 -/
+  seed : Option SeedId
+
+/-- 体 -/
+machine Body (bodies : Array Nat) where
+  /-- 歩いている -/
+  state Prowling has Located, Living, Pushable where
+    /-- 種類 -/
+    species : Species
+    /-- 考え -/
+    mind : Mind bodies
+    /-- 生えた所 -/
+    seed : Option SeedId
+  /-- 置いてある -/
+  state Lying has Located, Living where
+    /-- 種類 -/
+    thing : Thing
+    /-- 生えた所 -/
+    seed : Option SeedId
+  /-- 持たれている -/
+  state Held has Living where
+    /-- 中身 -/
+    cargo : Cargo
+    /-- 掴めた重さ -/
+    load : Load
+    /-- 生えた所 -/
+    seed : Option SeedId
+  /-- 飛んでいる -/
+  state Flying has Located, Living, Timed where
+    /-- 種類 -/
+    kind : Kind
+    /-- 飛び方 -/
+    flight : Flight
+    /-- 勢い -/
+    speed : Vec2
+    /-- 重さ -/
+    weight : Nat
+    /-- 当たった相手 -/
+    struck : Array (Ref bodies), lost => forget
+    /-- 生えた所 -/
+    seed : Option SeedId
+  /-- 壊れた -/
+  state Broken where
+    /-- 跡 -/
+    wreck : Wreck
+  /-- 敵が現れる -/
+  entry spawn (pos : Vec2) (species : Species) (seed : Option SeedId) : Prowling :=
+    { pos, species, seed, health := .full species.health, mind := .idle .wake, drift := .zero }
+  /-- 物が生える -/
+  entry grow (pos : Vec2) (thing : Thing) (seed : Option SeedId) : Lying :=
+    { pos, thing, seed, health := .full thing.throws }
+  /-- 考えて歩く -/
+  transition walk (p : Prowling) (mind : Mind bodies) (pos : Vec2) : Prowling := { p with mind, pos }
+  /-- 傷を受ける -/
+  transition suffer (p : Prowling) (hit : Hit) : Prowling | Broken :=
+    match withstand p hit with
+    | some p => .prowling { p with mind := if hit.power > 0 then p.mind.startled else p.mind }
+    | none => .broken { wreck := { pos := p.pos, kind := .foe p.species, seed := p.seed } }
+  /-- 敵が掴まれる -/
+  transition seize (p : Prowling) (grip : Level) (light : p.species.heft p.health ≤ grip.val) : Held :=
+    { cargo := .foe p.species (.add 1 (p.species.patience + 60 * (grip.val - p.species.heft p.health)))
+      health := p.health, seed := p.seed, load := ⟨p.species.heft p.health, grip, light⟩ }
+  /-- 物が持ち上がる -/
+  transition lift (l : Lying) (grip : Level) (light : l.thing.weight ≤ grip.val) : Held :=
+    { cargo := .thing l.thing, health := l.health, seed := l.seed, load := ⟨l.thing.weight, grip, light⟩ }
+  /-- 蹴られる -/
+  transition kick (l : Lying) (speed : Vec2) : Flying :=
+    { pos := l.pos, kind := .thing l.thing, health := l.health, seed := l.seed, flight := .kicked, speed, weight := l.thing.weight, struck := #[], left := 60 }
+  /-- 誘爆する -/
+  transition shatter (l : Lying) : Broken := { wreck := { pos := l.pos, kind := .thing l.thing, seed := l.seed } }
+  /-- もがく -/
+  transition struggle (h : Held) (hero : Vec2) : Held | Prowling :=
+    match h.cargo with
+    | .thing _ => .held h
+    | .foe species patience => match patience.pred? with
+      | some patience => .held { h with cargo := .foe species patience }
+      | none => .prowling { pos := hero, species, health := h.health, seed := h.seed, mind := .chase (Mind.Idle.notice .wake), drift := .zero }
+  /-- 投げられる -/
+  transition throw (h : Held) (pos speed : Vec2) (left : Pos) : Flying :=
+    { pos, kind := h.cargo.kind, health := h.health, seed := h.seed, flight := .thrown, speed, weight := h.load.weight, struck := #[], left }
+  /-- 飛び続ける -/
+  transition soar (f : Flying) (left : Pos) (pos speed : Vec2) (struck : Array (Ref bodies)) : Flying :=
+    { f with left, pos, speed, struck := f.struck ++ struck }
+  /-- 落ちる -/
+  transition land (f : Flying) (pain : Nat) : Prowling | Lying | Broken :=
+    match f.endure pain with
+    | none => .broken { wreck := { pos := f.pos, kind := f.kind, seed := f.seed } }
+    | some f => match f.kind with
+      | .foe species => .prowling { pos := f.pos, species, health := f.health, seed := f.seed, mind := .dazed (.stun 45), drift := .zero }
+      | .thing thing => .lying { pos := f.pos, thing, health := f.health, seed := f.seed }
+
+def Body.held? : Body bodies → Option (Body.Held bodies) | .held h => some h | _ => none
+def Body.seed : Body bodies → Option SeedId
+  | .prowling p => p.seed | .lying l => l.seed | .held h => h.seed | .flying f => f.seed | .broken b => b.wreck.seed
+
+/-- 置く体 -/
+structure Plant has Located where
+  /-- 種類 -/
+  kind : Kind
+  /-- 生えた所 -/
+  seed : Option SeedId := none
+
+def Plant.body (p : Plant) : Body bodies :=
+  match p.kind with
+  | .foe species => .prowling (.spawn p.pos species p.seed)
+  | .thing thing => .lying (.grow p.pos thing p.seed)
+
+def SeedId.plant (id : SeedId) : Plant := { pos := id.seed.spot.center, kind := id.seed.kind, seed := some id }
+end Game
