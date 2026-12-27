@@ -45,7 +45,7 @@ canvas.addEventListener('pointermove', e => { if (leading === null || leading ==
 canvas.addEventListener('pointerdown', e => {
   aim(e); canvas.setPointerCapture(e.pointerId); speaker.wakeOnUserGesture(); canvas.focus();
   if (e.pointerType === 'mouse') { pushed = 0; followButtons(e); } else press.Pointer(e); });
-addEventListener('click', e => { const byPointer = e.detail > 0; if (byPointer && e.target.closest('button, a, input[type=color]')) canvas.focus(); });
+addEventListener('click', e => { const byPointer = e.detail > 0; if (byPointer && e.target.closest('button, a, input[type=color]')) canvas.focus({ preventScroll: true }); });
 canvas.addEventListener('contextmenu', e => { if (session?.actions.some(a => a.signals.includes('RightButton'))) e.preventDefault(); });
 addEventListener('pointerup', e => { drag(e); release(e); }); addEventListener('pointercancel', release);
 function read() {
