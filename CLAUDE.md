@@ -14,14 +14,14 @@ Lean 4で書く、自分用の2Dブラウザゲームエンジン。始め方と
 
 - 依存はゲームからエンジンへの一方向だけ。エンジンは、特定のゲームの型、ファイル、名前を知らない。`check` が見張る。
 - ゲームごとの事情でエンジンを変えない。2つ以上のゲームで要る物だけを移す。
-- ゲームのモデル(`games/mure/` なら `Traits`、`Enemy`、`Hero`、`World`、`Tuning`)は、進行、見た目、音、画面側に依存しない。`check` が見張る。
+- ゲームのモデル(`games/mure/` なら `Traits`、`Enemy`、`Hero`、`Phase`、`Effects`、`World`、`Tuning`)は、進行、見た目、音、画面側に依存しない。`check` が見張る。
 - 進行(`Step`)は純粋な計算。時計にも画面にも触れず、乱数は `Rand` だけを使う。同じ種と入力なら、必ず同じ結果になる。
 - 見た目(`Look`)と音(`Hear`)は、一覧を返すだけで状態を変えない。
 - 状態は `machine`、種類をまたぐ性質は `trait` で書く。状態を作るのは `entry` と `transition` だけ。`check` が見張る。
 - 1ステップは、`stage` で書いた段を `flow` に並べて作る。段は、引数で受け取った物だけを読む。順と受け渡しは `check` が見張る。
 - 当てる物は `system … in strike` に、種類をまたいで受ける規則は `Victim` と `withstand` に足す。書き方は[docs/step.md](docs/step.md)。
 - 押せる画面は `Ui 操作` の値で書き、描画と判定を同じ値から作る。座標で判定しない。書き方は[docs/ui.md](docs/ui.md)。
-- 見た目だけの動きは、経過から見え方を返す `Motion` か `Change` で書く。モデルに持つのは経過だけ。書き方は[docs/motion.md](docs/motion.md)。
+- 見た目だけの動きは、経過から見え方を返す `Motion` か `Change` で書く。経過は演出(`Effects`)が持ち、`Battle` と規則には置かない。書き方は[docs/motion.md](docs/motion.md)。
 - 速さのための配列や番号は `Igata/` の中に隠し、`Crowd` と `Ref` の型を通して使う。`check` が見張る。
 - 型エラーを `sorry`、`partial` への逃げ、`!` 付きの取り出し、既定値で黙らせない。型かモデルを直す。既定値のほかは `check` が見張る。
 

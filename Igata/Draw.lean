@@ -9,6 +9,7 @@ deriving Repr, Inhabited
 
 namespace Pose
 def still : Pose := {}
+def unseen : Pose := { alpha := 0 }
 instance : Append Pose := ⟨fun a b => { shift := a.shift + b.shift, scale := a.scale * b.scale, alpha := a.alpha * b.alpha }⟩
 def hidden (p : Pose) : Bool := p.alpha ≤ 0 || p.scale ≤ 0
 @[inline] def apply (pose : Pose) (pivot p : Vec2) : Vec2 := pivot + (p - pivot) * pose.scale + pose.shift
@@ -28,7 +29,6 @@ structure Change where
 structure Motion where
   private mk ::
   private seen : Nat → Pose
-  private length : Nat
 
 namespace Change
 def slide (start goal : Vec2) : Change := ⟨fun t => { shift := Vec2.mix start goal t }⟩
@@ -37,15 +37,14 @@ def fade (start goal : Float) : Change := ⟨fun t => { alpha := start + (goal -
 instance : Append Change := ⟨fun a b => ⟨fun t => a.reached t ++ b.reached t⟩⟩
 
 def over (c : Change) (steps : Nat) (ease : Ease := .steady) : Motion :=
-  { seen := fun age => c.reached (if age < steps then ease.bend (age.fastFloat / steps.fastFloat) else 1), length := steps }
+  { seen := fun age => c.reached (if age < steps then ease.bend (age.fastFloat / steps.fastFloat) else 1) }
 def during (c : Change) (age : Fin n) (ease : Ease := .steady) : Pose := c.reached (ease.bend (age.val.fastFloat / n.fastFloat))
 end Change
 
 namespace Motion
-def after (m : Motion) (steps : Nat) : Motion := { seen := fun age => m.seen (age - steps), length := m.length + steps }
-instance : Append Motion := ⟨fun a b => { seen := fun age => a.seen age ++ b.seen age, length := max a.length b.length }⟩
+def after (m : Motion) (steps : Nat) : Motion := { seen := fun age => m.seen (age - steps) }
+instance : Append Motion := ⟨fun a b => { seen := fun age => a.seen age ++ b.seen age }⟩
 def pose (m : Motion) (age : Nat) : Pose := m.seen age
-def settled (m : Motion) (age : Nat) : Bool := m.length ≤ age
 end Motion
 
 abbrev Draw := StateM FloatArray

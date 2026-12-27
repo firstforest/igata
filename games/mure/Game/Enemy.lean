@@ -84,17 +84,13 @@ machine Enemy where
   state Alive has Located, Living, Poisonable, Freezable, Burnable, Pushable where
     /-- 種類 -/
     body : Body
-    /-- 被弾の光 -/
-    flash : Nat
-  /-- 死亡演出 -/
-  state Dying has Located where
+  /-- 倒れた -/
+  state Fallen has Located where
     /-- 倒れた種類 -/
     was : Body
-    /-- 倒れてから -/
-    age : Fin 16
   /-- 現れる -/
   entry spawn (pos : Vec2) (body : Body) (hp : Pos) : Alive :=
-    { pos, body, health := .full hp, poison := none, frost := none, burn := none, drift := .zero, flash := 0 }
+    { pos, body, health := .full hp, poison := none, frost := none, burn := none, drift := .zero }
   /-- 考える -/
   transition think (e : Alive) (hero : Vec2) : Alive :=
     if e.frozen then e else
@@ -114,15 +110,10 @@ machine Enemy where
       { e with body := .spitter spit }
     | _ => e
   /-- 傷と毒を受ける -/
-  transition suffer (e : Alive) (hit : Hit) (clock : Nat) : Alive | Dying :=
+  transition suffer (e : Alive) (hit : Hit) (clock : Nat) : Alive | Fallen :=
     match withstand e hit clock with
-    | none => .dying { pos := e.pos, was := e.body, age := 0 }
-    | some e => .alive { e with flash := if hit.power > 0 then 5 else e.flash - 1 }
-  /-- 消えていく -/
-  transition fade (d : Dying) : Dying | gone :=
-    match d.age.next? with
-    | some age => .dying { d with age }
-    | none => .gone
+    | none => .fallen { pos := e.pos, was := e.body }
+    | some e => .alive e
 
 def Enemy.Alive.spewing (e : Enemy.Alive) : Option Vec2 :=
   match e.body with

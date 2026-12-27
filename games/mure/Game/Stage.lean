@@ -1,4 +1,4 @@
-import Game.World
+import Game.Phase
 namespace Game
 open Igata
 
@@ -75,9 +75,9 @@ structure Everyone (names : Array Nat) where
   | .hero => e.hero
 
 structure Toll (names : Array Nat) where
-  foes : Crowd.Sifted names Enemy.Alive Enemy.Dying
+  foes : Crowd.Sifted names Enemy.Alive Enemy.Fallen
   hero : Option Hero
-  pops : Array Pop
+  blows : Array Blow
 
 structure Settled where
   battle : Battle

@@ -35,7 +35,7 @@ Lean 4で書く、2Dブラウザゲームエンジンです。試作のゲーム
 | 画面右のつまみ | その場で変わる |
 | `Game/Look.lean` の `"ちからつきた"` | 見た目だけ変わる |
 | `Game/Settle.lean` の `d < 18` を `d < 60` に | 石を遠くで拾える |
-| `Game/Settle.lean` の `.leave d` を `.stay d` に | 倒れた敵を群れに残せず、型エラーになる |
+| `Game/Settle.lean` の `.leave f` を `.stay f` に | 倒れた敵を群れに残せず、型エラーになる |
 
 「くり返す」は、直近3秒の操作を新しいコードで再生し続けます。
 
@@ -64,7 +64,9 @@ host/(ブラウザ)                 描画、音、記録と巻き戻し
 | [`model.md`](games/mure/model.md) | モデルの図。画面では `/model.html` |
 | `Game/Traits.lean` | 種類をまたぐ規則 |
 | `Game/Enemy.lean`、`Game/Hero.lean` | 敵と主人公の状態と遷移 |
-| `Game/World.lean` | 全体が何を持つか |
+| `Game/Phase.lean` | 場面と戦いが何を持つか。起きたことの一覧 |
+| `Game/Effects.lean` | 演出の状態。起きたことから作る |
+| `Game/World.lean` | 場面と演出を合わせた全体 |
 | `Game/Tuning.lean` | つまみで動かす値 |
 | `Game/Stage.lean` | 1ステップの中で受け渡す物 |
 | `Game/Move.lean`、`Game/Strike.lean`、`Game/Settle.lean` | 動く、当てる、受けて入れ替わる |

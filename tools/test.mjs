@@ -4,7 +4,7 @@ import { root } from './build.mjs';
 import { inGame, inRoot } from './games.mjs';
 import { Runtime, Session, tuningValues } from '../host/core.js';
 
-const DIRECTIONS = 4, BUTTONS = 9, HOLD_DIRECTION = 0.35, TAP_OTHERS = 0.03;
+const DIRECTIONS = 4, BUTTONS = 10, HOLD_DIRECTION = 0.35, TAP_OTHERS = 0.03;
 
 function* fumble(seed) {
   let s = Math.imul(seed, 0x9E3779B1) >>> 0;

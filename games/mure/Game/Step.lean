@@ -1,3 +1,4 @@
+import Game.World
 import Game.Move
 import Game.Settle
 import Game.Screen
@@ -12,14 +13,19 @@ stage judge (toll : @& Toll names) (settled : @& Settled) : Rand Outcome := do
   if toll.hero.isNone then return .dead b
   if b.hero.xp < b.hero.xpToNext then return .ongoing b
   let hero := { b.hero with xp := b.hero.xp - b.hero.xpToNext, level := b.hero.level.add 1 }
-  return .levelUp { b with hero } (← Offers.draw)
+  return .levelUp { b with hero } (← Offers.draw) (.add 1 (dealSteps.nat - 1))
 
 /-- 知らせる -/
 stage signal (s : @& Scene names) (toll : @& Toll names) (settled : @& Settled) (o : @& Outcome) : Array Cue :=
   let gained := settled.battle.hero.xp > s.hero.xp
   let hurt := toll.hero.any fun h => h.health.now.val < s.hero.health.now.val
   let when (b : Bool) (c : Cue) : Array Cue := if b then #[c] else #[]
-  when s.fired .shoot ++ when (s.props.globs.any (·.left.val == 150)) .spit ++ when (s.thunderPath.size > 0) .thunder ++ when s.waveReach.isSome .wave ++ when (s.bursts.size > 0) .burst ++ when (toll.pops.size > 0) .hit ++ when (toll.foes.left.size > 0) .kill ++ when gained .pickup ++ when hurt .hurt
+  let each {α : Type} (xs : Array α) (c : Array α → Cue) : Array Cue := if xs.isEmpty then #[] else #[c xs]
+  let menders := s.foes.filterMap fun e => if e.mending s.clock then some e.pos else none
+  when s.fired .shoot ++ when (s.props.globs.any (·.left.val == 150)) .spit
+    ++ each (s.thunderPath.map fun r => (s.foes.get r).pos) (.thunder <| #[s.hero.pos] ++ ·) ++ s.waveReach.toArray.map (.wave s.hero.pos)
+    ++ each s.bursts .burst ++ each menders .mend ++ each toll.blows .hit ++ each toll.foes.left .kill
+    ++ when gained .pickup ++ when hurt .hurt
     ++ match o with | .ongoing _ => #[] | .levelUp .. => #[.levelUp] | .dead _ => #[.dead]
 
 /-- 1ステップ -/
@@ -34,15 +40,17 @@ def stepPhase (p : Phase) (i : Input) : Rand (Phase × Array Cue) := do
   | .playing s =>
     let (o, cues) ← stepBattle i s.battle
     return ((s.advance o).any, cues)
+  | .dealing s => return (s.deal.any, #[])
   | .choosing s => return match s.screen.pressed i with
-    | some pick => (.playing (s.choose pick), #[.choose])
-    | none => (.choosing s.ponder, #[])
-  | .over s => return if i.pressed .confirm || i.pressed .fire then (.title s.retry, #[]) else (.over s, #[])
+    | some (.act pick) => (.playing (s.choose pick), #[.choose])
+    | some (.look view) => (.choosing (s.regard view), #[])
+    | none => (.choosing s, #[])
+  | .over s => return if i.pressed .confirm || i.pressed .fire || i.pressed .click then (.title s.retry, #[]) else (.over s, #[])
 
-@[export game_init] def init (seed : UInt32) : World := { rng := ⟨seed⟩, phase := .title .boot }
+@[export game_init] def init (seed : UInt32) : World := { rng := ⟨seed⟩, phase := .title .boot, effects := {} }
 
 @[export game_step] def step [Tuning] (w : World) (i : Input) : World × Array Cue :=
-  let { rng, phase } := w
+  let { rng, phase, effects } := w
   let ((phase, cues), rng) := stepPhase phase i rng
-  ({ rng, phase }, cues)
+  ({ rng, effects := effects.next phase cues, phase }, cues)
 end Game

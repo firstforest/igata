@@ -20,8 +20,12 @@ structure Ui.Part (Act : Type) where
 
 abbrev Ui (Act : Type) := StateM (Array (Ui.Part Act))
 
+inductive Ui.Answer (View Act : Type) where
+  | look (next : View)
+  | act (act : Act)
+
 namespace Ui
-variable {Act : Type}
+variable {Act Act' : Type}
 
 private def Placed.join (parts : Array (Placed Act)) : Placed Act :=
   { look := parts.forM (·.look), spots := parts.flatMap (·.spots) }
@@ -69,32 +73,33 @@ def button (act : Act) (keys : List Button) (face : Ui Empty Unit) : Ui Act Unit
   add { size := face.size, place center :=
     { look := (face.place center).look, spots := #[{ act, keys, center, size := face.size }] } }
 
-inductive Press | onceVisible | onceSettled
-
-private def Spot.posed (pose : Pose) (pivot : Vec2) (s : Spot Act) : Spot Act :=
-  { s with center := pose.apply pivot s.center, size := s.size * pose.scale }
-
-def moving [Nonempty Act] (motion : Motion) (age : Nat) (press : Press) (inner : Ui Act Unit) : Ui Act Unit :=
-  let pose := motion.pose age
-  let pressable := match press with
-    | .onceVisible => !pose.hidden
-    | .onceSettled => !pose.hidden && motion.settled age
+def onKey (act : Act) (keys : List Button) (inner : Ui Act Unit) : Ui Act Unit :=
   let inner := line .down 0 inner
   add { size := inner.size, place center :=
     let { look, spots } := inner.place center
-    { look := Draw.posed pose center look, spots := if pressable then spots.map (·.posed pose center) else #[] } }
+    { look, spots := #[{ act, keys, center, size := .zero }] ++ spots } }
+
+def map (f : Act → Act') (inner : Ui Act Unit) : Ui Act' Unit :=
+  let inner := line .down 0 inner
+  add { size := inner.size, place center :=
+    let { look, spots } := inner.place center
+    { look, spots := spots.map fun { act, keys, center, size } => { act := f act, keys, center, size } } }
+
+def posed (pose : Pose) (inner : Ui Act Unit) : Ui Act' Unit :=
+  let inner := line .down 0 inner
+  add { size := inner.size, place center := { look := Draw.posed pose center (inner.place center).look, spots := #[] } }
 
 private def placed (ui : Ui Act Unit) : Placed Act := (line .down 0 ui).place Draw.center
 
 def draw (ui : Ui Act Unit) : Draw Unit := do Draw.screen; ui.placed.look
 
 private def Spot.covers (s : Spot Act) (p : Vec2) : Bool :=
-  (p.x - s.center.x).abs ≤ s.size.x / 2 && (p.y - s.center.y).abs ≤ s.size.y / 2
+  (p.x - s.center.x).abs < s.size.x / 2 && (p.y - s.center.y).abs < s.size.y / 2
 
 def pressed (ui : Ui Act Unit) (i : Input) : Option Act :=
   let spots := ui.placed.spots
   let spot := spots.find? (·.keys.any i.pressed) <|>
-    if i.pressed .fire then spots.find? (·.covers i.pointer) else none
+    if i.pressed .click then spots.find? (·.covers i.pointer) else none
   spot.map (·.act)
 end Ui
 end Igata

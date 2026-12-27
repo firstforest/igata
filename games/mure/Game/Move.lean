@@ -80,7 +80,7 @@ def spew (foes : @& Crowd names Enemy.Alive) : Array Glob :=
 stage move (i : Input) (b : Battle) : Scene b.names :=
   match b with
   | { clock, hero, names, foes, props, nextName, cooldown, kills } =>
-    let { shots, globs, pools, spears, fuses, glows, dying, gems, pops } := props
+    let { shots, globs, pools, spears, fuses, gems } := props
     let clock := clock + 1
     let hero := hero.steer i.direction
     let foesBeforeMove := Grid.build 20 foes
@@ -96,7 +96,5 @@ stage move (i : Input) (b : Battle) : Scene b.names :=
       cooldown := if fired then fireEvery.nat * 8 / (8 + 2 * hero.arsenal.haste.val) else cooldown - 1
       props := {
         shots, globs := globs ++ spew foes, spears, fuses, gems
-        pools := Timed.advance pools, glows := Timed.advance glows
-        dying := dying.filterMap fun d => match d.fade with | .dying d => some d | .gone => none
-        pops := (Timed.advance pops).map (·.moveBy ⟨0, -0.6⟩) } }
+        pools := Timed.advance pools } }
 end Game

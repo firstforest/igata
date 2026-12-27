@@ -12,6 +12,17 @@ instance : BEq (Ref names) := ⟨fun a b => a.index == b.index⟩
 
 @[inline] def Ref.name (r : Ref names) : Nat := names[r.index]'r.isLt
 
+def Ref.named? (names : @& Array Nat) (name : Nat) : Option (Ref names) := go 0 names.size
+where
+  go (lo hi : Nat) : Option (Ref names) :=
+    if h : lo < hi ∧ hi ≤ names.size then
+      let mid := (lo + hi) / 2
+      let found := names[mid]'(by omega)
+      if found = name then some ⟨mid, by omega⟩
+      else if found < name then go (mid + 1) hi else go lo mid
+    else none
+  termination_by hi - lo
+
 structure Crowd (names : Array Nat) (α : Type) where
   items : Array α
   same : items.size = names.size
@@ -41,6 +52,12 @@ def numbered (items : Array α) : Crowd (Array.range items.size) α := ⟨items,
 where
   @[specialize] go (i : Nat) (acc : β) : β :=
     if h : i < names.size then go (i + 1) (f acc ⟨i, h⟩ (c.get ⟨i, h⟩)) else acc
+  termination_by names.size - i
+
+@[specialize] def forEach [Monad m] (c : @& Crowd names α) (f : Ref names → α → m Unit) : m Unit := go 0
+where
+  @[specialize] go (i : Nat) : m Unit :=
+    if h : i < names.size then do f ⟨i, h⟩ (c.get ⟨i, h⟩); go (i + 1) else pure ()
   termination_by names.size - i
 
 abbrev Gone (r : Nat) : Prop := r = 0
