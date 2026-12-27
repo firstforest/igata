@@ -66,8 +66,8 @@ stateDiagram-v2
 
 | 操作 | 受け取る値 | 入力 |
 |---|---|---|
-| 走る(run) | `Vec2` | 矢印<br>WASD<br>指でずらす |
-| 跳ぶ(jump) | `Option Holding` | Space<br>Z<br>K<br>右側にふれる |
+| 走る(run) | `Option LeftRight` | 矢印<br>WASD<br>指でずらす |
+| 跳ぶ(jump) | `Option Holding` | Space<br>↑<br>W<br>Z<br>K<br>右側にふれる |
 | 道のりをえらぶ(leave) | `Bool` | Esc |
 
 ## 種類をまたぐ性質
@@ -76,7 +76,7 @@ stateDiagram-v2
 |---|---|---|---|
 | 位置を持つ(Located) | 位置: `Vec2` | そこへ移る<br>いまの場所からずらす | カエルの立っている<br>カエルの上がっている<br>カエルの落ちている<br>てんとう虫<br>バッタの溜めている<br>バッタの跳んでいる |
 | 残り時間を持つ(Timed) | 残り時間: `Pos` | 1ステップ進める | 場面の気絶している<br>場面の池で喜ぶ<br>バッタの溜めている |
-| 走る(Runner) | 向き: `Side`<br>横の速さ: `Float` | 行きたい向きへ速さを変える<br>壁で止まる | カエルの立っている<br>カエルの上がっている<br>カエルの落ちている |
+| 走る(Runner) | 向き: `LeftRight`<br>横の速さ: `Float` | 行きたい向きへ速さを変える<br>壁で止まる | カエルの立っている<br>カエルの上がっている<br>カエルの落ちている |
 
 ## 段と規則
 
@@ -124,7 +124,6 @@ classDiagram
   class Game_Frog_Falling["落ちている"]
   class Game_Ladybug["てんとう虫"]
   class Game_Hopper["バッタ"]
-  class Game_Side["左右"]
   class Game_Footing["立っている物"]
   class Game_Leap["跳び方"]
   class Game_Hopper_Crouching["溜めている"]
@@ -155,17 +154,11 @@ classDiagram
   Game_Frog *-- "1" Game_Frog_Falling
   Game_Bug *-- "1" Game_Ladybug
   Game_Bug *-- "1" Game_Hopper
-  Game_Frog_Standing *-- "1" Game_Side : 向き
   Game_Frog_Standing *-- "1" Game_Footing : 立っている物
-  Game_Frog_Rising *-- "1" Game_Side : 向き
   Game_Frog_Rising *-- "1" Game_Leap : 跳び方
-  Game_Frog_Falling *-- "1" Game_Side : 向き
-  Game_Ladybug *-- "1" Game_Side : 向き
   Game_Hopper *-- "1" Game_Hopper_Crouching
   Game_Hopper *-- "1" Game_Hopper_Leaping
   Game_Footing *-- "1" Game_Lift
-  Game_Hopper_Crouching *-- "1" Game_Side : 向き
-  Game_Hopper_Leaping *-- "1" Game_Side : 向き
   Game_Lift *-- "1" Game_Spot : 端の升
   Game_Lift *-- "1" Game_Axis : 動く向き
 ```
@@ -285,17 +278,12 @@ classDiagram
 ### てんとう虫(Ladybug)
 
 - 性質: 位置を持つ
-- 向き: `Side`
+- 向き: `LeftRight`
 
 ### バッタ(Hopper)
 
 - 溜めている
 - 跳んでいる
-
-### 左右(Side)
-
-- 左
-- 右
 
 ### 立っている物(Footing)
 
@@ -310,12 +298,12 @@ classDiagram
 ### 溜めている(Crouching)
 
 - 性質: 位置を持つ、残り時間を持つ
-- 向き: `Side`
+- 向き: `LeftRight`
 
 ### 跳んでいる(Leaping)
 
 - 性質: 位置を持つ
-- 向き: `Side`
+- 向き: `LeftRight`
 - 落ちる速さ: `Float`
 
 ### 動く葉(Lift)

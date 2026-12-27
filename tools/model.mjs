@@ -1,4 +1,4 @@
-import { last, nameOf, counts, ownership, variantName, traitsOf, traitFields, flowParts, sheetOf } from '../host/shape.js';
+import { last, nameOf, counts, ownership, variantName, traitsOf, traitFields, flowParts, sheetOf, anyState, leavesAnyState } from '../host/shape.js';
 const id = n => n.replaceAll(/[^A-Za-z0-9]/g, '_');
 const safe = s => s.replaceAll(/[<>{}"`]/g, ' ').replaceAll(':', '：');
 
@@ -11,6 +11,7 @@ export function modelMarkdown(model) {
   for (const m of model.machines) {
     out.push('', `### ${nameOf(m)}(${last(m.name)})`, '', '```mermaid', 'stateDiagram-v2');
     for (const s of m.states) out.push(`  ${id(s.name)} : ${safe(nameOf(s))}`);
+    if (leavesAnyState(m)) out.push(`  ${id(m.name)} : ${anyState}`);
     for (const t of m.transitions) for (const to of t.to) out.push(`  ${t.from ? id(t.from) : '[*]'} --> ${to ? id(to) : '[*]'} : ${safe(nameOf(t))}`);
     out.push('```');
   }

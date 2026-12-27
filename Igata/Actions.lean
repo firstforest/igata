@@ -3,10 +3,10 @@ import Igata.Stage
 namespace Igata.Model
 open Lean Elab Command Parser Parser.Command
 
-inductive Kind | move | step | press | hold | aim
+inductive Kind | move | across | step | press | hold | aim
 deriving BEq
 
-private def Kind.name : Kind → String | .move => "move" | .step => "step" | .press => "press" | .hold => "hold" | .aim => "aim"
+private def Kind.name : Kind → String | .move => "move" | .across => "across" | .step => "step" | .press => "press" | .hold => "hold" | .aim => "aim"
 
 structure Source where
   written : String
@@ -19,14 +19,21 @@ private def sides (kind : String) : List String := ["Left", "Right", "Up", "Down
 def sources : List Source :=
   let keys := "ABCDEFGHIJKLMNOPQRSTUVWXYZ".toList.map (s!"Key{·}") ++ (List.range 10).map (s!"Digit{·}")
     ++ sides "Arrow" ++ ["Enter", "Space", "Backspace", "Escape", "Tab", "ShiftLeft", "ShiftRight"]
-  [ { written := "arrows", signals := sides "Arrow", fits := [.move, .step] },
-    { written := "wasd", signals := ["KeyA", "KeyD", "KeyW", "KeyS"], fits := [.move, .step] },
-    { written := "drag", signals := sides "Drag", fits := [.move], sameFingerAs := ["pointer"] },
+  [ { written := "arrows", signals := sides "Arrow", fits := [.move, .across, .step] },
+    { written := "wasd", signals := ["KeyA", "KeyD", "KeyW", "KeyS"], fits := [.move, .across, .step] },
+    { written := "drag", signals := sides "Drag", fits := [.move, .across], sameFingerAs := ["pointer"] },
     { written := "swipe", signals := sides "Swipe", fits := [.step], sameFingerAs := ["pointer"] },
     { written := "rightSide", signals := ["RightSide"], fits := [.press, .hold], sameFingerAs := ["pointer"] },
     { written := "pointer", signals := ["Pointer"], fits := [.aim], sameFingerAs := ["drag", "swipe", "rightSide"] },
     { written := "rightButton", signals := ["RightButton"], fits := [.aim] } ]
     ++ keys.map fun k => { written := k.decapitalize, signals := [k], fits := [.press, .hold] }
+
+private def Kind.sides : Kind → List String
+  | .move | .step => ["left", "right", "up", "down"]
+  | .across => ["left", "right"]
+  | .press | .hold | .aim => []
+
+private def Source.usedBy (s : Source) (kind : Kind) : Source := if kind == .across then { s with signals := s.signals.take 2 } else s
 
 def keyName (signal : String) : String :=
   if signal == "Escape" then "Esc" else ((signal.dropPrefix "Key").toString.dropPrefix "Digit").toString
@@ -34,9 +41,8 @@ def keyName (signal : String) : String :=
 private def linesOf (kind : Kind) (name label : String) (chosen : List Source) : List String :=
   let written := " ".intercalate (chosen.map (·.written))
   let line (name : String) (signals : List String) := s!"{name}\t{label}\t{written}\t{" ".intercalate signals}\t{kind.name}"
-  if chosen.all (·.signals.length == 4) then
-    ["left", "right", "up", "down"].zipIdx.map fun (side, k) => line s!"{name}.{side}" (chosen.filterMap (·.signals[k]?))
-  else [line name (chosen.flatMap (·.signals))]
+  if kind.sides.isEmpty then [line name (chosen.flatMap (·.signals))]
+  else kind.sides.zipIdx.map fun (side, k) => line s!"{name}.{side}" (chosen.filterMap (·.signals[k]?))
 
 private def named (names : List String) : List Source := sources.filter fun s => names.contains s.written
 
@@ -55,11 +61,12 @@ syntax (docComment)? "actions " ident &" where" manyIndent(ppLine action) : comm
 private def kindOf (k : Ident) : CommandElabM Kind :=
   match k.getId with
   | `Move => return .move
+  | `Across => return .across
   | `Step => return .step
   | `Press => return .press
   | `Hold => return .hold
   | `Aim => return .aim
-  | other => throwErrorAt k "`{other}` という種類は無い。使えるのは Move, Step, Press, Hold, Aim"
+  | other => throwErrorAt k "`{other}` という種類は無い。使えるのは Move, Across, Step, Press, Hold, Aim"
 
 elab_rules : command
   | `($[$doc:docComment]? actions $m:ident where $rows:action*) => do
@@ -79,7 +86,7 @@ elab_rules : command
       let kind ← kindOf k
       let mut chosen : List Source := []
       for s in ss.getElems do
-        let some source := sources.find? (·.written == s.getId.toString) | throwErrorAt s "`{s.getId}` という入力は無い"
+        let some source := (sources.find? (·.written == s.getId.toString)).map (·.usedBy kind) | throwErrorAt s "`{s.getId}` という入力は無い"
         unless source.fits.contains kind do
           throwErrorAt s "`{s.getId}` は `{k.getId}` に割り当てられない。使えるのは {", ".intercalate ((sources.filter (·.fits.contains kind)).map (·.written))}"
         for signal in source.signals do
@@ -93,6 +100,7 @@ elab_rules : command
       let c := mkIdent (held.getId ++ n.getId)
       let (type, read) ← match kind with
         | .move => pure (← `(Vec2), ← `(Input.move i $(quote place)))
+        | .across => pure (← `(Option LeftRight), ← `(Input.across i $(quote place)))
         | .step => pure (← `(Option Dir), ← `(Input.step i $(quote place)))
         | .press => pure (← `(Bool), ← `(Input.press i $(quote place)))
         | .hold => pure (← `(Option Holding), ← `(Input.hold i $(quote place)))
@@ -106,10 +114,13 @@ elab_rules : command
           pointed ← `(Input.touch ||| Input.signal $(quote place))
           heldBits := heldBits.push (← `(Term.matchAltExpr| | $c:ident => $pointed))
         else heldBits := heldBits.push (← `(Term.matchAltExpr| | $c:ident => Input.signal $(quote place)))
+      else if kind == .across then
+        helds := helds.push (← `(ctor| | $n:ident (side : LeftRight)))
+        heldBits := heldBits.push (← `(Term.matchAltExpr| | $c:ident side => Input.fourWay $(quote place) side.dir))
       else
         helds := helds.push (← `(ctor| | $n:ident (dir : Dir)))
         heldBits := heldBits.push (← `(Term.matchAltExpr| | $c:ident dir => Input.fourWay $(quote place) dir))
-    if lines.length > mostSignals then throwErrorAt m "操作が多すぎる。向きを4つ、押す物を1つと数えて、{mostSignals - linesOfUi.length}まで"
+    if lines.length > mostSignals then throwErrorAt m "操作が多すぎる。4方向を4つ、横を2つ、押す物を1つと数えて、{mostSignals - linesOfUi.length}まで"
     let ui := mkIdent `ui
     let same ← (sameKeys linesOfUi (lines.drop linesOfUi.length)).foldlM (init := ← `((0 : UInt32))) fun all (key, others) =>
       `($all ||| if $ui &&& $(quote key.toNat) != 0 then $(quote others.toNat) else 0)

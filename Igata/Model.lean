@@ -5,9 +5,15 @@ namespace Igata.Model
 open Lean Elab Command Parser Parser.Command
 open Lean.Parser.Term (bracketedBinder matchAlt)
 
+inductive Origin
+  | nowhere
+  | state (name : Name)
+  | anyState
+deriving Inhabited, Repr, BEq
+
 structure Transition where
   name : Name
-  source : Option Name
+  source : Origin
   targets : Array (Option Name)
 deriving Inhabited, Repr
 
@@ -164,7 +170,7 @@ private def defineFollow (r : Roster) (states : Array (Ident × Array Ident)) (l
     let name := source ++ l.lost
     let label := ((← findDocString? (← getEnv) (source ++ l.field.getId)).map (·.trimAscii.toString)).getD l.field.getId.toString
     addDocStringCore name s!"{label}が消える"
-    return { name, source := some source, targets := #[if l.goal.getId == `gone then none else some (full ++ l.goal.getId)] }
+    return { name, source := .state source, targets := #[if l.goal.getId == `gone then none else some (full ++ l.goal.getId)] }
 
 elab_rules : command
   | `($[$mdoc:docComment]? machine $m:ident $ps:bracketedBinder* where $items:machineItem*) => do
@@ -217,17 +223,21 @@ elab_rules : command
         if d.getId == `gone then targets := targets.push none
         else if states.contains d.getId then targets := targets.push (some (full ++ d.getId))
         else throwErrorAt d "`{d.getId}` は {m.getId} の状態ではない。状態: {states.toList}"
-      let mut source : Option Name := none
-      for b in bs do
-        if let `(bracketedBinder| ($_* : $ty:ident)) := b then
-          if source.isNone && states.contains ty.getId then source := some ty.getId
-      if isEntry && source.isSome then throwErrorAt t "entry は状態を受け取れない。transition と書く"
-      if !isEntry && source.isNone then throwErrorAt t "transition は、出発する状態を引数に取る"
-      let bs ← bs.mapM fun b => return ⟨← b.raw.replaceM fun x => do
-        if x.isIdent && states.contains x.getId then return some (← applied ⟨x⟩) else return none⟩
+      let taken := bs.filterMap fun b => match b with | `(bracketedBinder| ($_* : $ty:ident)) => some ty.getId | _ => none
+      let source : Origin := match taken.find? states.contains with
+        | some state => .state state
+        | none => if taken.contains m.getId then .anyState else .nowhere
+      if isEntry && source != .nowhere then throwErrorAt t "entry は状態を受け取れない。transition と書く"
+      if !isEntry && source == .nowhere then throwErrorAt t "transition は、出発する状態を引数に取る。どの状態からでも行けるなら、`{m.getId}` を取る"
+      let bs ← bs.mapM fun (b : TSyntax ``bracketedBinder) => do
+        if let `(bracketedBinder| ($xs* : $ty:ident)) := b then
+          if ty.getId == m.getId then return ← `(bracketedBinder| ($xs* : $(← applied ty)))
+        return ⟨← b.raw.replaceM fun x => do
+          if x.isIdent && states.contains x.getId then return some (← applied ⟨x⟩) else return none⟩
       let t : Ident := match source with
-        | some s => mkIdentFrom t (s ++ t.getId)
-        | none => match ds.getElems with
+        | .state s => mkIdentFrom t (s ++ t.getId)
+        | .anyState => t
+        | .nowhere => match ds.getElems with
           | #[d] => mkIdentFrom t (d.getId ++ t.getId)
           | _ => t
       let declName := full ++ t.getId
@@ -256,7 +266,7 @@ elab_rules : command
         for (tg, d) in targets.zip ds.getElems do
           let c := declName ++ `Next ++ (match tg with | none => `gone | some s => lower s)
           unless used.contains c do throwErrorAt d "`{d.getId}` へ行くと宣言しているが、本体では一度も行かない"
-      transitions := transitions.push { name := declName, source := source.map (full ++ ·), targets }
+      transitions := transitions.push { name := declName, source := (match source with | .state s => .state (full ++ s) | other => other), targets }
     if !rosters.isEmpty && !(← get).messages.hasErrors then
       transitions := transitions ++ (← defineFollow { owner := m, names := rosters, canVanish := losses.any (·.goal.getId == `gone) } stateFields losses)
     modifyEnv (machineExt.addEntry · { name := full, states := states.map (full ++ ·), transitions })

@@ -35,23 +35,23 @@ def Phase.Choosing.screen (c : Phase.Choosing) (records : Records Best) : Ui (An
     text "ぴょん" 64 leaf
     text "カエルを、池まで連れていく" 20 ink
     choices (perLine := courseCount) (gap := 20) c.focus fun (id : CourseId) => card id (records.of? id.course.mark)
-    text "走る: 矢印、A D、左の指でずらす　　跳ぶ: Space、Z、右の指でさわる(長いほど高い)" 16 ink
+    text "走る: 矢印、A D、左の指でずらす　　跳ぶ: Space、↑、右の指でさわる(長いほど高い)" 16 ink
 
 inductive PlayAct | leave
 
-def Phase.Playing.screen (p : Phase.Playing) : Ui PlayAct Unit :=
+def Phase.Playing.screen (p : Phase.Playing) : Pinned PlayAct Unit :=
   let t := p.trip
   let readout (width : Float) (label : String) : Ui PlayAct Unit := picture ⟨width, 44⟩ fun center => do
     Draw.box center ⟨width, 36⟩ (paper.fade 0.85) 18
     Draw.text label center 17 ink
-  column (gap := 0) do
-    row (gap := 12) do
-      readout 150 s!"しずく {t.gathered} / {t.course.course.drops.length}"
-      readout 130 (clockText t.clock)
-      picture ⟨486, 60⟩ fun _ => pure ()
+  do
+    pinned .topLeft (margin := 12) do
+      row (gap := 12) do
+        readout 150 s!"しずく {t.gathered} / {t.course.course.drops.length}"
+        readout 130 (clockText t.clock)
+    pinned .topRight (margin := 12) do
       shortcut .leave .leave do
         frame ⟨130, 40⟩ (fill := paper.fade 0.85) (edge := leaf) (round := 18) do text "もどる Esc" 15 ink
-    picture ⟨960, 470⟩ fun _ => pure ()
 
 inductive ClearedAct | begin (course : CourseId) | leave
 

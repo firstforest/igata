@@ -35,12 +35,12 @@ def laws : Array Law := #[
         expect seen.farCorner.x < t.field.size.x + 0.01
         expect seen.farCorner.y < t.field.size.y + 0.01 }]
 
-def press (toward : Option Side) (jump : Bool) (was : Bool) : Action :=
-  { run := ⟨(toward.map Side.sign).getD 0, 0⟩
+def press (toward : Option LeftRight) (jump : Bool) (was : Bool) : Action :=
+  { run := toward
     jump := if jump then some (if was then .going else .began) else none
     leave := false }
 
-abbrev Move := Option Side × Bool
+abbrev Move := Option LeftRight × Bool
 
 structure Path where
   trip : Trip
@@ -51,7 +51,7 @@ inductive Reached | goal (way : List Move) | path (p : Path) | dead
 
 def stride : Nat := 12
 
-def Path.follow (p : Path) (toward : Option Side) (jump : Bool) : Reached := Id.run do
+def Path.follow (p : Path) (toward : Option LeftRight) (jump : Bool) : Reached := Id.run do
   let mut p := { p with way := (toward, jump) :: p.way }
   for _ in [0:stride] do
     match (stepTrip (press toward jump p.jumping) p.trip).1 with
@@ -74,7 +74,7 @@ def wayFrom (start : Trip) (rounds width : Nat) : Except Float (List Move) := Id
     let mut next : Array Path := #[]
     let mut seen : List (Int × Int × Bool) := []
     for p in edge do
-      for toward in [some Side.right, none, some .left] do
+      for toward in [some LeftRight.right, none, some .left] do
         for jump in [true, false] do
           match p.follow toward jump with
           | .goal way => return .ok way

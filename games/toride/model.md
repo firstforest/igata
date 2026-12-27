@@ -13,8 +13,10 @@ stateDiagram-v2
   Game_Job_Heading : 鉱石へ向かう
   Game_Job_Digging : 掘る
   Game_Job_Hauling : 運ぶ
-  [*] --> Game_Job_Walking : 命じられて歩く
-  [*] --> Game_Job_Heading : 命じられて掘りに行く
+  Game_Job : どの状態からでも
+  [*] --> Game_Job_Heading : 働き始める
+  Game_Job --> Game_Job_Walking : 命じられて歩く
+  Game_Job --> Game_Job_Heading : 命じられて掘りに行く
   Game_Job_Walking --> Game_Job_Idle : 着いた
   Game_Job_Heading --> Game_Job_Digging : 着いた
   Game_Job_Digging --> Game_Job_Digging : 掘り進める
@@ -29,10 +31,11 @@ stateDiagram-v2
   Game_Duty_Guard : 守る
   Game_Duty_March : 進む
   Game_Duty_Chase : 追う
+  Game_Duty : どの状態からでも
   [*] --> Game_Duty_Guard : 立つ
-  [*] --> Game_Duty_March : 命じられて進む
+  Game_Duty --> Game_Duty_March : 命じられて進む
   Game_Duty_March --> Game_Duty_Guard : 着いた
-  [*] --> Game_Duty_Chase : 命じられて追う
+  Game_Duty --> Game_Duty_Chase : 命じられて追う
   Game_Duty_Chase --> Game_Duty_Guard : 狙う敵が消える
 ```
 

@@ -381,7 +381,7 @@ def modelJson (env : Environment) : IO Json := do
   let machines ← ms.mapM fun m => do
     let states ← m.states.mapM fun s => return Json.mkObj [("name", s.toString), ("label", toJson (← label env s))]
     let trans ← m.transitions.mapM fun t => do return Json.mkObj [("name", t.name.toString), ("label", toJson (← label env t.name)),
-      ("from", toJson (t.source.map (·.toString))), ("to", toJson (t.targets.map fun x => x.map (·.toString)))]
+      ("from", toJson (match t.source with | .nowhere => none | .state s => some s.toString | .anyState => some m.name.toString)), ("to", toJson (t.targets.map fun x => x.map (·.toString)))]
     return Json.mkObj [("name", m.name.toString), ("label", toJson (← label env m.name)), ("states", toJson states), ("transitions", toJson trans)]
   let types ← typesFrom env `Game [`Game.World] {} #[]
   let stages ← (Igata.Model.stages env).mapM fun s => do

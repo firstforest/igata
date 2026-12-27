@@ -8,17 +8,17 @@ variable [Tuning]
 /-- 用事 -/
 structure Errand (foes : Array Nat) where
   /-- 働き手の仕事 -/
-  job : Job
+  job : Job → Job
   /-- 兵の務め -/
-  duty : Duty foes
+  duty : Duty foes → Duty foes
 
 def Errand.go (way : Way) (room : Float) (manner : Manner) : Errand foes :=
-  { job := .walking (.walk way room), duty := .march (.order way room manner) }
+  { job := fun j => .walking (j.walk way room), duty := fun d => .march (d.order way room manner) }
 
 def Troop.obey (u : Troop foes) (e : Errand foes) : Troop foes :=
   { u with role := match u.role with
-    | .worker _ => .worker e.job
-    | .soldier s => .soldier { s with duty := e.duty } }
+    | .worker job => .worker (e.job job)
+    | .soldier s => .soldier { s with duty := e.duty s.duty } }
 
 def roomFor (many : Nat) : Float := 8 + 9 * many.fastFloat.sqrt
 
@@ -70,8 +70,8 @@ def Battle.order (b : Battle) (place : Vec2) : Battle × Array Cue :=
     let way := match ore with | some ore => ore.road | none => .to place
     let foe := unitAt b.armies.theirs.units place
     let going : Errand b.names.theirs := .go way (roomFor b.chosen.size) b.desk.manner
-    let e := { job := match ore with | some ore => .heading (.mine ore) | none => going.job
-               duty := match foe with | some foe => .chase (.pursue foe) | none => going.duty }
+    let e := { job := match ore with | some ore => fun j => .heading (j.mine ore) | none => going.job
+               duty := match foe with | some foe => fun d => .chase (d.pursue foe) | none => going.duty }
     let goal := match foe with | some foe => (b.armies.theirs.units.get foe).pos | none => way.goal
     ({ b with armies := { b.armies with mine := b.armies.mine.send b.chosen e } }, #[.order goal])
 

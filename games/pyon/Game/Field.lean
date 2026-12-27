@@ -4,20 +4,6 @@ open Igata
 
 def tile : Float := 40
 
-/-- 左右 -/
-inductive Side
-  /-- 左 -/
-  | left
-  /-- 右 -/
-  | right
-deriving DecidableEq
-
-namespace Side
-def sign : Side → Float | .left => -1 | .right => 1
-def opposite : Side → Side | .left => .right | .right => .left
-def of? (x : Float) : Option Side := if x > 0 then some .right else if x < 0 then some .left else none
-end Side
-
 /-- 升の中身 -/
 inductive Tile
   /-- 空き -/
