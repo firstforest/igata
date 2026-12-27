@@ -149,6 +149,13 @@ def scenarios : Array Scenario := #[
       hold [.right] 1
       let some c ← choosing | throw "選ぶ画面にいない"
       expect c.screen.pressed (press .fire) matches some (.act .c) },
+  { name := "矢印と決定を同時に押すと、選ばずに選択中だけが動く"
+    start := arena (gems := #[{ pos := .zero, worth := 8 }])
+    script := do
+      waitFor "レベルが上がる" 2 fun _ cues => cues.any (· matches .levelUp)
+      wait 30
+      hold [.right, .confirm] 1
+      expect (← choosing).any (·.view.focus == .b) },
   { name := "説明を開け閉めするボタンは、押しても同じ場所にある"
     start := arena (gems := #[{ pos := .zero, worth := 8 }])
     script := do

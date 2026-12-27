@@ -77,7 +77,7 @@ def onKey (act : Act) (keys : List Button) (inner : Ui Act Unit) : Ui Act Unit :
   let inner := line .down 0 inner
   add { size := inner.size, place center :=
     let { look, spots } := inner.place center
-    { look, spots := spots.push { act, keys, center, size := .zero } } }
+    { look, spots := #[{ act, keys, center, size := .zero }] ++ spots } }
 
 def map (f : Act → Act') (inner : Ui Act Unit) : Ui Act' Unit :=
   let inner := line .down 0 inner
