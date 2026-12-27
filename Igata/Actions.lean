@@ -63,6 +63,7 @@ elab_rules : command
     let mut presses : Array (Ident × Nat × String) := #[]
     let mut helds := #[]
     let mut heldBits := #[]
+    let mut pointed ← `(Input.touch)
     let held := mkIdent (m.getId ++ `Held)
     for a in rows do
       let `(action| $[$d:docComment]? $n:ident : $k:ident := $ss:ident,*) := a | throwErrorAt a "「名前 : 種類 := 入力, 入力」の形で書く"
@@ -92,7 +93,10 @@ elab_rules : command
       if kind == .press then presses := presses.push (n, place, keyName (((chosen.head?.bind (·.signals.head?))).getD ""))
       if kind == .press || kind == .aim then
         helds := helds.push (← `(ctor| | $n:ident))
-        heldBits := heldBits.push (← `(Term.matchAltExpr| | $c:ident => Input.signal $(quote place)))
+        if chosen.any (·.written == "pointer") then
+          pointed ← `(Input.touch ||| Input.signal $(quote place))
+          heldBits := heldBits.push (← `(Term.matchAltExpr| | $c:ident => $pointed))
+        else heldBits := heldBits.push (← `(Term.matchAltExpr| | $c:ident => Input.signal $(quote place)))
       else
         helds := helds.push (← `(ctor| | $n:ident (dir : Dir)))
         heldBits := heldBits.push (← `(Term.matchAltExpr| | $c:ident dir => Input.fourWay $(quote place) dir))
@@ -100,7 +104,9 @@ elab_rules : command
     elabCommand (← `(command| $[$doc:docComment]? structure $m where $(mkIdent `mk):ident :: $fields*))
     elabCommand (← `(command| instance : Actions $m where read i := ⟨$reads,*⟩))
     elabCommand (← `(command| inductive $held where $helds*))
-    elabCommand (← `(command| instance : Holds $held where bits k := match k with $heldBits:matchAlt*))
+    elabCommand (← `(command| instance : Holds $held where
+      pointed := $pointed
+      bits k := match k with $heldBits:matchAlt*))
     let press := mkIdent (m.getId ++ `Press)
     let ctors ← presses.mapM fun (n, _, _) => `(ctor| | $n:ident)
     elabCommand (← `(command| inductive $press where $ctors*))

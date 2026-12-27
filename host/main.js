@@ -36,7 +36,7 @@ let pushed = 0; function followButtons(e) { const turned = e.buttons ^ pushed; p
 canvas.addEventListener('pointermove', e => { aim(e); drag(e); if (e.pointerType === 'mouse' && canvas.hasPointerCapture(e.pointerId)) followButtons(e); });
 canvas.addEventListener('pointerdown', e => {
   aim(e); canvas.setPointerCapture(e.pointerId); speaker.wakeOnUserGesture(); canvas.focus();
-  if (e.pointerType === 'mouse') followButtons(e); else press.Pointer(e); });
+  if (e.pointerType === 'mouse') { pushed = 0; followButtons(e); } else press.Pointer(e); });
 canvas.addEventListener('contextmenu', e => { if (session?.actions.some(a => a.signals.includes('RightButton'))) e.preventDefault(); });
 addEventListener('pointerup', e => { drag(e); release(); }); addEventListener('pointercancel', release);
 function read() { const now = held(session.actions, new Set([...down, ...stick, ...tapped])); tapped.clear(); return { held: now, ...pointer }; }

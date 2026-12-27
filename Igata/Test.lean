@@ -50,8 +50,8 @@ def aim (key : held) (places : List Vec2) : Script World Cue Unit := do
   for place in places do press (Holds.bits key) place
   press 0
 
-def click (place : Vec2) : Script World Cue Unit := do
-  press Input.touch place
+def click {held : Type} [Holds held] (place : Vec2) : Script World Cue Unit := do
+  press (Holds.pointed (held := held)) place
   press 0
 
 def ui (keys : List UiKey) (steps : Nat) : Script World Cue Unit := do

@@ -152,6 +152,7 @@ class Shortcuts (press : outParam Type) where
 
 class Holds (held : outParam Type) where
   bits : held → UInt32
+  pointed : UInt32
 
 def Input.withoutScreen {action : Type} [Actions action] (i : Input) : action := Actions.read i
 end Igata
