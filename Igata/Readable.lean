@@ -40,11 +40,11 @@ private def report (map : List String) (flaw : Flaw) : TacticM Unit := do
     | some place => let start := place.byteIdx + before.utf8ByteSize; logErrorAt (Syntax.ofRange ⟨⟨start⟩, ⟨start + here.utf8ByteSize⟩⟩) message
     | none => logError message
   match flaw with
-  | .whole reason => logError s!"地図が読めない。{reason}"
-  | .line row reason => reportIn row "" (line row) s!"地図の{row + 1}行目が読めない。{reason}\n{line row}"
+  | .whole reason => logError s!"読めない。{reason}"
+  | .line row reason => reportIn row "" (line row) s!"{row + 1}行目が読めない。{reason}\n{line row}"
   | .mark row column reason =>
     let (before, after) := (line row).toList.splitAt column
-    reportIn row (.ofList before) (.ofList (after.take 1)) s!"地図の{row + 1}行目の{column + 1}文字目が読めない。{reason}\n{line row}"
+    reportIn row (.ofList before) (.ofList (after.take 1)) s!"{row + 1}行目の{column + 1}文字目が読めない。{reason}\n{line row}"
 
 elab "read_map" : tactic => do
   let goal ← instantiateMVars (← getMainTarget)

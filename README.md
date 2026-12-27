@@ -73,7 +73,7 @@ host/(ブラウザ)                 描画、音、記録と巻き戻し
 | `Game/Move.lean`、`Game/Strike.lean`、`Game/Settle.lean` | 動く、当てる、受けて入れ替わる |
 | `Game/Step.lean` | 段をつなぐ |
 | `Game/Screen.lean` | 題名と強化の画面。描画と押した判定の元 |
-| `Game/Look.lean`、`Game/Hear.lean` | 見た目と音 |
+| `Game/Look.lean`、`Game/Hear.lean`、`Game/Music.lean` | 見た目、音、曲 |
 | `Test/Rules.lean` | 筋書きと、いつでも成り立つこと |
 
 **ゲーム「かたむき」**(`games/katamuki/`)。上から順に読みます。
@@ -153,11 +153,11 @@ host/(ブラウザ)                 描画、音、記録と巻き戻し
 | `Game.heard` | `Array Cue → FloatArray` |
 | `Game.dump` | `World → String` |
 
-ページを閉じても残す物は、`saves World.欄` で選びます。
+ページを閉じても残す物は、`saves World.欄` で選びます。鳴らし続ける曲は、`plays 関数` で選びます。
 
 関数には、`games/mure/` と同じ `@[export …]` を付けます。`[Tuning]` は、つまみを使わなくても書きます。
 
-詳しくは、[モデルの書き方](docs/model.md)、[1ステップの書き方](docs/step.md)、[操作の書き方](docs/actions.md)、[ゲーム内の画面の書き方](docs/ui.md)、[動きの書き方](docs/motion.md)、[カメラの書き方](docs/camera.md)、[残す物の書き方](docs/save.md)、[地図の書き方](docs/chart.md)、[動きの確かめ方](docs/test.md)、[反映の仕組み](docs/reload.md)、[Leanの版の上げ方](docs/lean-upgrade.md)を見てください。
+詳しくは、[モデルの書き方](docs/model.md)、[1ステップの書き方](docs/step.md)、[操作の書き方](docs/actions.md)、[ゲーム内の画面の書き方](docs/ui.md)、[動きの書き方](docs/motion.md)、[カメラの書き方](docs/camera.md)、[残す物の書き方](docs/save.md)、[曲の書き方](docs/music.md)、[地図の書き方](docs/chart.md)、[動きの確かめ方](docs/test.md)、[反映の仕組み](docs/reload.md)、[Leanの版の上げ方](docs/lean-upgrade.md)を見てください。
 
 ## 命令
 

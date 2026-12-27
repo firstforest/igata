@@ -61,7 +61,9 @@ function guard(f) {
     crashed = true; pause(true); session.recover(); report([{ text: `計算が止まりました。最後の控えに戻して止めています。\n${e.message}` }], stopped); $('busy').hidden = true; arrived(); return false;
   }
 }
-function pause(on) { paused = on; if (!on) forgetTaps(); $('toggle').textContent = on ? '▶' : '⏸'; $('toggle').title = on ? '動かす(P)' : '止める(P)'; }
+const heardNow = () => !paused && !document.hidden;
+addEventListener('visibilitychange', () => speaker.letMusicPlay(heardNow()));
+function pause(on) { paused = on; speaker.letMusicPlay(heardNow()); if (!on) forgetTaps(); $('toggle').textContent = on ? '▶' : '⏸'; $('toggle').title = on ? '動かす(P)' : '止める(P)'; }
 let before = performance.now(), debt = 0, average = 0;
 function frame(now) {
   requestAnimationFrame(frame); if (!session?.state) return;
@@ -77,7 +79,7 @@ function frame(now) {
     average = average * 0.95 + (performance.now() - t) * 0.05; stepped = true;
     if (session.game.cueCount()) speaker.play(session.sounds());
   }
-  if (stepped) { guard(paint); status(); }
+  if (stepped) { guard(() => { paint(); speaker.follow(session.music()); }); status(); }
 }
 function chase() {
   forgetTaps();
@@ -186,7 +188,7 @@ async function update(m) {
   if (isFirst) shelf.startFrom(session.seed);
   if (!kept && at) await go(at);
   else if (loop && !m.quiet) session.seek(loop.from);
-  shown = m.id; edition = m.edition; guard(paint); await painted();
+  shown = m.id; edition = m.edition; guard(() => { paint(); speaker.follow(session.music(), { rewritten: true }); }); await painted();
   if (m.sound && session.game.cueCount()) speaker.play(session.sounds());
   return kept;
 }

@@ -64,6 +64,10 @@ class Listed (α : Type) where
   all : Array α
   complete : ∀ a, a ∈ all
 
+instance : Listed Unit where
+  all := #[()]
+  complete _ := by simp
+
 structure Rng where
   state : UInt32
 deriving Repr, Inhabited

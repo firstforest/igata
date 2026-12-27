@@ -5,7 +5,7 @@ extern O game_init(uint32_t), game_step(O, O, O), game_draw(O, O), game_hear(O),
 extern void game_modules(void);
 
 #define COMPILE_TIME_ONLY(n) lean_object *n(uint8_t b) { return lean_io_result_mk_ok(lean_box(0)); }
-COMPILE_TIME_ONLY(initialize_Igata_Trait) COMPILE_TIME_ONLY(initialize_Igata_Model) COMPILE_TIME_ONLY(initialize_Igata_Stage) COMPILE_TIME_ONLY(initialize_Igata_Tuning) COMPILE_TIME_ONLY(initialize_Igata_Actions) COMPILE_TIME_ONLY(initialize_Igata_Saves) COMPILE_TIME_ONLY(initialize_Igata_Readable)
+COMPILE_TIME_ONLY(initialize_Igata_Trait) COMPILE_TIME_ONLY(initialize_Igata_Model) COMPILE_TIME_ONLY(initialize_Igata_Stage) COMPILE_TIME_ONLY(initialize_Igata_Tuning) COMPILE_TIME_ONLY(initialize_Igata_Actions) COMPILE_TIME_ONLY(initialize_Igata_Saves) COMPILE_TIME_ONLY(initialize_Igata_Plays) COMPILE_TIME_ONLY(initialize_Igata_Readable)
 extern void lean_initialize_runtime_module(void);
 void lean_initialize(void) { lean_initialize_runtime_module(); }
 
@@ -37,6 +37,9 @@ X(forgetCues) void forgetCues(void) { if (cues) lean_dec(cues); cues = 0; }
 X(cueCount) uint32_t cueCount(void) { return cues ? lean_unbox(lean_array_get_size(cues)) : 0; }
 X(draw) double *draw(O s) { lean_inc(s); lean_inc(tuning); return lean_float_array_cptr(keep(&flat, game_draw(tuning, s))); }
 X(hear) double *hear(void) { lean_inc(cues); return lean_float_array_cptr(keep(&flat, game_hear(cues))); }
+#define ABSENT_UNLESS_GAME_PLAYS extern
+ABSENT_UNLESS_GAME_PLAYS O game_music(O, O);
+X(music) double *music(O s) { lean_inc(s); lean_inc(tuning); return lean_float_array_cptr(keep(&flat, game_music(tuning, s))); }
 #define ABSENT_OUTSIDE_TEST extern
 ABSENT_OUTSIDE_TEST O test_scenario(O, uint32_t), test_broken(O, O, O, O);
 static O words;

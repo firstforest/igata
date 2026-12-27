@@ -160,6 +160,7 @@ export class Session {
 
   draw() { const p = this.game.draw(this.state); return this.rt.floats(p, this.game.count()); }
   sounds() { const p = this.game.hear(); return this.rt.floats(p, this.game.count()); }
+  music() { if (!('game_music' in this.game)) return new Float64Array(); const p = this.game.music(this.state); return this.rt.floats(p, this.game.count()); }
   toSave(state = this.state) { return this.saves ? this.rt.string(this.game.saved(state)) : null; }
   dump() { return this.rt.string(this.game.dump(this.state)); }
   hash() { let h = 0xcbf29ce484222325n; for (const c of utf8.encode(this.dump())) h = ((h ^ BigInt(c)) * 0x100000001b3n) & 0xffffffffffffffffn; return h.toString(16).padStart(16, '0'); }
