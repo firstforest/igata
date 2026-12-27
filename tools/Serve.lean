@@ -112,29 +112,38 @@ def escapes (map : FileMap) (stx : Syntax) (sorried : Option Position) (before e
   if let some place := sorried then return #[(place, sorry_)]
   let mut out := #[]
   let ctors := (Igata.Model.machines before).flatMap (·.states) |>.flatMap fun s => match env.find? s with
-    | some (.inductInfo i) => i.ctors.toArray
+    | some (.inductInfo i) => i.ctors.toArray.push (s ++ `ofNat)
     | _ => #[]
+  let derived (n : Name) : Bool := stx.isOfKind ``Parser.Command.deriving && ctors.contains n
   for c in added do
     let mut whats := if c matches .axiomInfo _ then #["証明の無い公理を足しています。"] else #[]
-    let value := ((c.value? (allowOpaque := true)).map (·.getUsedConstants)).getD #[]
+    let body := (c.value? (allowOpaque := true)).getD c.type
+    let value := body.getUsedConstants
     if value.contains ``sorryAx || c.type.getUsedConstants.contains ``sorryAx then whats := whats.push sorry_
     unless c.isTheorem do
       for used in value do
         if panics used && (moduleOf? env used).isSome then whats := whats.push s!"`{used}` を使っています。無い時や範囲の外の扱いを、型で書きます。"
         if opensClosedType env used then whats := whats.push s!"エンジンの内側の `{used}` を使っています。`{used.getPrefix}` の関数を使います。"
       let theirs := ctors.filter fun ctor => value.contains ctor && !added.any (·.name == ctor)
-      unless theirs.isEmpty || Meta.isMatcherCore env c.name do
-        let (built, _) ← ((theirs.filterM fun ctor => builds #[ctor] c.value!).run').toIO { fileName := "<escapes>", fileMap := default } { env }
-        whats := whats ++ built.map fun ctor => s!"状態 {(privateToUserName ctor).getPrefix} をじかに作っています。`entry` か `transition` を使います。"
+      unless theirs.isEmpty || derived c.name || Meta.isMatcherCore env c.name do
+        let (built, _) ← ((theirs.filterM fun ctor => builds #[ctor] body).run').toIO { fileName := "<escapes>", fileMap := default } { env }
+        whats := whats ++ (built.map (privateToUserName · |>.getPrefix)).toList.eraseDups.toArray.map fun state => s!"状態 {state} をじかに作っています。`entry` か `transition` を使います。"
     let user := privateToUserName c.name
     out := out ++ whats.map fun what => (placeOf env c.name, s!"{if Meta.isMatcherCore env c.name then user.getPrefix else user} が、{what}")
   return out
+
+def parentsOf (env : Environment) (n : Name) : Array Name :=
+  if isStructure env n then (getStructureParentInfo env n).map fun (p : StructureParentInfo) => p.structName else #[]
+
+partial def fieldsOfParents (env : Environment) (n : Name) : Array Name :=
+  (parentsOf env n).flatMap fun p => getStructureFields env p ++ fieldsOfParents env p
 
 def namelessIn (before env : Environment) (added : Array ConstantInfo) : IO (Array (Option Name × Name)) := do
   let newOf {α : Type} (all : Environment → Array α) : Array α := (all env).extract (all before).size
   let fieldsIn (n : Name) : Array Name := if !isStructure env n then #[] else
     let given := (((Igata.Model.holders env).find? (·.1 == n)).map (·.2)).getD #[] |>.flatMap fun t => (((Igata.Model.traits env).find? (·.name == t)).map (·.fields)).getD #[]
-    (getStructureFields env n).filter (fun f => !given.contains f && (isSubobjectField? env n f).isNone) |>.map (n ++ ·)
+    let inherited := fieldsOfParents env n
+    (getStructureFields env n).filter (fun f => !given.contains f && !inherited.contains f && (isSubobjectField? env n f).isNone) |>.map (n ++ ·)
   let machines := newOf Igata.Model.machines
   let mut wanted : Array (Option Name × Name) := #[]
   for m in machines do wanted := wanted ++ (#[m.name] ++ m.states ++ m.transitions.map (·.name)).map (none, ·)
@@ -967,7 +976,7 @@ partial def typesHeldBy (env : Environment) (todo : List Name) (seen : NameSet :
   | n :: todo =>
     if seen.contains n || !isGame env n then typesHeldBy env todo seen else
       let held := match env.find? n with
-        | some (.inductInfo i) => i.ctors.toArray.flatMap fun c => ((env.find? c).map fun (ci : ConstantInfo) => ci.type.getUsedConstants).getD #[]
+        | some (.inductInfo i) => parentsOf env n ++ i.ctors.toArray.flatMap fun c => ((env.find? c).map fun (ci : ConstantInfo) => ci.type.getUsedConstants).getD #[]
         | some (.defnInfo d) => if d.type.isSort then d.value.getUsedConstants else #[]
         | _ => #[]
       typesHeldBy env (held.toList ++ todo) (seen.insert n)

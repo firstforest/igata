@@ -153,6 +153,7 @@ const changes = [
   { name: '無い時に止める', change: beforeTotal('def lone : Nat → Nat | 0 => unreachable! | n => n'), wrong: ['Use', 'panic'] },
   { name: '同じファイルで状態を作る', change: beforeTotal('def lone : Lamp.Lit := { oil := 1 }'), wrong: ['Use', '状態 Game.Lamp.Lit'] },
   { name: '同じファイルで状態を書き換える', change: beforeTotal('def lone (l : Lamp.Lit) : Lamp.Lit := { l with oil := 1 }'), wrong: ['Use', '状態 Game.Lamp.Lit'] },
+  { name: 'opaqueで状態を作る', change: beforeTotal('opaque lone : Lamp.Lit := { oil := 1 }'), wrong: ['Use', '状態 Game.Lamp.Lit'] },
   { name: 'ほかのmachineの遷移の中で状態を作る', change: beforeTotal('/-- 棚 -/\nmachine Shelf where\n  /-- 有 -/\n  state Full where\n    /-- 灯り -/\n    lamp : Lamp.Lit\n  /-- 置く -/\n  entry fill : Full := { lamp := { oil := 1 } }'), wrong: ['Use', '状態 Game.Lamp.Lit'] },
   { name: '状態を読む', change: beforeTotal('deriving instance Repr, BEq for Lamp.Lit\n\ndef lone (l : Lamp.Lit) : Nat := l.oil') },
   { name: '群れの中の配列を読む', change: beforeTotal('def lone (c : Crowd names Nat) : Array Nat := c.items'), wrong: ['Use', 'Igata.Crowd.items'] },
@@ -163,7 +164,7 @@ const changes = [
   { name: '証明を途中で止める', change: beforeTotal('example : 1 = 2 := by stop rfl'), wrong: ['Use', 'sorry'] },
   { name: '外の関数につなぐ', change: beforeTotal('@[extern "nope"] opaque lone (n : Nat) : Nat'), wrong: ['Use', 'extern'] },
   { name: '確かめない中身に差し替える', change: beforeTotal('def other : Nat := 2\n\n@[implemented_by other] def lone : Nat := 1'), wrong: ['Use', 'implemented_by'] },
-  { name: '状態を比べる', change: beforeTotal('deriving instance DecidableEq for Lamp.Lit\n\ndef lone (l : Lamp.Lit) : Nat := match _h : l with | ⟨oil⟩ => oil') },
+  { name: '状態を比べる', change: beforeTotal('deriving instance DecidableEq for Lamp.Lit, Lamp.Dark\n\ndef lone (l : Lamp.Lit) : Nat := match _h : l with | ⟨oil⟩ => oil') },
   { name: '型を継ぐ', change: both(beforeTotal('/-- 札 -/\nstructure Plain where\n  /-- 1 -/\n  one : Nat := 1\nderiving Repr\n\n/-- 厚い札 -/\nstructure Thick extends Plain where\n  /-- 2 -/\n  two : Nat := 2\nderiving Repr'), swap('World', 'where\n', 'where\n  /-- 札 -/\n  thick : Thick := {}\n')) },
   { name: 'モデルから見た目を使う', change: beforeTotal('def lone : Motion := Change.fade 0 1 |>.over 5'), wrong: ['Use', '見た目か音'] },
   { name: 'モデルから色を使う', change: beforeTotal('def lone : Color := 7') },
@@ -272,6 +273,8 @@ async function named(home) {
     '構造体の欄': (now, label) => swap('Ward1', '  /-- 命 -/', `${label}  more : Nat := 0\n  /-- 命 -/`)(now),
     '性質の欄': (now, label) => both(swap('Use', 'def useSeven', `/-- 濡れる -/\ntrait Wet where\n${label}  drops : Nat\n\n/-- 布 -/\nstructure Cloth has Wet\n\nderiving instance Repr for Cloth\n\ndef useSeven`),
       swap('World', 'where\n', 'where\n  /-- 布 -/\n  cloth : Cloth := { drops := 1 }\n'))(now),
+    '2つの親から継ぐ欄': (now, label) => both(swap('Use', 'def useSeven', `/-- 甲 -/\nstructure A where\n  /-- 1 -/\n  one : Nat := 1\nderiving Repr\n\n/-- 乙 -/\nstructure B extends A\nderiving Repr\n\n/-- 丙 -/\nstructure C extends A where\n${label}  two : Nat := 2\nderiving Repr\n\n/-- 丁 -/\nstructure D extends B, C\nderiving Repr\n\ndef useSeven`),
+      swap('World', 'where\n', 'where\n  /-- 丁 -/\n  d : D := {}\n'))(now),
   };
   try {
     write(dir, files); await compiler.start(); const first = await compiler.check(); if (!first.ok) return found(first);
