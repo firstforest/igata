@@ -167,7 +167,7 @@ export class Session {
   save() {
     const runs = [];
     for (const e of this.log) { const l = runs.at(-1); if (l && l[1] === e[0] && l[2] === e[1] && l[3] === e[2]) l[0]++; else runs.push([1, ...e]); }
-    return { seed: this.seed, saved: this.saved, ticks: this.log.length, tuning: this.values, actions: this.actions.map(c => c.name), runs };
+    return { seed: this.seed, saved: this.reads(this.saved) ? this.saved : null, ticks: this.log.length, tuning: this.values, actions: this.actions.map(c => c.name), runs };
   }
   open(data) {
     if (!data.actions) throw new Error('操作の名前が無い、古い記録です');

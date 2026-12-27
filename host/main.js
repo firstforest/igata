@@ -131,15 +131,16 @@ const stopped = '実行中のエラー';
 const unopened = '記録を開けませんでした';
 function open(data) { session.open(data); shelf.ignore(); setLoop(null); changed = Object.fromEntries(knobs.map((k, i) => [k.name, session.values[i]])); showKnobs(); pause(false); paint(); status(); }
 let game; const recordOfThisGame = () => `igata ${game}`;
-const stash = () => { try { sessionStorage[recordOfThisGame()] = JSON.stringify({ ...session.save(), shelf: shelf.standing }); } catch { } };
+const stash = () => { try { sessionStorage[recordOfThisGame()] = JSON.stringify({ ...session.save(), saved: session.saved, shelf: shelf.standing }); } catch { } };
 const shelf = {
   standing: { keeping: false, apart: false, inWorld: null, inStorage: null }, unwritten: new Map(),
   placeFor(saved) { const [shape] = saved.split(' '); return `igata ${game} saved ${shape}`; },
   read() { const now = session.toSave(); if (now === null) return null; const place = this.placeFor(now); try { return this.unwritten.get(place) ?? localStorage.getItem(place); } catch { return null; } },
   stand(standing) { this.standing = standing; reportShelf(standing.apart); },
+  setAside(unreadable) { try { localStorage.setItem(`igata ${game} unread ${unreadable}`, unreadable); return true; } catch { return false; } },
   startFrom(seed) {
-    const inStorage = this.read(); if (!session.reads(inStorage)) try { localStorage.setItem(`${this.placeFor(inStorage)} unread`, inStorage); } catch { }
-    session.fresh(seed, inStorage); this.stand({ keeping: true, apart: false, inWorld: session.toSave(), inStorage });
+    const inStorage = this.read(), safe = session.reads(inStorage) || this.setAside(inStorage);
+    session.fresh(seed, inStorage); this.stand({ keeping: safe, apart: !safe, inWorld: session.toSave(), inStorage });
   },
   ignore() { this.stand({ ...this.standing, keeping: false, apart: false }); },
   replace(before) {
@@ -201,7 +202,7 @@ async function start() {
   }
   fit(); requestAnimationFrame(frame);
   if (!alone) {
-    const left = sessionStorage[recordOfThisGame()]; if (left) { const d = JSON.parse(left); if (d.ticks && d.actions) { session.open({ ...d, saved: session.reads(d.saved ?? null) ? d.saved : null, tuning: null }); if (d.shelf) shelf.stand(d.shelf); await go(d.ticks); } }
+    const left = sessionStorage[recordOfThisGame()]; if (left) { const d = JSON.parse(left); if (d.ticks && d.actions) { session.open({ ...d, saved: session.reads(d.saved ?? null) ? d.saved : null, tuning: null }); session.saved = d.saved ?? null; if (d.shelf) shelf.stand(d.shelf); await go(d.ticks); } }
     setInterval(stash, 2000); addEventListener('pagehide', stash);
     const es = new EventSource('/events');
     es.onmessage = e => { const m = JSON.parse(e.data); if (m.game && m.game !== game) return location.reload(); inOrder(async () => {
