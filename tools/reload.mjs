@@ -330,6 +330,9 @@ def table`)) },
   { name: '横だけの操作の残りを、ほかに割り当てる', change: both(swap('Actions', 'Move', 'Across'), swap('Actions', 'keyZ', 'arrowUp, keyW')) },
   { name: '横だけの操作が使う入力を、ほかに割り当てる', change: both(swap('Actions', 'Move', 'Across'), swap('Actions', 'keyZ', 'keyA')), wrong: ['Actions', '`keyA` は、もう `walk`'] },
   { name: 'どの状態からでも行ける遷移', change: beforeTotal(`${anyState('transition halt (_d : Door)')}\n\ndef halted (d : Door) : Door := .closed d.halt`) },
+  { name: '別の扉も受け取る遷移', change: beforeTotal(`${anyState('transition halt (_other : Door) (_o : Open)')}\n\ndef halted (d : Door) (o : Door.Open) : Door := .closed (o.halt d)`) },
+  { name: '名簿を受け取るmachineで、どの状態からでも行ける遷移', change: beforeTotal(`${chasing(', lost => Rest', ', lost => forget')}\n  /-- 休ませる -/\n  transition calm (_d : Duty) (_others : Array (Duty foes)) : Rest := {}\n\ndef calmed (d : Duty foes) : Duty foes := .rest (d.calm #[])`) },
+  { name: '隅に置く部品を、ボタンの中に書く', change: swap('Look', '@[export game_hear]', 'def cornered : Ui Nat Unit := Ui.button 1 (Ui.pinned .topRight 12 (Ui.text "a" 9 7))\n\n@[export game_hear]'), wrong: ['Look', 'Pinned'] },
   { name: 'どの状態からでも行ける遷移を、entryと書く', change: beforeTotal(anyState('entry halt (_d : Door)')), wrong: ['Use', 'transition と書く'] },
   { name: '画面が使ったキーは、同じキーの操作に渡らない', change: swap('Look', '@[export game_hear]', `${received('Ui.onMove id (Ui.text "a" 9 7)', 'heard.act == some .left && heard.rest.walk == .zero && heard.rest.undo')}
 

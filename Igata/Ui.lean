@@ -16,12 +16,14 @@ structure Ui.Placed (Act : Type) where
 
 structure Ui.Part (Act : Type) where
   private mk ::
-  size : Option Vec2
+  size : Vec2
   place : (center : Vec2) → Ui.Placed Act
 
-inductive Ui.Edge | topLeft | top | topRight | left | right | bottomLeft | bottom | bottomRight
-
 abbrev Ui (Act : Type) := StateM (Array (Ui.Part Act))
+
+inductive Ui.Anchor | topLeft | top | topRight | left | center | right | bottomLeft | bottom | bottomRight
+
+abbrev Ui.Pinned (Act : Type) := StateM (Array (Ui.Placed Act))
 
 inductive Ui.Answer (View Act : Type) where
   | look (next : View)
@@ -43,47 +45,32 @@ private def Axis.vec : Axis → (along cross : Float) → Vec2 | .across => fun 
 
 private def line (axis : Axis) (gap : Float) (inner : Ui Act Unit) : Part Act :=
   let parts := (inner #[]).2
-  let sizes := parts.filterMap (·.size)
-  let length := sizes.foldl (· + axis.along ·) (gap * (sizes.size - 1).fastFloat)
-  let width := sizes.foldl (fun w size => max w (axis.cross size)) 0
-  { size := if sizes.isEmpty && !parts.isEmpty then none else some (axis.vec length width)
+  let length := parts.foldl (· + axis.along ·.size) (gap * (parts.size - 1).fastFloat)
+  let width := parts.foldl (fun w p => max w (axis.cross p.size)) 0
+  { size := axis.vec length width
     place center := .join <| Id.run do
       let mut placed := #[]
       let mut from_ := -length / 2
       for p in parts do
-        match p.size with
-        | none => placed := placed.push (p.place center)
-        | some size =>
-          let long := axis.along size
-          placed := placed.push (p.place (center + axis.vec (from_ + long / 2) 0))
-          from_ := from_ + long + gap
+        let long := axis.along p.size
+        placed := placed.push (p.place (center + axis.vec (from_ + long / 2) 0))
+        from_ := from_ + long + gap
       return placed }
 
 def row (gap : Float := 0) (inner : Ui Act Unit) : Ui Act Unit := add (line .across gap inner)
 def column (gap : Float := 0) (inner : Ui Act Unit) : Ui Act Unit := add (line .down gap inner)
 
-private def Edge.pull : Edge → Vec2
-  | .topLeft => ⟨-1, -1⟩ | .top => ⟨0, -1⟩ | .topRight => ⟨1, -1⟩
-  | .left => ⟨-1, 0⟩ | .right => ⟨1, 0⟩
-  | .bottomLeft => ⟨-1, 1⟩ | .bottom => ⟨0, 1⟩ | .bottomRight => ⟨1, 1⟩
-
-def pinned (edge : Edge) (margin : Float) (inner : Ui Act Unit) : Ui Act Unit :=
-  let inner := line .down 0 inner
-  let size := inner.size.getD .zero
-  let room (screen own : Float) : Float := (screen - own) / 2 - margin
-  add { size := none, place _ := inner.place (Draw.center + ⟨edge.pull.x * room Draw.screenW size.x, edge.pull.y * room Draw.screenH size.y⟩) }
-
 private def fontIndependentWidth (s : String) (size : Float) : Float :=
   s.foldl (fun w ch => w + if ch.val < 0x2000 then size * 0.6 else size) 0
 
 def text (s : String) (size : Float) (color : Color) : Ui Act Unit :=
-  add { size := some ⟨fontIndependentWidth s size, size⟩, place center := { look := Draw.text s center size color, spots := #[] } }
+  add { size := ⟨fontIndependentWidth s size, size⟩, place center := { look := Draw.text s center size color, spots := #[] } }
 
 def picture (size : Vec2) (look : (center : Vec2) → Draw Unit) : Ui Act Unit :=
-  add { size := some size, place center := { look := look center, spots := #[] } }
+  add { size, place center := { look := look center, spots := #[] } }
 
 def frame (size : Vec2) (fill edge : Color) (round : Float := 0) (inner : Ui Act Unit) : Ui Act Unit :=
-  add { size := some size, place center :=
+  add { size, place center :=
     let back : Draw Unit := do
       Draw.box center size fill round
       Draw.box center size edge round (outline := 2)
@@ -91,8 +78,7 @@ def frame (size : Vec2) (fill edge : Color) (round : Float := 0) (inner : Ui Act
 
 private def touchable (spot : Vec2 → Vec2 → Spot Act) (face : Ui Empty Unit) : Ui Act Unit :=
   let face := line .down 0 face
-  let size := face.size.getD .zero
-  add { size := some size, place center := { look := (face.place center).look, spots := #[spot center size], solid := #[(center, size)] } }
+  add { size := face.size, place center := { look := (face.place center).look, spots := #[spot center face.size], solid := #[(center, face.size)] } }
 
 def pad (act : (fromCenter : Vec2) → Act) (face : Ui Empty Unit) : Ui Act Unit :=
   touchable (fun center size => { act, keys := 0, center, size }) face
@@ -143,12 +129,22 @@ def posed (pose : Pose) (inner : Ui Act Unit) : Ui Act' Unit :=
     let { look, solid, .. } := inner.place center
     { look := Draw.posed pose center look, spots := #[], solid := if pose.hidden then #[] else solid.map fun (c, size) => (pose.apply center c, size * pose.scale) } }
 
+private def Anchor.pull : Anchor → Vec2
+  | .topLeft => ⟨-1, -1⟩ | .top => ⟨0, -1⟩ | .topRight => ⟨1, -1⟩
+  | .left => ⟨-1, 0⟩ | .center => ⟨0, 0⟩ | .right => ⟨1, 0⟩
+  | .bottomLeft => ⟨-1, 1⟩ | .bottom => ⟨0, 1⟩ | .bottomRight => ⟨1, 1⟩
+
+def pinned (anchor : Anchor) (margin : Float) (inner : Ui Act Unit) : Pinned Act Unit :=
+  let inner := line .down 0 inner
+  let room (screen own : Float) : Float := (screen - own) / 2 - margin
+  modify (·.push (inner.place (Draw.center + ⟨anchor.pull.x * room Draw.screenW inner.size.x, anchor.pull.y * room Draw.screenH inner.size.y⟩)))
+
 private def placed (ui : Ui Act Unit) : Placed Act := (line .down 0 ui).place Draw.center
 
 private def Spot.pressable (s : Spot Act) : Bool := s.size.x > 0 && s.keys &&& Input.touch == 0
 
-def draw (ui : Ui Act Unit) : Draw Unit := do
-  let { look, spots, .. } := ui.placed
+private def Placed.draw (placed : Placed Act) : Draw Unit := do
+  let { look, spots, .. } := placed
   Draw.through .screen look
   for s in spots do if s.pressable then Draw.pressArea s.center s.size
 
@@ -161,16 +157,24 @@ private def Placed.pressed (placed : Placed Act) (i : Input) : Option (Spot Act)
 
 private def Spot.actAt (s : Spot Act) (i : Input) : Act := s.act (i.pointer.vec - s.center)
 
-def pressed (ui : Ui Act Unit) (i : Input) : Option Act := (ui.placed.pressed i).map (·.actAt i)
-
 structure Received (Act action : Type) where
   act : Option Act
   rest : action
 
-def receive {action : Type} [Actions action] (ui : Ui Act Unit) (i : Input) : Received Act action :=
-  let placed := ui.placed
+private def Placed.receive {action : Type} [Actions action] (placed : Placed Act) (i : Input) : Received Act action :=
   let spot := placed.pressed i
   let onPart := { i with covered := placed.solid.any fun (center, size) => covers center size i.pointer.vec }
   { act := spot.map (·.actAt i), rest := (match spot with | some s => onPart.without s.keys | none => onPart).withoutScreen }
+
+def draw (ui : Ui Act Unit) : Draw Unit := ui.placed.draw
+def pressed (ui : Ui Act Unit) (i : Input) : Option Act := (ui.placed.pressed i).map (·.actAt i)
+def receive {action : Type} [Actions action] (ui : Ui Act Unit) (i : Input) : Received Act action := ui.placed.receive i
+
+namespace Pinned
+private def placed (ui : Pinned Act Unit) : Placed Act := .join (ui #[]).2
+def draw (ui : Pinned Act Unit) : Draw Unit := ui.placed.draw
+def pressed (ui : Pinned Act Unit) (i : Input) : Option Act := (ui.placed.pressed i).map (·.actAt i)
+def receive {action : Type} [Actions action] (ui : Pinned Act Unit) (i : Input) : Received Act action := ui.placed.receive i
+end Pinned
 end Ui
 end Igata

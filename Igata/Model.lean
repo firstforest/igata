@@ -223,16 +223,17 @@ elab_rules : command
         if d.getId == `gone then targets := targets.push none
         else if states.contains d.getId then targets := targets.push (some (full ++ d.getId))
         else throwErrorAt d "`{d.getId}` は {m.getId} の状態ではない。状態: {states.toList}"
-      let mut source : Origin := .nowhere
-      for b in bs do
-        if let `(bracketedBinder| ($_* : $ty:ident)) := b then
-          if source == .nowhere then
-            if states.contains ty.getId then source := .state ty.getId
-            else if ty.getId == m.getId then source := .anyState
+      let taken := bs.filterMap fun b => match b with | `(bracketedBinder| ($_* : $ty:ident)) => some ty.getId | _ => none
+      let source : Origin := match taken.find? states.contains with
+        | some state => .state state
+        | none => if taken.contains m.getId then .anyState else .nowhere
       if isEntry && source != .nowhere then throwErrorAt t "entry は状態を受け取れない。transition と書く"
       if !isEntry && source == .nowhere then throwErrorAt t "transition は、出発する状態を引数に取る。どの状態からでも行けるなら、`{m.getId}` を取る"
-      let bs ← bs.mapM fun b => return ⟨← b.raw.replaceM fun x => do
-        if x.isIdent && (x.getId == m.getId || states.contains x.getId) then return some (← applied ⟨x⟩) else return none⟩
+      let bs ← bs.mapM fun (b : TSyntax ``bracketedBinder) => do
+        if let `(bracketedBinder| ($xs* : $ty:ident)) := b then
+          if ty.getId == m.getId then return ← `(bracketedBinder| ($xs* : $(← applied ty)))
+        return ⟨← b.raw.replaceM fun x => do
+          if x.isIdent && states.contains x.getId then return some (← applied ⟨x⟩) else return none⟩
       let t : Ident := match source with
         | .state s => mkIdentFrom t (s ++ t.getId)
         | .anyState => t

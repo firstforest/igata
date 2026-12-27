@@ -39,7 +39,7 @@ def Phase.Choosing.screen (c : Phase.Choosing) (records : Records Best) : Ui (An
 
 inductive PlayAct | leave
 
-def Phase.Playing.screen (p : Phase.Playing) : Ui PlayAct Unit :=
+def Phase.Playing.screen (p : Phase.Playing) : Pinned PlayAct Unit :=
   let t := p.trip
   let readout (width : Float) (label : String) : Ui PlayAct Unit := picture ⟨width, 44⟩ fun center => do
     Draw.box center ⟨width, 36⟩ (paper.fade 0.85) 18
