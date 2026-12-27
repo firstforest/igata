@@ -51,6 +51,8 @@ structure Part where
   notes : Array Note := #[]
   nameless : Array Nameless := #[]
   knobs : Array Igata.Model.KnobInfo := #[]
+  roles : Array Igata.Model.RoleInfo := #[]
+  painted : Array Igata.Model.ThemeInfo := #[]
   offers : Array Nat := #[]
   aliases : Array (Name × Name) := #[]
   traits : String := ""
@@ -237,6 +239,8 @@ unsafe def elaborate (plan : Plan) (file : Name) (ictx : Parser.InputContext) (s
     words := (wordsOf text).foldl (fun (s : Std.HashSet String) w => s.insert w) {} |>.toArray,
     code := ← if failed || decls.isEmpty then pure "" else emitPart (.str `Part label) after.env decls,
     knobs := (Igata.Model.knobs after.env).extract (Igata.Model.knobs before.env).size,
+    roles := (Igata.Model.rolesOf after.env).extract (Igata.Model.rolesOf before.env).size,
+    painted := (Igata.Model.themesOf after.env).extract (Igata.Model.themesOf before.env).size,
     offers := offers plan before.env after.env, aliases := newAliases before.env after.env,
     traits := toString (repr ((Igata.Model.traits after.env).extract known)),
     joins := opened.map (fun x => (x.name, (x.gathers.map fun (takes, gives) => s!"{takes} {gives}").getD "")) ++ joined.map fun x => (x.goal, x.name.toString),
@@ -358,6 +362,10 @@ partial def typesFrom (env : Environment) (root : Name) (todo : List Name) (seen
 
 def knobsJson (knobs : Array Igata.Model.KnobInfo) : Json := toJson (knobs.map fun k => Json.mkObj [("name", k.name), ("label", k.label), ("lo", toJson k.lo), ("hi", toJson k.hi), ("default", toJson k.default), ("color", toJson k.color)])
 
+def paletteJson (roles : Array Igata.Model.RoleInfo) (painted : Array Igata.Model.ThemeInfo) : Json := Json.mkObj [
+  ("roles", toJson (roles.map fun r => Json.mkObj [("name", r.name), ("label", r.label)])),
+  ("themes", toJson (painted.map fun t => Json.mkObj [("name", t.name), ("label", t.label), ("colors", toJson t.colors)]))]
+
 def giftsJson (env : Environment) (rule : Igata.Model.SystemInfo) : IO Json := do
   let ctx : Core.Context := { fileName := "<model>", fileMap := default }
   let gifts ← try Prod.fst <$> ((Gives.giftsOf rule).run').toIO ctx { env } catch _ => pure Gives.unread
@@ -393,7 +401,7 @@ def modelJson (env : Environment) : IO Json := do
     let deeds ← t.actions.mapM fun a => return Json.mkObj [("name", a.name.toString), ("label", toJson (← label env (t.name ++ a.name)))]
     let fields ← fieldsOf env `Game (t.name ++ `Self ++ `mk) (some (t.name ++ `Self))
     return Json.mkObj [("name", t.name.toString), ("label", toJson (← label env t.name)), ("fields", toJson (fields.map fieldJson)), ("actions", toJson deeds)]
-  return Json.mkObj [("machines", toJson machines), ("types", toJson types), ("traits", toJson traits), ("stages", toJson stages), ("flows", toJson flows), ("actions", ← actionsJson env), ("knobs", knobsJson (Igata.Model.knobs env))]
+  return Json.mkObj [("machines", toJson machines), ("types", toJson types), ("traits", toJson traits), ("stages", toJson stages), ("flows", toJson flows), ("actions", ← actionsJson env), ("knobs", knobsJson (Igata.Model.knobs env)), ("palette", paletteJson (Igata.Model.rolesOf env) (Igata.Model.themesOf env))]
 
 def contract : List (Name × String) := [
   (`Game.init, "UInt32 → Game.World"),
@@ -1022,6 +1030,14 @@ partial def importedFrom (sources : Std.HashMap Name Source) (todo : List Name) 
     | some s => if seen.contains n then importedFrom sources todo seen else importedFrom sources (s.imports.toList ++ todo) (seen.insert n)
     | none => importedFrom sources todo seen
 
+def outsidePalette : List (Name × String) := [
+  (`Igata.instOfNatColor, "数で書いた色を使っています。`palette` の色を使います。"),
+  (`Igata.Color.mk, "色をじかに作っています。`palette` の色を使います。"),
+  (`Igata.Color.ofRole, "色をじかに作っています。`palette` の色を使います。"),
+  (`Igata.Color.mix, "色を混ぜています。混ぜた色を `palette` に足します。"),
+  (`Igata.Color.read, "色のつまみを使っています。`palette` の色にします。"),
+  (`Igata.Draw.render, "テーマを決めずに描いています。`renderIn テーマ` で描きます。")]
+
 def modelMistakes (st : State) (env : Environment) (parts : Array Part) : Array Part := Id.run do
   let types := typesHeldBy env [`Game.World]
   let files := importedFrom st.sources ((parts.filter (·.names.contains `Game.World)).map (·.file)).toList
@@ -1034,6 +1050,7 @@ def modelMistakes (st : State) (env : Environment) (parts : Array Part) : Array 
   let assemblers := parts.filter fun p => systems.any fun x => p.names.contains x.goal
   let reached := assemblers.map fun p => (p, importedFrom st.sources [p.file])
   let idle := stages.filter fun s => !flows.any (·.stages.contains s)
+  let hasPalette := parts.any (!·.roles.isEmpty)
   return parts.filterMap fun p =>
     let isFlow := flows.any fun f => p.names.contains f.name
     let astray := if isFlow then #[] else (p.uses.filter fun u => stages.contains u && !p.names.contains u).map fun u =>
@@ -1047,7 +1064,9 @@ def modelMistakes (st : State) (env : Environment) (parts : Array Part) : Array 
     let looking := if !files.contains p.file then none else p.uses.find? fun u => (moduleOf? env u).any modulesOfLookAndSound.contains
     let dependent := looking.toArray.map fun u =>
       { linesBelowStart := 0, column := 0, severity := "error", text := s!"モデルが、見た目か音の `{u}` に頼っています。`Game.World` から読み込まないファイルに書きます。" : Note }
-    let all := nameless ++ dependent ++ astray ++ unused ++ unassembled
+    let unlisted := if !hasPalette || !p.roles.isEmpty then #[] else (outsidePalette.filter (p.uses.contains ·.1)).toArray.map fun (_, text) =>
+      { linesBelowStart := 0, column := 0, severity := "error", text }
+    let all := unlisted ++ nameless ++ dependent ++ astray ++ unused ++ unassembled
     if all.isEmpty then none else some { p with notes := all }
 
 unsafe def finish (st : State) (fs : Files) (out : System.FilePath) (work : Work) (t0 : Nat) : IO (State × Json) := do
@@ -1065,7 +1084,7 @@ unsafe def finish (st : State) (fs : Files) (out : System.FilePath) (work : Work
   if !mistaken.isEmpty then return (st, failure (← notesOf fs mistaken))
   let settled := st.exact == size
   if settled || st.model.isNull then st := { st with model := ← modelJson env }
-  else st := { st with model := st.model.setObjVal! "knobs" (knobsJson (parts.flatMap (·.knobs))) }
+  else st := { st with model := (st.model.setObjVal! "knobs" (knobsJson (parts.flatMap (·.knobs)))).setObjVal! "palette" (paletteJson (parts.flatMap (·.roles)) (parts.flatMap (·.painted))) }
   let mut changed := #[]
   for f in st.files do
     if st.written.contains f && !st.unwritten.contains f then continue

@@ -26,7 +26,7 @@ def laws : Array Law := #[
   { name := "解けた面は、最短より少ない手数にならない"
     holds _ after _ := do
       for (id : LevelId) in List.finRange levelCount do
-        if let some best := after.records.of? id.level.mark then expect best.val ≥ id.level.shortest.val }]
+        if let some best := after.kept.records.of? id.level.mark then expect best.val ≥ id.level.shortest.val }]
 
 def letters (b : Board) : String := .ofList <| b.cells.toList.map fun
   | .wall => '#'
@@ -66,10 +66,10 @@ def solve (level : LevelId) : Script World Cue Unit := do
   expect way.length = level.level.shortest.val
   for dir in way do tap (.tilt dir)
   waitFor "解ける" 200 fun _ cues => cues.any (· matches .cleared)
-  expect (← world).records.of? level.level.mark = some level.level.shortest
+  expect (← world).kept.records.of? level.level.mark = some level.level.shortest
 
 def opened (level : LevelId) : World :=
-  { phase := .playing (Phase.Choosing.boot.begin level), records := .blank, effects := {} }
+  { init 1 with phase := .playing (Phase.Choosing.boot.begin level) }
 
 def solvable (level : LevelId) : Scenario :=
   { name := s!"{level.val + 1}面は、最短{level.level.shortest.val}手で解ける", start := opened level, script := solve level }
@@ -111,7 +111,21 @@ def scenarios : Array Scenario := (Array.finRange levelCount).map solvable ++ #[
       choose (.move .down)
       choose (.move .right)
       choose .accept
-      expect (← playing).level.val = 5 }]
+      expect (← playing).level.val = 5 },
+  { name := "配色は、解いている途中でも変えられ、一回りすると戻る"
+    start := opened 0
+    script := do
+      tap (.tilt .left)
+      for theme in [Theme.dusk, .beach, .night] do
+        tap .repaint
+        expect (← world).kept.theme = theme
+      expect (← playing).moves = 1 },
+  { name := "残した時の配色が無くなっていても、記録は読める"
+    start := init 1
+    script := do
+      let kept := (← world).kept
+      let words := (Savable.write kept).map fun word => if word = "night" then "gone" else word
+      expect ((Savable.read words : Option (Kept × List String)).map fun (k, _) => Savable.write k) = some (Savable.write kept) }]
 
 def suite : Suite World Cue := { step, laws, scenarios }
 

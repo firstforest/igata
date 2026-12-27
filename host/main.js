@@ -2,6 +2,7 @@ import { Runtime, Session, held, tuningValues, withinRange } from './core.js';
 import { Screen, W, H } from './gl.js';
 import { Speaker } from './audio.js';
 import { spokenInput } from './shape.js';
+import { Wardrobe } from './palette.js';
 
 const $ = id => document.getElementById(id), canvas = $('canvas'), query = new URLSearchParams(location.search);
 const STEP = 1000 / 60, screen = new Screen(canvas), speaker = new Speaker();
@@ -15,13 +16,14 @@ if (query.has('shot')) screen.resize(W, H); else new ResizeObserver(fit).observe
 
 const down = new Set(), tapped = new Set(), touching = new Set(); let touchDown = null, touchedBefore = false, leading = null, byMouse = false; const forgetTaps = () => { tapped.clear(); touchDown = null; }; let pointer = { x: W / 2, y: H / 2 };
 const typing = e => e.target instanceof HTMLInputElement && e.target.type !== 'range';
+const beforeOtherListeners = { capture: true };
 addEventListener('keydown', e => {
   speaker.wakeOnUserGesture(); if (typing(e) || e.ctrlKey || e.metaKey) return;
   const code = e.code.replace('Numpad', 'Digit');
   if (session?.actions.some(c => c.signals.includes(code))) { if (!e.repeat) stopSwipe(); down.add(code); tapped.add(code); if (e.target === document.body || e.target === canvas || e.code.startsWith('Arrow')) e.preventDefault(); return; }
   const act = { KeyP: 'toggle', Comma: 'prev', Period: 'next', KeyB: 'back', KeyL: 'loop' }[e.code]; if (act && !e.repeat || act === 'prev' || act === 'next') $(act).click();
-});
-addEventListener('keyup', e => down.delete(e.code.replace('Numpad', 'Digit'))); addEventListener('blur', () => down.clear());
+}, beforeOtherListeners);
+addEventListener('keyup', e => down.delete(e.code.replace('Numpad', 'Digit')), beforeOtherListeners); addEventListener('blur', () => down.clear());
 const aim = e => { const r = canvas.getBoundingClientRect(); pointer = { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; };
 const grips = new Map(), STICK_LENGTH = 14, SWIPE_LENGTH = 24;
 function drag(e) {
@@ -44,6 +46,7 @@ canvas.addEventListener('pointermove', e => { if (leading === null || leading ==
 canvas.addEventListener('pointerdown', e => {
   aim(e); canvas.setPointerCapture(e.pointerId); speaker.wakeOnUserGesture(); canvas.focus();
   if (e.pointerType === 'mouse') { pushed = 0; followButtons(e); } else press.Pointer(e); });
+addEventListener('click', e => { const byPointer = e.detail > 0; if (byPointer && e.target.closest('button, a, input[type=color]')) canvas.focus({ preventScroll: true }); });
 canvas.addEventListener('contextmenu', e => { if (session?.actions.some(a => a.signals.includes('RightButton'))) e.preventDefault(); });
 addEventListener('pointerup', e => { drag(e); release(e); }); addEventListener('pointercancel', release);
 function read() {
@@ -56,7 +59,7 @@ const nextInput = () => { if (session.live) return read(); forgetTaps(); return 
 
 const arrivalWaiters = [];
 const arrived = () => arrivalWaiters.splice(0).forEach(f => f());
-const paint = () => { const t = performance.now(); screen.draw(session.draw()); info.draw = performance.now() - t; };
+const paint = () => { const t = performance.now(); screen.draw(session.draw()); info.draw = performance.now() - t; wardrobe.follow(); };
 function guard(f) {
   try { return f(); } catch (e) {
     crashed = true; pause(true); session.recover(); report([{ text: `計算が止まりました。最後の控えに戻して止めています。\n${e.message}` }], stopped); $('busy').hidden = true; arrived(); return false;
@@ -124,6 +127,10 @@ function showKnobs() {
 }
 const showActions = () => $('actions').replaceChildren(...session.actions.filter(a => !/\.(right|up|down)$/.test(a.name)).flatMap(a => [['dt', a.label], ['dd', a.sources.map(spokenInput).join('、')]].map(([tag, words]) => { const e = document.createElement(tag); e.textContent = words; return e; })));
 const post = (url, body) => fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+const wardrobe = new Wardrobe({
+  box: $('palette'), screen, repaint: () => { if (session?.state) guard(paint); },
+  async send(url, body) { const r = await (await post(url, body)).json(); report(r.error ? [{ text: r.error }] : [], unsaved); return !r.error; },
+});
 $('store').onclick = () => post('/tuning', changed);
 $('defaults').onclick = () => { changed = {}; apply(); showKnobs(); };
 
@@ -131,6 +138,7 @@ $('keep').onclick = async () => { const r = await (await post('/replay', session
 $('open').onclick = () => $('file').click();
 $('file').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) try { open(JSON.parse(await f.text())); if (trouble.game.title === unopened) report([]); } catch (e) { report([{ text: String(e.message ?? e) }], unopened); } };
 const stopped = '実行中のエラー';
+const unsaved = '配色を保存できませんでした';
 const unopened = '記録を開けませんでした';
 function open(data) { session.open(data); shelf.ignore(); setLoop(null); changed = Object.fromEntries(knobs.map((k, i) => [k.name, session.values[i]])); showKnobs(); pause(false); paint(); status(); }
 let game; const recordOfThisGame = () => `igata ${game}`;
@@ -185,7 +193,7 @@ async function update(m) {
   knobs = m.knobs; if (!session.values || tuningSolved) changed = { ...m.tuning }; dropOutOfRange();
   const at = session.log.length ? session.tick : 0, isFirst = !session.state;
   const kept = await session.load(m.code, bytes, m.fingerprint, tuningValues(knobs, changed));
-  crashed = false; if (m.edition !== edition || trouble.game.title !== stopped) report([]); reportTuning(m.tuningProblem); showKnobs(); showActions();
+  crashed = false; if (m.edition !== edition || trouble.game.title !== stopped) report([]); reportTuning(m.tuningProblem); wardrobe.adopt(m.palette); showKnobs(); showActions();
   if (isFirst) shelf.startFrom(session.seed);
   if (kept) guard(() => speaker.follow(session.music(), { rewritten: true }));
   if (!kept && at) await go(at);
