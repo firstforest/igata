@@ -1,4 +1,5 @@
 import Igata.Color
+import Igata.Camera
 namespace Igata
 
 structure Pose where
@@ -50,16 +51,13 @@ end Motion
 abbrev Draw := StateM FloatArray
 
 namespace Draw
-def screenW : Float := 960
-def screenH : Float := 540
-def center : Vec2 := ⟨480, 270⟩
 
 @[inline] private def put (kind x y w h rot round outline : Float) (c : Color) : Draw Unit := modify fun b =>
   ((((((((((b.push kind).push x).push y).push w).push h).push rot).push round).push outline).push c.rgb.toFloat).push c.alpha)
 
 def clear (c : Color) : Draw Unit := put 4 0 0 0 0 0 0 0 c
-def camera (focus : Vec2) (zoom : Float := 1) : Draw Unit := put 3 focus.x focus.y zoom 0 0 0 0 0
-def screen : Draw Unit := camera center
+def camera (c : Camera) : Draw Unit := put 3 c.focus.x c.focus.y c.zoom 0 0 0 0 0
+def screen : Draw Unit := camera { focus := center }
 def pressArea (p size : Vec2) : Draw Unit := put 5 p.x p.y (size.x / 2) (size.y / 2) 0 0 0 0
 def circle (p : Vec2) (r : Float) (c : Color) (outline : Float := 0) : Draw Unit := put 0 p.x p.y r r 0 r outline c
 def box (p size : Vec2) (c : Color) (round : Float := 0) (rot : Float := 0) (outline : Float := 0) : Draw Unit :=

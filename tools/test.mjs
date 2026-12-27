@@ -2,12 +2,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { root } from './build.mjs';
 import { inGame, inRoot } from './games.mjs';
-import { Runtime, Session, tuningValues } from '../host/core.js';
+import { Runtime, Session, held as heldBy, tuningValues } from '../host/core.js';
 
 const HOLD_DIRECTION = 0.35, TAP_OTHERS = 0.03;
 
 function* fumble(seed, actions) {
-  const aims = c => c.signals.some(s => s.startsWith('Arrow')), steering = actions.filter(aims).map(c => c.bit), others = [1, ...actions.filter(c => !aims(c)).map(c => c.bit)];
+  const has = signal => c => c.signals.some(s => s.startsWith(signal)), touch = heldBy(actions, new Set(['Pointer'])), pointed = actions.some(has('Pointer')) ? [touch] : [];
+  const lasting = c => c.kind === 'hold' || has('Arrow')(c), steering = [...actions.filter(lasting).map(c => c.bit), ...pointed], others = [touch, ...actions.filter(c => !lasting(c) && !has('Pointer')(c)).map(c => c.bit)];
   let s = Math.imul(seed, 0x9E3779B1) >>> 0;
   const random = () => { s = (s + 0x6D2B79F5) >>> 0; let t = Math.imul(s ^ s >>> 15, s | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   for (; ;) {

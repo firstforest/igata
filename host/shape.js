@@ -27,7 +27,7 @@ export function flowParts(model, flow) {
   return { stages: flow.stages.map(s => stages.get(s)), links: flow.handovers.map(h => ({ from: h.from ?? 'start', to: h.to ?? 'end', text: h.type })) };
 }
 
-const spokenInputs = { arrows: '矢印', wasd: 'WASD', drag: '指でずらす', swipe: 'はらう', escape: 'Esc' };
+const spokenInputs = { arrows: '矢印', wasd: 'WASD', drag: '指でずらす', swipe: 'はらう', rightSide: '右側にふれる', pointer: '指すか触れる', rightButton: '右ボタン', escape: 'Esc' };
 export const spokenInput = s => spokenInputs[s] ?? s.replace(/^(key|digit)/, '').replace(/^./, c => c.toUpperCase());
 
 const withoutNote = label => label.replace(/\([^()]*\)$/, '');

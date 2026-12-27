@@ -177,6 +177,8 @@ private partial def giftsIn (parts : Array Name) (body : Expr) (opened : NameSet
         | none => pure #[unread]
       found.modify (· ++ inner)
       return
+    if let (#[part], some (.ctorInfo c)) := (parts, env.find? f) then
+      if c.induct == part && isStructure env part then found.modify (·.push #[← origin part e {}])
     unless f == ``Prod.mk || f == ``Igata.emit do return
     let args ← (if f == ``Prod.mk then piecesOf e else e.getAppArgs).filterM fun a => return !(← isType a)
     let heads ← args.mapM (liftM <| headOf ·)

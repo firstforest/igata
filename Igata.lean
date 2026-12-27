@@ -6,6 +6,7 @@ import Igata.Trail
 import Igata.Grid
 import Igata.Emits
 import Igata.Color
+import Igata.Camera
 import Igata.Draw
 import Igata.Ui
 import Igata.Sound
