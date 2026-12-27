@@ -151,6 +151,17 @@ def scenarios : Array Scenario := #[
       let b ← battle
       expect (Ref.named? b.names.theirs far.name).isNone
       expect b.armies.mine.units.any Troop.isGuarding },
+  { name := "敵のいる鉱石を指すと、働き手は掘りに行き、兵は敵を追う"
+    start := let near : OreId := { side := .mine, number := 0 }
+      field #[worker (beforeHome (-100) 0) { side := .mine, number := 3 }, soldier .sword (beforeHome (-130) 0)] #[worker near.place near]
+    script := do
+      let near : OreId := { side := .mine, number := 0 }
+      click (← onScreen (beforeHome (-100) 0))
+      aim .order [← onScreen near.place]
+      expect (← battle).armies.mine.units.any fun t => match t.role with | .worker (.heading h) => h.ore = near | _ => false
+      hold [.everyone] 1
+      aim .order [← onScreen near.place]
+      expect (← battle).armies.mine.units.any (·.quarry.isSome) },
   { name := "狙う敵が岩の裏にいても、回り込んで倒す"
     start := field #[soldier .sword (beforeHome (-250) 0)] #[soldier .sword (beforeHome (-450) (-215))]
     script := do

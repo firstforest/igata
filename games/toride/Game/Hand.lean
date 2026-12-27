@@ -5,31 +5,20 @@ open Igata
 
 variable [Tuning]
 
-/-- 道のり -/
-structure Trip where
-  /-- 道 -/
-  way : Way
-  /-- 着いたとみなす近さ -/
-  room : Float
-  /-- 進み方 -/
-  manner : Manner
-
 /-- 用事 -/
-inductive Errand (foes : Array Nat)
-  /-- 行く -/
-  | go (trip : Trip)
-  /-- 掘る -/
-  | mine (ore : OreId) (trip : Trip)
-  /-- 狙う -/
-  | hunt (target : Ref foes)
+structure Errand (foes : Array Nat) where
+  /-- 働き手の仕事 -/
+  job : Job
+  /-- 兵の務め -/
+  duty : Duty foes
+
+def Errand.go (way : Way) (room : Float) (manner : Manner) : Errand foes :=
+  { job := .walking (.walk way room), duty := .march (.order way room manner) }
 
 def Troop.obey (u : Troop foes) (e : Errand foes) : Troop foes :=
-  { u with role := match u.role, e with
-    | .worker _, .mine ore _ => .worker (.heading (.mine ore))
-    | .worker _, .go t => .worker (.walking (.walk t.way t.room))
-    | .worker job, .hunt _ => .worker job
-    | .soldier s, .mine _ t | .soldier s, .go t => .soldier { s with duty := .march (.order t.way t.room t.manner) }
-    | .soldier s, .hunt target => .soldier { s with duty := .chase (.pursue target) } }
+  { u with role := match u.role with
+    | .worker _ => .worker e.job
+    | .soldier s => .soldier { s with duty := e.duty } }
 
 def roomFor (many : Nat) : Float := 8 + 9 * many.fastFloat.sqrt
 
@@ -77,11 +66,14 @@ def Manner.flip : Manner → Manner | .fighting => .hurrying | .hurrying => .fig
 
 def Battle.order (b : Battle) (place : Vec2) : Battle × Array Cue :=
   if b.chosen.isEmpty then (b, #[]) else
-    let send (e : Errand b.names.theirs) (goal : Vec2) := ({ b with armies := { b.armies with mine := b.armies.mine.send b.chosen e } }, #[.order goal])
-    match unitAt b.armies.theirs.units place, oreAt place with
-    | some foe, _ => send (.hunt foe) (b.armies.theirs.units.get foe).pos
-    | none, some ore => let t := { way := ore.road, room := roomFor b.chosen.size, manner := b.desk.manner : Trip }; send (.mine ore t) t.way.goal
-    | none, none => let t := { way := .to place, room := roomFor b.chosen.size, manner := b.desk.manner : Trip }; send (.go t) t.way.goal
+    let ore := oreAt place
+    let way := match ore with | some ore => ore.road | none => .to place
+    let foe := unitAt b.armies.theirs.units place
+    let going : Errand b.names.theirs := .go way (roomFor b.chosen.size) b.desk.manner
+    let e := { job := match ore with | some ore => .heading (.mine ore) | none => going.job
+               duty := match foe with | some foe => .chase (.pursue foe) | none => going.duty }
+    let goal := match foe with | some foe => (b.armies.theirs.units.get foe).pos | none => way.goal
+    ({ b with armies := { b.armies with mine := b.armies.mine.send b.chosen e } }, #[.order goal])
 
 def tapSize : Float := 10
 

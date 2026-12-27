@@ -23,6 +23,6 @@ def Battle.plot (b : Battle) : Battle :=
     | .gathering g =>
       let ready := army.refs (·.isGuarding)
       if ready.size < firstWave.nat + 2 * g.waves then (.gathering g, army)
-      else (.attacking g.launch, army.send ready (.go { way := roadHome .mine, room := 30, manner := .fighting }))
+      else (.attacking g.launch, army.send ready (.go (roadHome .mine) 30 .fighting))
   { b with rival, armies := { b.armies with theirs := army } }
 end Game
