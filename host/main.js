@@ -30,11 +30,12 @@ function drag(e) {
   if (a > b * 0.41) stick.add(`Drag${across}`); if (b > a * 0.41) stick.add(`Drag${along}`);
 }
 const stopSwipe = () => { if (grip) grip.swiped = true; };
-const release = () => { grip = null; stick.clear(); down.delete('Pointer'); };
+const release = () => { grip = null; stick.clear(); down.delete('Pointer'); down.delete('RightButton'); };
 canvas.addEventListener('pointermove', e => { aim(e); drag(e); });
 canvas.addEventListener('pointerdown', e => {
-  aim(e); grip = screen.overPressArea(pointer) ? null : { id: e.pointerId, x: e.clientX, y: e.clientY, finger: e.pointerType === 'touch', swiped: false }; canvas.setPointerCapture(e.pointerId);
-  speaker.wakeOnUserGesture(); canvas.focus(); down.add('Pointer'); tapped.add('Pointer'); });
+  aim(e); const right = e.button === 2, button = right ? 'RightButton' : 'Pointer'; grip = right || screen.overPressArea(pointer) ? null : { id: e.pointerId, x: e.clientX, y: e.clientY, finger: e.pointerType === 'touch', swiped: false }; canvas.setPointerCapture(e.pointerId);
+  speaker.wakeOnUserGesture(); canvas.focus(); down.add(button); tapped.add(button); });
+canvas.addEventListener('contextmenu', e => { if (session?.actions.some(a => a.signals.includes('RightButton'))) e.preventDefault(); });
 addEventListener('pointerup', e => { drag(e); release(); }); addEventListener('pointercancel', release);
 function read() { const now = held(session.actions, new Set([...down, ...stick, ...tapped])); tapped.clear(); return { held: now, ...pointer }; }
 const nextInput = () => { if (session.live) return read(); tapped.clear(); return null; };
@@ -105,7 +106,7 @@ function showKnobs() {
     l.append(k.label, o, i); return l;
   }));
 }
-const spoken = { arrows: '矢印', wasd: 'WASD', drag: '指でずらす', swipe: 'はらう', escape: 'Esc' };
+const spoken = { arrows: '矢印', wasd: 'WASD', drag: '指でずらす', swipe: 'はらう', pointer: '指すか触れる', rightButton: '右ボタン', escape: 'Esc' };
 const showActions = () => $('actions').replaceChildren(...session.actions.filter(a => !/\.(right|up|down)$/.test(a.name)).flatMap(a => [['dt', a.label], ['dd', a.sources.map(s => spoken[s] ?? s.replace(/^(key|digit)/, '').replace(/^./, c => c.toUpperCase())).join('、')]].map(([tag, words]) => { const e = document.createElement(tag); e.textContent = words; return e; })));
 const post = (url, body) => fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
 $('store').onclick = () => post('/tuning', changed);

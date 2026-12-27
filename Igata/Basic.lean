@@ -98,10 +98,16 @@ inductive UiKey
   | move (dir : Dir)
   | accept
 
+inductive Aimed
+  | began (place : Vec2)
+  | going (place : Vec2)
+deriving Repr
+
 structure Input where
   held : UInt32
   fresh : UInt32
   pointer : Vec2
+  covered : Bool := false
 deriving Repr, Inhabited
 
 @[export igata_input] private def Input.make (held fresh : UInt32) (x y : Float) : Input := { held, fresh, pointer := ⟨x, y⟩ }
@@ -119,6 +125,10 @@ def move (i : Input) (place : Nat) : Vec2 :=
   ((Listed.all : Array Dir).foldl (fun v dir => if i.holds (fourWay place dir) then v + dir.vec else v) Vec2.zero).unit
 def step (i : Input) (place : Nat) : Option Dir := (Listed.all : Array Dir).find? (i.starts <| fourWay place ·)
 def press (i : Input) (place : Nat) : Bool := i.starts (signal place)
+def aim (i : Input) (place : Nat) : Option Aimed :=
+  if i.starts (signal place) && !i.covered then some (.began i.pointer)
+  else if i.holds (signal place) then some (.going i.pointer)
+  else none
 
 def bitsOf {α : Type} (bit : α → UInt32) (all : List α) : UInt32 := all.foldl (· ||| bit ·) 0
 

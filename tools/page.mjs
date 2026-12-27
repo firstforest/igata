@@ -102,6 +102,7 @@ export const verbs = `  wait N            Nステップ進める(60で1秒)
   tap キー           1回押す。left right up down enter space escape backspace tab shift、英字、数字
   hold キー+キー N   押したままNステップ進める
   click 相手         ボタンの文字、CSSの指定、「横,縦」のどれかを押す
+  rightclick 横,縦  右ボタンで押す
   drag 横,縦 横,縦   押したまま動かして離す
   set 相手 値        つまみなどに値を入れる
   load 記録.json     記録を開く。続けて set #seek N で、その時点へ飛ぶ
@@ -124,7 +125,7 @@ export async function drive({ exe, url, script, out, size: [width, height], log 
     const { data } = await tab.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: c.height > height || c.width > width, clip: { x: 0, y: 0, width: Math.max(width, c.width), height: Math.max(height, c.height), scale: 1 } });
     fs.writeFileSync(file, Buffer.from(data, 'base64')); const { tick } = await tab.call('state'); log(file + (tick === undefined ? '' : `  ステップ ${tick}`));
   };
-  const mouse = (type, at) => tab.send('Input.dispatchMouseEvent', { type, ...at, button: type === 'mouseMoved' ? 'none' : 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 });
+  const mouse = (type, at, button = 'left') => tab.send('Input.dispatchMouseEvent', { type, ...at, button: type === 'mouseMoved' ? 'none' : button, buttons: type === 'mouseReleased' ? 0 : button === 'left' ? 1 : 2, clickCount: 1 });
   const spotOf = word => { const spot = word?.match(/^(\d+),(\d+)$/); if (!spot) throw new Error('場所を「横,縦」で書きます'); return { x: +spot[1], y: +spot[2] }; };
   const acts = {
     wait: n => advance(natural(n, 'ステップ数')),
@@ -136,6 +137,7 @@ export async function drive({ exe, url, script, out, size: [width, height], log 
       await tab.call('settle', 100);
       if (tab.opened) throw new Error(`別のタブで開きました。代わりに open ${new URL(tab.opened).pathname} と書きます`);
     },
+    async rightclick(place) { for (const type of ['mousePressed', 'mouseReleased']) await mouse(type, spotOf(place), 'right'); await tab.call('wait', 1); },
     async drag(start, goal) {
       const [a, b] = [start, goal].map(spotOf);
       for (const [type, at] of [['mousePressed', a], ['mouseMoved', b], ['mouseReleased', b]]) { await mouse(type, at); await tab.call('wait', 1); }
