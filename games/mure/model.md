@@ -128,10 +128,13 @@ classDiagram
   class Game_Phase_Over["負け"]
   class Game_Battle["戦い"]
   class Game_Offers["強化の選択肢"]
+  class Game_Desk["強化画面の見方"]
   class Game_Hero["主人公"]
   class Game_Enemy_Alive["生存"]
   class Game_Props["場の物"]
   class Game_Upgrade["強化の種類"]
+  class Game_Pick["札の位置"]
+  class Game_Fold["説明の開き方"]
   class Game_Health["体力"]
   class Game_Arsenal["武器の育ち具合"]
   class Game_Body["敵の種類"]
@@ -163,11 +166,14 @@ classDiagram
   Game_Phase_Playing *-- "1" Game_Battle : 戦い
   Game_Phase_Choosing *-- "1" Game_Battle : 止まっている戦い
   Game_Phase_Choosing *-- "1" Game_Offers : 選択肢
+  Game_Phase_Choosing *-- "1" Game_Desk : 見方
   Game_Phase_Over *-- "1" Game_Battle : 最後の様子
   Game_Battle *-- "1" Game_Hero : 主人公
   Game_Battle *-- "*" Game_Enemy_Alive : 生きている敵
   Game_Battle *-- "1" Game_Props : 場の物
   Game_Offers *-- "1" Game_Upgrade : 選択肢1、選択肢2、選択肢3
+  Game_Desk *-- "1" Game_Pick : 選択中
+  Game_Desk *-- "1" Game_Fold : 説明
   Game_Hero *-- "1" Game_Health : 体力
   Game_Hero *-- "1" Game_Arsenal : 武器
   Game_Enemy_Alive *-- "1" Game_Health : 体力
@@ -222,6 +228,7 @@ classDiagram
 - 止まっている戦い: `Battle`
 - 選択肢: `Offers`
 - 選び始めてから: `Nat`
+- 見方: `Desk`
 
 ### 負け(Over)
 
@@ -244,6 +251,11 @@ classDiagram
 - 選択肢2: `Upgrade`
 - 選択肢3: `Upgrade`
 - 条件: 重ならない: `a ≠ b ∧ b ≠ c ∧ a ≠ c`
+
+### 強化画面の見方(Desk)
+
+- 選択中: `Pick`
+- 説明: `Fold`
 
 ### 主人公(Hero)
 
@@ -284,6 +296,17 @@ classDiagram
 - 雷を落とす
 - 衝撃波
 - 貫く槍
+
+### 札の位置(Pick)
+
+- 左
+- 中
+- 右
+
+### 説明の開き方(Fold)
+
+- 閉じている
+- 開いている
 
 ### 体力(Health)
 

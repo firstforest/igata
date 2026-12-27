@@ -27,17 +27,40 @@ def Pick.wait : Pick → Nat | .a => 0 | .b => 6 | .c => 12
 def dim : Motion := Change.fade 0 1 |>.over 10
 def cardIn : Motion := Change.slide ⟨0, 60⟩ .zero ++ .grow 0.8 1 ++ .fade 0 1 |>.over cardSteps.nat .slowDown
 
-def card (pick : Pick) (u : Upgrade) : Ui Pick Unit :=
-  button pick [pick.key] do
-    frame ⟨210, 130⟩ (fill := 0x24304f) (edge := mint) (round := 14) do
+def Pick.left : Pick → Pick | .a => .a | .b => .a | .c => .b
+def Pick.right : Pick → Pick | .a => .b | .b => .c | .c => .c
+
+def card (pick : Pick) (u : Upgrade) (focused : Bool := false) : Ui Pick Unit :=
+  button pick (pick.key :: if focused then [.confirm] else []) do
+    frame ⟨210, 130⟩ (fill := if focused then 0x34466f else 0x24304f) (edge := if focused then gold else mint) (round := 14) do
       column (gap := 24) do
-        text pick.number 22 mint
+        text pick.number 22 (if focused then gold else mint)
         text u.label 22 paper
 
-def Phase.Choosing.screen (c : Phase.Choosing) : Ui Pick Unit :=
-  column (gap := 48) do
-    text "強化をえらぶ" 34 gold
+def Fold.flip : Fold → Fold | .closed => .opened | .opened => .closed
+
+def foldable (now : Fold) (inner : Ui Empty Unit) : Ui Fold Unit :=
+  column (gap := 14) do
+    button now.flip [.up, .down] do
+      frame ⟨210, 36⟩ (fill := ink) (edge := ice) (round := 8) do
+        text (match now with | .closed => "くわしく ↑" | .opened => "閉じる ↑") 16 ice
+    match now with
+    | .closed => pure ()
+    | .opened => inner.map nofun
+
+def cards (c : Phase.Choosing) : Ui (Answer Pick Pick) Unit :=
+  let focus := c.desk.focus
+  onKey (.look focus.left) [.left] <| onKey (.look focus.right) [.right] do
     row (gap := 30) do
       for pick in (Listed.all : Array Pick) do
-        moving (cardIn.after pick.wait) c.age .onceVisible do card pick (c.offers.get pick)
+        (moving (cardIn.after pick.wait) c.age .onceVisible do
+          card pick (c.offers.get pick) (focused := pick == focus)).map .act
+
+def Phase.Choosing.screen (c : Phase.Choosing) : Ui (Answer Desk Pick) Unit :=
+  column (gap := 36) do
+    text "強化をえらぶ" 34 gold
+    (cards c).map fun
+      | .look focus => .look { c.desk with focus }
+      | .act pick => .act pick
+    (foldable c.desk.detail do text (c.offers.get c.desk.focus).about 18 paper).map fun detail => .look { c.desk with detail }
 end Game
