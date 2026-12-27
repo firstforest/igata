@@ -37,6 +37,7 @@ canvas.addEventListener('pointerdown', e => {
   speaker.wakeOnUserGesture(); canvas.focus(); down.add('Pointer'); tapped.add('Pointer'); });
 addEventListener('pointerup', e => { drag(e); release(); }); addEventListener('pointercancel', release);
 function read() { const now = held(session.actions, new Set([...down, ...stick, ...tapped])); tapped.clear(); return { held: now, ...pointer }; }
+const nextInput = () => { if (session.live) return read(); tapped.clear(); return null; };
 
 const arrivalWaiters = [];
 const arrived = () => arrivalWaiters.splice(0).forEach(f => f());
@@ -50,7 +51,6 @@ function pause(on) { paused = on; if (!on) tapped.clear(); $('toggle').textConte
 let before = performance.now(), debt = 0, average = 0;
 function frame(now) {
   requestAnimationFrame(frame); if (!session?.state) return;
-  if (session.goal !== undefined || !paused && !session.live) tapped.clear();
   if (session.goal !== undefined) return void chase();
   debt = Math.min(debt + now - before, STEP * 4); before = now;
   if (paused) { debt = 0; return; }
@@ -58,7 +58,7 @@ function frame(now) {
   while (debt >= STEP - 0.5) {
     debt -= STEP;
     if (loop && session.tick >= loop.to) { session.seek(loop.from); }
-    const input = session.live ? read() : null, t = performance.now();
+    const input = nextInput(), t = performance.now();
     if (guard(() => { session.step(input); return true; }) === false) break;
     average = average * 0.95 + (performance.now() - t) * 0.05; stepped = true;
     if (session.game.cueCount()) speaker.play(session.sounds());
@@ -70,7 +70,7 @@ function chase() {
   $('busy').hidden = done; $('busy').textContent = `記録を再生しています ${(session.tick / 60).toFixed(0)} / ${((session.goal ?? session.tick) / 60).toFixed(0)}秒`;
   if (done) { before = performance.now(); guard(paint); status(); arrived(); }
 }
-const go = tick => new Promise(ok => { const done = guard(() => session.seek(tick, 24)); if (done) { guard(paint); status(); ok(); } else if (session.goal === undefined) ok(); else arrivalWaiters.push(ok); });
+const go = tick => new Promise(ok => { tapped.clear(); const done = guard(() => session.seek(tick, 24)); if (done) { guard(paint); status(); ok(); } else if (session.goal === undefined) ok(); else arrivalWaiters.push(ok); });
 
 let slow = 0;
 function status() {
@@ -81,7 +81,7 @@ function status() {
 
 $('toggle').onclick = () => { crashed = false; pause(!paused); };
 $('prev').onclick = () => { pause(true); go(session.tick - 1); };
-$('next').onclick = () => { pause(true); guard(() => { session.step(session.live ? read() : null); paint(); }); status(); };
+$('next').onclick = () => { pause(true); guard(() => { session.step(nextInput()); paint(); }); status(); };
 $('seek').oninput = e => { pause(true); go(+e.target.value); };
 $('back').onclick = () => { go(session.tick - 180); pause(false); };
 $('cut').onclick = () => { setLoop(null); session.cut(); pause(false); status(); canvas.focus(); };
