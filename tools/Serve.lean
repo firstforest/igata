@@ -245,7 +245,7 @@ def isGame (env : Environment) (n : Name) : Bool := (env.getModuleIdxFor? n).isN
 
 def label (env : Environment) (n : Name) : IO (Option String) := do
   let some d ← findDocString? env n | return none
-  return some ((d.trimAscii.toString.splitOn "\n")[0]!.splitOn "。")[0]!
+  return some (Igata.Model.labelOf d)
 
 partial def fingerprint (env : Environment) (root : Name) : UInt64 × Bool :=
   let ((h, functionFree), _) := (go root).run {}
@@ -1008,6 +1008,9 @@ def modelMistakes (st : State) (env : Environment) (parts : Array Part) : Array 
   for p in parts do for s in p.goals do
     unless stages.contains s do stages := stages.push s; openers := openers.insert s p.id
   let flows := Igata.Model.flows env
+  let systems := Igata.Model.systems env
+  let assemblers := parts.filter fun p => systems.any fun x => p.names.contains x.goal
+  let reached := assemblers.map fun p => (p, importedFrom st.sources [p.file])
   let idle := stages.filter fun s => !flows.any (·.stages.contains s)
   return parts.filterMap fun p =>
     let isFlow := flows.any fun f => p.names.contains f.name
@@ -1015,12 +1018,14 @@ def modelMistakes (st : State) (env : Environment) (parts : Array Part) : Array 
       { linesBelowStart := 0, column := 0, severity := "error", text := s!"段 `{u}` をじかに呼んでいます。`flow` に並べます。" : Note }
     let unused := (idle.filter fun s => openers.find? s == some p.id).map fun s =>
       { linesBelowStart := 0, column := 0, severity := "error", text := s!"段 `{s}` が、どの `flow` にも並んでいません。" : Note }
+    let unassembled := (systems.filter fun x => p.names.contains x.name && reached.any fun (q, files) => q.names.contains x.goal && !(q.uses.contains x.name && files.contains p.file)).map fun x =>
+      { linesBelowStart := 0, column := 0, severity := "error", text := s!"規則 `{x.name}` が、`assemble` に届いていません。`assemble` のあるファイルから読み込みます。" : Note }
     let nameless := (p.nameless.filter fun n => n.requiredWith.all types.contains).map fun n =>
       { linesBelowStart := n.linesBelowStart, column := n.column, severity := "error", text := s!"{n.name} に、図に出す表示名 `/-- … -/` がありません。" : Note }
     let looking := if !files.contains p.file then none else p.uses.find? fun u => (moduleOf? env u).any modulesOfLookAndSound.contains
     let dependent := looking.toArray.map fun u =>
       { linesBelowStart := 0, column := 0, severity := "error", text := s!"モデルが、見た目か音の `{u}` に頼っています。`Game.World` から読み込まないファイルに書きます。" : Note }
-    let all := nameless ++ dependent ++ astray ++ unused
+    let all := nameless ++ dependent ++ astray ++ unused ++ unassembled
     if all.isEmpty then none else some { p with notes := all }
 
 unsafe def finish (st : State) (fs : Files) (out : System.FilePath) (work : Work) (t0 : Nat) : IO (State × Json) := do

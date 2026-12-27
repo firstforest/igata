@@ -131,6 +131,11 @@ flow count : Scene → Total := sum → double
 def table`), computing('(count ⟨5, 6⟩).sum'));
 const third = '/-- 3つ目 -/\nsystem third in sum reads seen := emit seen\n\n';
 
+const apart = files => {
+  const at = files.Use.indexOf('structure Scene'), end = files.Use.indexOf('/-- 1つ目'), plan = files.Use.slice(at, end);
+  return both(swap('World', 'import Game.Use', 'import Game.Use\nimport Game.Far'), swap('Use', 'import Game.Base', 'import Game.Plan'), swap('Use', plan, ''))({ ...files, Plan: file(['Game.Base'], plan), Far: file(['Game.Plan'], '/-- 遠く -/\nsystem far in sum reads seen := emit seen') });
+};
+
 const changes = [
   { name: '段の規則の中身', before: staged, change: swap('Use', 'emit other', 'emit (other + 1)'), checked: 1, moves: true },
   { name: '段の規則を足す', before: staged, change: swap('Use', 'assemble sum', `${third}assemble sum`), moves: true },
@@ -157,6 +162,17 @@ stage unwrap (slot : Slot n) : String := toString slot.held
 flow opened : Nat → String := one → two → unwrap
 
 def table`), wrong: ['Use', '2つ'] },
+  { name: '組を出す段', before: both(swap('Use', 'def table', `/-- 分ける -/
+stage divide (n : Nat) : String × Bool × Array Nat := (toString n, n == 3, #[n])
+
+/-- 見る -/
+stage peek (b : Bool) (xs : Array Nat) : Option Nat := if b then xs[0]? else none
+
+/-- 分けて見る -/
+flow divided : Nat → Option Nat × String := divide → peek
+
+def table`), computing('(divided 3).1.getD 0')), change: swap('Use', 'n == 3, #[n]', 'n == 3, #[n + 1]'), moves: true },
+  { name: '組み立てに届かない規則', before: staged, change: files => apart(files), wrong: ['Far', '規則'] },
   { name: '段をやめて、じかに呼ぶ', before: staged, change: both(swap('Use', '/-- 倍にする -/\nstage double', 'def double'), swap('Use', 'sum → double', 'sum'), swap('Use', 'count : Scene → Total', 'count : Scene → Nat'), swap('Use', '(count ⟨5, 6⟩).sum', '(double (count ⟨5, 6⟩)).sum')) },
   { name: '書き手ごとに名前の違う型', before: staged, change: both(swap('Use', 'def table', `structure Kept (n : Nat) where
   items : Array (Fin (n + 1))
@@ -343,8 +359,10 @@ async function started(home) {
   const twin = (k, type) => swap(`Ward${k}`, `structure Ward${k} where`, `structure Twin where\n  only : ${type}\n\nstructure Ward${k} where`);
   const twins = await begin(both(twin(1, 'Nat'), twin(2, 'String'))(files));
   try { if ((await twins.check()).ok) return 'つながりの無いファイルの、同じ名前の宣言を見落とした'; } finally { twins.stop(); }
-  const apart = both(swap('Ward1', 'theorem', 'attribute [irreducible] twice\n\ntheorem'), swap('World', 'end Game', 'theorem four : twice 2 = 4 := by rfl\n\nend Game'));
-  const hidden = await begin(apart(files));
+  const split = await begin(both(staged, apart)(files));
+  try { if ((await split.check()).ok) return '組み立てに届かない規則を見落とした'; } finally { split.stop(); }
+  const attributed = both(swap('Ward1', 'theorem', 'attribute [irreducible] twice\n\ntheorem'), swap('World', 'end Game', 'theorem four : twice 2 = 4 := by rfl\n\nend Game'));
+  const hidden = await begin(attributed(files));
   try { return (await hidden.check()).ok ? 'つながりの無いファイルで付けた属性を見落とした' : null; } finally { hidden.stop(); }
 }
 

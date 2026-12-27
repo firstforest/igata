@@ -74,6 +74,9 @@ syntax (docComment)? "system " ident " in " ident (&" reads " sepBy1(ident, ", "
 syntax "assemble " ident : command
 syntax (docComment)? "flow " ident " : " term " := " sepBy1(ident, " → ") : command
 
+def labelOf (doc : String) : String :=
+  ((doc.trimAscii.toString.splitOn "\n")[0]!.splitOn "。")[0]!
+
 private def shortName (path : Name) : Name := .mkSimple path.getString!
 
 private def identNamed (n : Name) (stx : Syntax) : Option Syntax :=
@@ -125,7 +128,7 @@ private def readingOf (struct path : Name) : CommandElabM Reading := do
   for part in path.components do
     let field := owner ++ part
     let label ← liftIO <| findDocString? env field
-    labels := labels.push ((label.map (·.trimAscii.toString)).getD part.toString)
+    labels := labels.push ((label.map labelOf).getD part.toString)
     owner := ((env.find? field).bind (·.type.getForallBody.getAppFn.constName?)).getD .anonymous
   return { path, label := "の".intercalate labels.toList }
 
@@ -210,7 +213,17 @@ private def connect (stages : Array Ident) (expected : Expr) : TermElabM (Expr �
         let type ← instantiateMVars type
         let made ← carries type
         if made.isSome && carried.isNone then throwErrorAt one "`{one.getId}` は乱数を使うので、流れの結果も `Rand` にする"
-        let next (x : Expr) : TermElabM Expr := do go left (← Product.join known { type := ← inferType x, value := x, source := one, giver := some name }) read
+        let next (x : Expr) : TermElabM Expr := do
+          let rec spread (types : List Expr) (whole : Expr) (known : Array Product) : TermElabM Expr := do
+            let keep (value : Expr) := do Product.join known { type := ← inferType value, value, source := one, giver := some name }
+            match types with
+            | [] | [_] => go left (← keep whole) read
+            | type :: types =>
+              withLetDecl (← mkFreshUserName `part) type (← mkAppM ``Prod.fst #[whole]) fun part => do
+                let known ← keep part
+                withLetDecl (← mkFreshUserName `rest) (← inferType (← mkAppM ``Prod.snd #[whole])) (← mkAppM ``Prod.snd #[whole]) fun rest => do
+                  mkLetFVars #[part, rest] (← spread types rest known)
+          spread (← components (← inferType x)).toList x known
         match made with
         | some made => mkAppM ``Bind.bind #[call, ← withLocalDeclD (.mkSimple one.getId.getString!) made fun x => do mkLambdaFVars #[x] (← next x)]
         | none => withLetDecl (.mkSimple one.getId.getString!) type call fun x => do mkLetFVars #[x] (← next x)
@@ -223,7 +236,7 @@ elab_rules : command
   | `($[$doc:docComment]? stage $name:ident $bs:bracketedBinder* : $gives:term $[$body:declVal]?) => do
     let some label := doc | throwErrorAt name "段の表示名 `/-- … -/` が無い"
     let full := (← getCurrNamespace) ++ name.getId
-    let label := (← getDocStringText label).trimAscii.toString
+    let label := labelOf (← getDocStringText label)
     match body with
     | some body =>
       elabCommand (← `(command| $[$doc:docComment]? def $name:ident $bs:bracketedBinder* : $gives $body:declVal))
@@ -251,7 +264,7 @@ elab_rules : command
     if (← get).messages.hasErrors || !(← getEnv).contains full then return
     let (_, handovers) ← liftTermElabM do connect stages.getElems (← getConstInfo full).type
     declareAs `flow full
-    modifyEnv (flowExt.addEntry · { name := full, label := (← getDocStringText label).trimAscii.toString, stages := names, handovers })
+    modifyEnv (flowExt.addEntry · { name := full, label := labelOf (← getDocStringText label), stages := names, handovers })
 
   | `($[$doc:docComment]? system $n:ident in $goal:ident $[reads $paths,*]? $body:declValSimple) => do
     if doc.isNone then throwErrorAt n "規則の表示名 `/-- … -/` が無い"
