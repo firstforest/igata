@@ -1,5 +1,5 @@
 export const W = 960, H = 540;
-const STRIDE = 16, CELL = 10;
+const STRIDE = 16, CELL = 10, FIRST_ROLE = 0x1000000;
 
 const vertex = `#version 300 es
 layout(location=0) in vec4 box; layout(location=1) in vec4 form; layout(location=2) in vec4 color; layout(location=3) in vec4 uv;
@@ -72,16 +72,18 @@ export class Screen {
     for (let i = 0; i < 4; i++) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 4, gl.FLOAT, false, STRIDE * 4, i * 16); gl.vertexAttribDivisor(i, 1); }
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     this.glyphs = new Glyphs(gl); this.data = new Float32Array(STRIDE * 4096); this.pressAreas = [];
+    this.themes = []; this.worn = 0; this.tried = null;
   }
   overPressArea(p) { return this.pressAreas.some(s => Math.abs(p.x - s.x) < s.w && Math.abs(p.y - s.y) < s.h); }
   resize(w, h) { if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; } }
 
   draw(b) {
     const { gl } = this, scale = this.canvas.width / W; this.pressAreas = []; let clear = [0, 0, 0];
-    let d = this.data, o = 0, cx = W / 2, cy = H / 2, zoom = 1; const outer = [];
+    let d = this.data, o = 0, cx = W / 2, cy = H / 2, zoom = 1; const outer = []; let ink = [];
     const room = n => { if (o + n * STRIDE > d.length) { const e = new Float32Array(Math.max(d.length * 2, o + n * STRIDE)); e.set(d); this.data = d = e; } };
     for (let i = 0; i < b.length; i += CELL) {
-      const kind = b[i], rgb = b[i + 8];
+      const kind = b[i], color = b[i + 8], rgb = color < FIRST_ROLE ? color : ink[color - FIRST_ROLE];
+      if (kind === 7) { this.worn = b[i + 1]; ink = this.themes[this.tried ?? this.worn] ?? []; continue; }
       if (kind === 3) { outer.push([cx, cy, zoom]); cx = b[i + 1]; cy = b[i + 2]; zoom = b[i + 3]; continue; }
       if (kind === 6) { [cx, cy, zoom] = outer.pop(); continue; }
       if (kind === 4) { clear = [(rgb >>> 16) / 255, (rgb >>> 8 & 255) / 255, (rgb & 255) / 255]; o = 0; continue; }

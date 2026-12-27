@@ -20,6 +20,7 @@ def hear : Cue → Sound
   | .undo => slide .triangle 420 560 0.07 0.08
   | .tilt _ slides => if slides.isEmpty then slide .sine 130 90 0.07 0.12 else slides.toList.flatMap Slide.sound
   | .cleared => arpeggio .triangle [72, 76, 79, 84] 0.08 0.3 0.16
+  | .repaint => arpeggio .sine [76, 83] 0.04 0.1 0.08
   | .lost => arpeggio .triangle [60, 56, 53] 0.1 0.25 0.14
 
 @[export game_hear] def heard (cues : Array Cue) : FloatArray := encode (cues.toList.map hear)

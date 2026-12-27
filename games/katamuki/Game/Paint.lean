@@ -1,16 +1,12 @@
 import Game.World
 import Game.Tuning
+import Game.Palette
 namespace Game
 open Igata Draw
 
 variable [Tuning]
 
-def ink : Color := 0x0f1220
-def paper : Color := 0xf4f1e8
-def gold : Color := 0xffd166
-def stone : Color := 0xa9a294
-
-def Tint.color : Tint → Color | .blue => blueColor | .red => redColor
+def Tint.color : Tint → Color | .blue => Game.blue | .red => Game.red
 
 structure Tiles where
   center : Vec2
@@ -21,16 +17,16 @@ def Tiles.place (t : Tiles) (s : Spot) : Vec2 :=
 
 def boardSize (tile : Float) : Vec2 := ⟨cols.fastFloat * tile, rows.fastFloat * tile⟩
 
-def drawFloor (p : Vec2) (tile : Float) : Draw Unit := box p ⟨tile * 0.94, tile * 0.94⟩ floorColor (tile * 0.12)
+def drawFloor (p : Vec2) (tile : Float) : Draw Unit := box p ⟨tile * 0.94, tile * 0.94⟩ floor (tile * 0.12)
 
 def drawWall (p : Vec2) (tile : Float) : Draw Unit := do
-  box p ⟨tile * 1.02, tile * 1.02⟩ (wallColor.mix ink 0.45) (tile * 0.1)
-  box (p + ⟨0, tile * -0.06⟩) ⟨tile * 0.96, tile * 0.88⟩ wallColor (tile * 0.12)
+  box p ⟨tile * 1.02, tile * 1.02⟩ wallSide (tile * 0.1)
+  box (p + ⟨0, tile * -0.06⟩) ⟨tile * 0.96, tile * 0.88⟩ wall (tile * 0.12)
 
 def drawPit (p : Vec2) (tile : Float) : Draw Unit := do
   drawFloor p tile
-  circle p (tile * 0.4) (ink.fade 0.55)
-  circle (p + ⟨0, tile * 0.04⟩) (tile * 0.34) ink
+  circle p (tile * 0.4) (shadow.fade 0.55)
+  circle (p + ⟨0, tile * 0.04⟩) (tile * 0.34) shadow
 
 def drawGround (p : Vec2) (tile : Float) : Cell → Draw Unit
   | .wall => drawWall p tile
@@ -43,13 +39,13 @@ def drawGround (p : Vec2) (tile : Float) : Cell → Draw Unit
 
 def drawPiece (p : Vec2) (tile : Float) : Piece → Draw Unit
   | .ball tint => do
-    circle (p + ⟨0, tile * 0.07⟩) (tile * 0.29) (ink.fade 0.45)
+    circle (p + ⟨0, tile * 0.07⟩) (tile * 0.29) (shadow.fade 0.45)
     circle p (tile * 0.28) tint.color
-    circle (p + ⟨tile * -0.09, tile * -0.1⟩) (tile * 0.07) (paper.fade 0.85)
+    circle (p + ⟨tile * -0.09, tile * -0.1⟩) (tile * 0.07) (shine.fade 0.85)
   | .rock => do
-    box (p + ⟨0, tile * 0.07⟩) ⟨tile * 0.66, tile * 0.62⟩ (ink.fade 0.45) (tile * 0.18)
+    box (p + ⟨0, tile * 0.07⟩) ⟨tile * 0.66, tile * 0.62⟩ (shadow.fade 0.45) (tile * 0.18)
     box p ⟨tile * 0.64, tile * 0.6⟩ stone (tile * 0.18)
-    segment (p + ⟨tile * -0.14, tile * -0.1⟩) (p + ⟨tile * 0.08, tile * -0.14⟩) (tile * 0.06) (paper.fade 0.4)
+    segment (p + ⟨tile * -0.14, tile * -0.1⟩) (p + ⟨tile * 0.08, tile * -0.14⟩) (tile * 0.06) (shine.fade 0.4)
 
 def vanish : Change := .grow 1 0.2 ++ .fade 1 0
 def spark : Change := .grow 0.6 1.7 ++ .fade 1 0
@@ -69,7 +65,7 @@ def drawSlide (tiles : Tiles) (s : Slide) (age : Nat) : Draw Unit := do
   posed ((s.motion tiles).pose age) start do drawPiece start tiles.size s.piece
   if s.fate = .home && s.steps.val ≤ age then
     let goal := tiles.place s.goal
-    posed ((spark.over 20 .slowDown).pose (age - s.steps.val)) goal do circle goal (tiles.size * 0.4) paper (tiles.size * 0.08)
+    posed ((spark.over 20 .slowDown).pose (age - s.steps.val)) goal do circle goal (tiles.size * 0.4) shine (tiles.size * 0.08)
 
 def leaning (dir : Dir) : Motion :=
   let out := dir.vec * sway.val

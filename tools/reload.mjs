@@ -187,7 +187,37 @@ const apart = files => {
   return both(swap('World', 'import Game.Use', 'import Game.Use\nimport Game.Far'), swap('Use', 'import Game.Base', 'import Game.Plan'), swap('Use', plan, ''))({ ...files, Plan: file(['Game.Base'], plan), Far: file(['Game.Plan'], '/-- 遠く -/\nsystem far in sum reads seen := emit seen') });
 };
 
+const dyed = both(files => ({ ...files, Palette: file(['Igata'], `/-- 色 -/
+palette where
+  /-- 地 -/
+  ground
+  /-- 線 -/
+  line
+
+/-- 配色 -/
+themes Theme where
+  /-- 昼 -/
+  day where
+    ground := 0xffffff
+    line := 0x101010
+  /-- 夜 -/
+  night where
+    ground := 0x101010
+    line := 0xffffff
+`) }), swap('Look', 'import Game.World', 'import Game.World\nimport Game.Palette'), swap('Look', '@[export game_draw]', 'def paint : Draw Unit := do Draw.clear ground; Draw.circle ⟨0, 0⟩ 5 line\n\n@[export game_draw]'),
+  swap('Look', '#[w.ward1.score.toFloat, Tuning.speed.val].foldl .push .empty', '(Draw.renderIn Theme.day paint).push w.ward1.score.toFloat'));
+
 const changes = [
+  { name: '役割の色', before: dyed, change: swap('Palette', '0xffffff', '0xeeeeee'), checked: 1 },
+  { name: '役割とその色を足す', before: dyed, change: both(swap('Palette', '  line\n', '  line\n  /-- 印 -/\n  spot\n'), swap('Palette', 'line := 0x101010', 'line := 0x101010\n    spot := 1'), swap('Palette', 'line := 0xffffff', 'line := 0xffffff\n    spot := 2'), swap('Look', '5 line', '5 spot')), moves: true },
+  { name: 'テーマを足す', before: dyed, change: both(swap('Palette', '  /-- 夜 -/', '  /-- 夕 -/\n  dusk where\n    ground := 1\n    line := 2\n  /-- 夜 -/'), swap('Look', 'Theme.day', 'Theme.night')), moves: true },
+  { name: '役割だけを足す', before: dyed, change: swap('Palette', '  line\n', '  line\n  /-- 印 -/\n  spot\n'), wrong: ['Palette', 'spot の色が無い'] },
+  { name: '色の足りないテーマ', before: dyed, change: swap('Palette', '    line := 0x101010\n', ''), wrong: ['Palette', 'line の色が無い'] },
+  { name: '無い役割を塗る', before: dyed, change: swap('Palette', 'line := 0x101010', 'lines := 0x101010'), wrong: ['Palette', '`lines` という色の役割は無い'] },
+  { name: 'パレットに無い色で描く', before: dyed, change: swap('Look', '5 line', '5 0xff0000'), wrong: ['Look', '数で書いた色'] },
+  { name: 'パレットの色を混ぜる', before: dyed, change: swap('Look', '5 line', '5 (line.mix ground 0.5)'), wrong: ['Look', '混ぜて'] },
+  { name: 'テーマを決めずに描く', before: dyed, change: swap('Look', 'Draw.renderIn Theme.day paint', 'Draw.render paint'), wrong: ['Look', 'テーマを決めずに'] },
+  { name: 'パレットの色を透かす', before: dyed, change: swap('Look', '5 line', '5 (line.fade 0.5)'), moves: true },
   { name: '段の規則の中身', before: staged, change: swap('Use', 'emit other', 'emit (other + 1)'), checked: 1, moves: true },
   { name: '段の規則を足す', before: staged, change: swap('Use', 'assemble sum', `${third}assemble sum`), moves: true },
   { name: '段の規則を消す', before: staged, change: swap('Use', '/-- 2つ目 -/\nsystem second in sum reads other := emit other\n\n', ''), moves: true },

@@ -39,6 +39,7 @@ stateDiagram-v2
 | 一手もどす(undo) | `Bool` | Z<br>Backspace |
 | やりなおす(restart) | `Bool` | R |
 | 面をえらぶ(leave) | `Bool` | Esc |
+| 配色を変える(repaint) | `Bool` | C |
 
 ## 種類をまたぐ性質
 
@@ -69,12 +70,14 @@ flowchart TD
 classDiagram
   class Game_World["世界"]
   class Game_Phase["場面"]
+  class Game_Kept["残す物"]
   class Game_Effects["演出"]
   class Game_Phase_Choosing["面を選ぶ"]
   class Game_Phase_Playing["解いている"]
   class Game_Phase_Settling["転がり終わるのを待つ"]
   class Game_Phase_Cleared["解けた"]
   class Game_Phase_Lost["玉を落とした"]
+  class Game_Theme["配色"]
   class Game_Slide["転がった駒"]
   class Game_Play["解いている途中"]
   class Game_Board["盤"]
@@ -86,12 +89,14 @@ classDiagram
   class Game_Cell["升の中身"]
   class Game_Tint["色"]
   Game_World *-- "1" Game_Phase : 場面
+  Game_World *-- "1" Game_Kept : 残す物
   Game_World *-- "1" Game_Effects : 演出
   Game_Phase *-- "1" Game_Phase_Choosing
   Game_Phase *-- "1" Game_Phase_Playing
   Game_Phase *-- "1" Game_Phase_Settling
   Game_Phase *-- "1" Game_Phase_Cleared
   Game_Phase *-- "1" Game_Phase_Lost
+  Game_Kept *-- "1" Game_Theme : 配色
   Game_Effects *-- "*" Game_Slide : 転がっている駒
   Game_Phase_Playing *-- "1" Game_Play : 解いている途中
   Game_Phase_Settling *-- "1" Game_Board : 終わりの盤
@@ -115,7 +120,7 @@ classDiagram
 ### 世界(World)
 
 - 場面: `Phase`
-- 面ごとの最少の手数: `Records Pos`
+- 残す物: `Kept`
 - 演出: `Effects`
 
 ### 場面(Phase)
@@ -125,6 +130,11 @@ classDiagram
 - 転がり終わるのを待つ
 - 解けた
 - 玉を落とした
+
+### 残す物(Kept)
+
+- 面ごとの最少の手数: `Records Pos`
+- 配色: `Theme`
 
 ### 演出(Effects)
 
@@ -156,6 +166,12 @@ classDiagram
 
 - 終わりの盤: `Board`
 - 落とす前: `Play`
+
+### 配色(Theme)
+
+- 夜
+- 夕暮れ
+- 砂浜
 
 ### 転がった駒(Slide)
 

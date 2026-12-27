@@ -12,4 +12,6 @@ actions Action where
   restart : Press := keyR
   /-- 面をえらぶ -/
   leave : Press := escape
+  /-- 配色を変える -/
+  repaint : Press := keyC
 end Game
