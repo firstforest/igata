@@ -41,13 +41,11 @@ stateDiagram-v2
 ```mermaid
 stateDiagram-v2
   Game_Enemy_Alive : 生存
-  Game_Enemy_Dying : 死亡演出
+  Game_Enemy_Fallen : 倒れた
   [*] --> Game_Enemy_Alive : 現れる
   Game_Enemy_Alive --> Game_Enemy_Alive : 考える
   Game_Enemy_Alive --> Game_Enemy_Alive : 傷と毒を受ける
-  Game_Enemy_Alive --> Game_Enemy_Dying : 傷と毒を受ける
-  Game_Enemy_Dying --> Game_Enemy_Dying : 消えていく
-  Game_Enemy_Dying --> [*] : 消えていく
+  Game_Enemy_Alive --> Game_Enemy_Fallen : 傷と毒を受ける
 ```
 
 ### 場面(Phase)
@@ -63,7 +61,6 @@ stateDiagram-v2
   Game_Phase_Playing --> Game_Phase_Playing : 1ステップ戦う
   Game_Phase_Playing --> Game_Phase_Choosing : 1ステップ戦う
   Game_Phase_Playing --> Game_Phase_Over : 1ステップ戦う
-  Game_Phase_Choosing --> Game_Phase_Choosing : 迷う
   Game_Phase_Choosing --> Game_Phase_Playing : 強化を選んだ
   Game_Phase_Over --> Game_Phase_Title : もう一度
 ```
@@ -72,8 +69,8 @@ stateDiagram-v2
 
 | 性質 | 持つ欄 | できること | 持っている物 |
 |---|---|---|---|
-| 位置を持つ(Located) | 位置: `Vec2` | そこへ移る<br>いまの場所からずらす | 主人公<br>敵の生存<br>弾<br>毒の玉<br>毒の沼<br>貫く槍<br>点いた爆弾<br>敵の死亡演出<br>経験値の石<br>浮かぶ数字 |
-| 残り時間を持つ(Timed) | 残り時間: `Pos` | 1ステップ進める | 弾<br>毒の玉<br>毒の沼<br>貫く槍<br>点いた爆弾<br>残光<br>浮かぶ数字<br>突進型の行動の構え<br>突進型の行動の突進<br>突進型の行動の息切れ<br>毒吐きの行動のふくらみ |
+| 位置を持つ(Located) | 位置: `Vec2` | そこへ移る<br>いまの場所からずらす | 敵の倒れた<br>主人公<br>敵の生存<br>弾<br>毒の玉<br>毒の沼<br>貫く槍<br>点いた爆弾<br>経験値の石 |
+| 残り時間を持つ(Timed) | 残り時間: `Pos` | 1ステップ進める | 弾<br>毒の玉<br>毒の沼<br>貫く槍<br>点いた爆弾<br>突進型の行動の構え<br>突進型の行動の突進<br>突進型の行動の息切れ<br>毒吐きの行動のふくらみ |
 | 体力を持つ(Living) | 体力: `Health` | 傷と手当てを受ける | 主人公<br>敵の生存 |
 | 毒を受ける(Poisonable) | 毒の残り: `Option Pos` | 毒に冒されているか<br>いまの毒から受ける傷<br>毒を1ステップ進める | 主人公<br>敵の生存 |
 | 凍る(Freezable) | 凍結の残り: `Option Pos` | 凍っているか<br>凍っている間の速さ<br>凍結を1ステップ進める | 主人公<br>敵の生存 |
@@ -122,52 +119,59 @@ flowchart TD
 classDiagram
   class Game_World["世界"]
   class Game_Phase["場面"]
+  class Game_Effects["演出"]
   class Game_Phase_Title["題名"]
   class Game_Phase_Playing["戦闘中"]
   class Game_Phase_Choosing["強化を選ぶ"]
   class Game_Phase_Over["負け"]
+  class Game_Enemy_Fallen["倒れた"]
+  class Game_Glow["残光の形"]
+  class Game_Pop["浮かぶ数字"]
   class Game_Battle["戦い"]
   class Game_Offers["強化の選択肢"]
+  class Game_Body["敵の種類"]
   class Game_Hero["主人公"]
   class Game_Enemy_Alive["生存"]
   class Game_Props["場の物"]
   class Game_Upgrade["強化の種類"]
+  class Game_Act["突進型の行動"]
+  class Game_Spit["毒吐きの行動"]
   class Game_Health["体力"]
   class Game_Arsenal["武器の育ち具合"]
-  class Game_Body["敵の種類"]
   class Game_Shot["弾"]
   class Game_Glob["毒の玉"]
   class Game_Pool["毒の沼"]
   class Game_Spear["貫く槍"]
   class Game_Fuse["点いた爆弾"]
-  class Game_Afterglow["残光"]
-  class Game_Enemy_Dying["死亡演出"]
   class Game_Gem["経験値の石"]
-  class Game_Pop["浮かぶ数字"]
-  class Game_Act["突進型の行動"]
-  class Game_Spit["毒吐きの行動"]
-  class Game_Aim["弾の飛び方"]
-  class Game_Hit["受ける物"]
-  class Game_Glow["残光の形"]
   class Game_Act_Approach["追跡"]
   class Game_Act_Windup["構え"]
   class Game_Act_Dash["突進"]
   class Game_Act_Rest["息切れ"]
   class Game_Spit_Prowl["間合い取り"]
   class Game_Spit_Swell["ふくらみ"]
+  class Game_Aim["弾の飛び方"]
+  class Game_Hit["受ける物"]
   Game_World *-- "1" Game_Phase : 場面
+  Game_World *-- "1" Game_Effects : 演出
   Game_Phase *-- "1" Game_Phase_Title
   Game_Phase *-- "1" Game_Phase_Playing
   Game_Phase *-- "1" Game_Phase_Choosing
   Game_Phase *-- "1" Game_Phase_Over
+  Game_Effects *-- "*" Game_Enemy_Fallen : 倒れていく敵
+  Game_Effects *-- "*" Game_Glow : 残光
+  Game_Effects *-- "*" Game_Pop : 浮かぶ数字
   Game_Phase_Playing *-- "1" Game_Battle : 戦い
   Game_Phase_Choosing *-- "1" Game_Battle : 止まっている戦い
   Game_Phase_Choosing *-- "1" Game_Offers : 選択肢
   Game_Phase_Over *-- "1" Game_Battle : 最後の様子
+  Game_Enemy_Fallen *-- "1" Game_Body : 倒れた種類
   Game_Battle *-- "1" Game_Hero : 主人公
   Game_Battle *-- "*" Game_Enemy_Alive : 生きている敵
   Game_Battle *-- "1" Game_Props : 場の物
   Game_Offers *-- "1" Game_Upgrade : 選択肢1、選択肢2、選択肢3
+  Game_Body *-- "1" Game_Act
+  Game_Body *-- "1" Game_Spit
   Game_Hero *-- "1" Game_Health : 体力
   Game_Hero *-- "1" Game_Arsenal : 武器
   Game_Enemy_Alive *-- "1" Game_Health : 体力
@@ -177,23 +181,16 @@ classDiagram
   Game_Props *-- "*" Game_Pool : 毒の沼
   Game_Props *-- "*" Game_Spear : 貫く槍
   Game_Props *-- "*" Game_Fuse : 点いた爆弾
-  Game_Props *-- "*" Game_Afterglow : 残光
-  Game_Props *-- "*" Game_Enemy_Dying : 倒れていく敵
   Game_Props *-- "*" Game_Gem : 経験値の石
-  Game_Props *-- "*" Game_Pop : 浮かぶ数字
-  Game_Body *-- "1" Game_Act
-  Game_Body *-- "1" Game_Spit
-  Game_Shot *-- "1" Game_Aim : 飛び方
-  Game_Shot *-- "1" Game_Hit : 当たった時の一撃
-  Game_Spear ..> "指す" Game_Enemy_Alive : もう貫いた敵
-  Game_Afterglow *-- "1" Game_Glow : 形
-  Game_Enemy_Dying *-- "1" Game_Body : 倒れた種類
   Game_Act *-- "1" Game_Act_Approach
   Game_Act *-- "1" Game_Act_Windup
   Game_Act *-- "1" Game_Act_Dash
   Game_Act *-- "1" Game_Act_Rest
   Game_Spit *-- "1" Game_Spit_Prowl
   Game_Spit *-- "1" Game_Spit_Swell
+  Game_Shot *-- "1" Game_Aim : 飛び方
+  Game_Shot *-- "1" Game_Hit : 当たった時の一撃
+  Game_Spear ..> "指す" Game_Enemy_Alive : もう貫いた敵
   Game_Aim ..> "指す" Game_Enemy_Alive
 ```
 
@@ -201,6 +198,7 @@ classDiagram
 
 - 乱数: `Rng`
 - 場面: `Phase`
+- 演出: `Effects`
 
 ### 場面(Phase)
 
@@ -208,6 +206,15 @@ classDiagram
 - 戦闘中
 - 強化を選ぶ
 - 負け
+
+### 演出(Effects)
+
+- 場面が変わってから: `Since Nat`
+- 最後に見た戦いの時刻: `Nat`
+- 倒れていく敵: `Trail 16 Enemy.Fallen`
+- 被弾の光: `Trail 5 Nat`
+- 残光: `Trail 14 Glow`
+- 浮かぶ数字: `Trail 28 Pop`
 
 ### 題名(Title)
 
@@ -221,11 +228,27 @@ classDiagram
 
 - 止まっている戦い: `Battle`
 - 選択肢: `Offers`
-- 選び始めてから: `Nat`
 
 ### 負け(Over)
 
 - 最後の様子: `Battle`
+
+### 倒れた(Fallen)
+
+- 性質: 位置を持つ
+- 倒れた種類: `Body`
+
+### 残光の形(Glow)
+
+- 稲妻
+- 衝撃波
+- 爆発
+- 手当て
+
+### 浮かぶ数字(Pop)
+
+- 出た所: `Vec2`
+- 傷の大きさ: `Nat`
 
 ### 戦い(Battle)
 
@@ -245,6 +268,15 @@ classDiagram
 - 選択肢3: `Upgrade`
 - 条件: 重ならない: `a ≠ b ∧ b ≠ c ∧ a ≠ c`
 
+### 敵の種類(Body)
+
+- ザコ
+- すばしこい
+- 突進型
+- 毒吐き
+- 癒し手
+- 爆弾
+
 ### 主人公(Hero)
 
 - 性質: 位置を持つ、体力を持つ、毒を受ける、凍る、燃える、押し飛ばされる
@@ -258,7 +290,6 @@ classDiagram
 
 - 性質: 位置を持つ、体力を持つ、毒を受ける、凍る、燃える、押し飛ばされる
 - 種類: `Body`
-- 被弾の光: `Nat`
 
 ### 場の物(Props)
 
@@ -267,10 +298,7 @@ classDiagram
 - 毒の沼: `Array Pool`
 - 貫く槍: `Array (Spear names)`
 - 点いた爆弾: `Array Fuse`
-- 残光: `Array Afterglow`
-- 倒れていく敵: `Array Enemy.Dying`
 - 経験値の石: `Array Gem`
-- 浮かぶ数字: `Array Pop`
 
 ### 強化の種類(Upgrade)
 
@@ -284,6 +312,18 @@ classDiagram
 - 雷を落とす
 - 衝撃波
 - 貫く槍
+
+### 突進型の行動(Act)
+
+- 追跡
+- 構え
+- 突進
+- 息切れ
+
+### 毒吐きの行動(Spit)
+
+- 間合い取り
+- ふくらみ
 
 ### 体力(Health)
 
@@ -302,15 +342,6 @@ classDiagram
 - 雷の渡る数: `Fin 9`
 - 衝撃波の強さ: `Fin 9`
 - 槍の強さ: `Fin 9`
-
-### 敵の種類(Body)
-
-- ザコ
-- すばしこい
-- 突進型
-- 毒吐き
-- 癒し手
-- 爆弾
 
 ### 弾(Shot)
 
@@ -338,59 +369,10 @@ classDiagram
 
 - 性質: 位置を持つ、残り時間を持つ
 
-### 残光(Afterglow)
-
-- 性質: 残り時間を持つ
-- 形: `Glow`
-
-### 死亡演出(Dying)
-
-- 性質: 位置を持つ
-- 倒れた種類: `Body`
-- 倒れてから: `Fin 16`
-
 ### 経験値の石(Gem)
 
 - 性質: 位置を持つ
 - 経験値: `Pos`
-
-### 浮かぶ数字(Pop)
-
-- 性質: 位置を持つ、残り時間を持つ
-- 傷の大きさ: `Nat`
-
-### 突進型の行動(Act)
-
-- 追跡
-- 構え
-- 突進
-- 息切れ
-
-### 毒吐きの行動(Spit)
-
-- 間合い取り
-- ふくらみ
-
-### 弾の飛び方(Aim)
-
-- 敵を追う
-- まっすぐ飛ぶ
-
-### 受ける物(Hit)
-
-- 威力: `Nat`
-- 毒の長さ(0は毒なし): `Nat`
-- 凍らせる: `Bool`
-- 炎の長さ(0は炎なし): `Nat`
-- 治す量: `Nat`
-- 押し飛ばす: `Nudge`
-
-### 残光の形(Glow)
-
-- 稲妻
-- 衝撃波
-- 爆発
-- 手当て
 
 ### 追跡(Approach)
 
@@ -418,3 +400,17 @@ classDiagram
 
 - 性質: 残り時間を持つ
 - 狙う向き: `Vec2`
+
+### 弾の飛び方(Aim)
+
+- 敵を追う
+- まっすぐ飛ぶ
+
+### 受ける物(Hit)
+
+- 威力: `Nat`
+- 毒の長さ(0は毒なし): `Nat`
+- 凍らせる: `Bool`
+- 炎の長さ(0は炎なし): `Nat`
+- 治す量: `Nat`
+- 押し飛ばす: `Nudge`

@@ -1,4 +1,4 @@
-import Game.World
+import Game.Phase
 namespace Game
 open Igata Ui
 
@@ -34,10 +34,10 @@ def card (pick : Pick) (u : Upgrade) : Ui Pick Unit :=
         text pick.number 22 mint
         text u.label 22 paper
 
-def Phase.Choosing.screen (c : Phase.Choosing) : Ui Pick Unit :=
+def Phase.Choosing.screen (c : Phase.Choosing) (shown : Nat) : Ui Pick Unit :=
   column (gap := 48) do
     text "強化をえらぶ" 34 gold
     row (gap := 30) do
       for pick in (Listed.all : Array Pick) do
-        moving (cardIn.after pick.wait) c.age .onceVisible do card pick (c.offers.get pick)
+        moving (cardIn.after pick.wait) shown .onceVisible do card pick (c.offers.get pick)
 end Game

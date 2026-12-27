@@ -9,18 +9,18 @@ def Hero.suffer (h : Hero) (hit : Hit) (clock : Nat) : Option Hero :=
   (withstand h felt clock).map fun h =>
     { h with guard := if felt.power > 0 then some 40 else h.guard.bind (·.pred?) }
 
-def popHits (room : Nat) (foes : @& Crowd names Enemy.Alive) (hits : @& Crowd names Hit) : Array Pop :=
-  foes.foldRef (init := #[]) fun pops r e =>
+def blowsOn (foes : @& Crowd names Enemy.Alive) (hits : @& Crowd names Hit) : Array Blow :=
+  foes.foldRef (init := #[]) fun blows r e =>
     let h := hits.get r
-    if h.power > 0 && pops.size < room then pops.push { pos := e.pos + ⟨0, -14⟩, amount := h.power, left := 28 } else pops
+    if h.power > 0 then blows.push { foe := r.name, pos := e.pos, power := h.power } else blows
 
 /-- 受ける -/
 stage suffer (s : @& Scene names) (blows : @& Blows names) : Toll names where
   foes := s.foes.sift fun r e => match e.suffer (blows.foes.get r) s.clock with
     | .alive e => .stay e
-    | .dying d => .leave d
+    | .fallen f => .leave f
   hero := s.hero.suffer blows.hero s.clock
-  pops := popHits (80 - s.props.pops.size) s.foes blows.foes
+  blows := blowsOn s.foes blows.foes
 
 def randomFoe (clock : Nat) (hero : Vec2) : Rand Enemy.Alive := do
   let pos := hero + Vec2.polar (← Rand.range 560 640) (← Rand.range 0 6.2832)
@@ -39,7 +39,7 @@ def gatherGems (hero : Vec2) (gems : Array Gem) : Array Gem × Nat :=
     if d < 18 then (keep, xp + g.worth.val)
     else (keep.push (if d < 90 then Located.approach g hero 6 else g), xp)
 
-def dropGems (fallen : @& Array Enemy.Dying) (gems : Array Gem) : Array Gem :=
+def dropGems (fallen : @& Array Enemy.Fallen) (gems : Array Gem) : Array Gem :=
   fallen.foldl (init := gems) fun gems d =>
     if gems.size < 600 then gems.push { pos := d.pos, worth := match d.was with | .brute _ => 5 | .spitter _ | .mender => 2 | _ => 1 } else gems
 
@@ -57,18 +57,11 @@ def Props.retarget (remap : @& Crowd.Remap old new) (p : Props old) : Props new 
 def spawning (clock alive : Nat) : Nat :=
   if clock % (max 1 spawnEvery.nat) = 0 then min (maxFoes.nat - alive) (spawnCount.nat + clock / 1800) else 0
 
-def spill (fallen : @& Array Enemy.Dying) : Array Pool :=
+def spill (fallen : @& Array Enemy.Fallen) : Array Pool :=
   fallen.filterMap fun d => match d.was with | .spitter _ => some { pos := d.pos, left := 300 } | _ => none
 
-def light (fallen : @& Array Enemy.Dying) : Array Fuse :=
+def light (fallen : @& Array Enemy.Fallen) : Array Fuse :=
   fallen.filterMap fun d => match d.was with | .bomb => some { pos := d.pos, left := 8 } | _ => none
-
-def glowsOf (s : @& Scene names) : Array Afterglow :=
-  let path := s.thunderPath.map fun r => (s.foes.get r).pos
-  let bolts := if path.isEmpty then #[] else #[Glow.bolt (#[s.hero.pos] ++ path)]
-  let waves := s.waveReach.toArray.map (Glow.wave s.hero.pos)
-  let mends := s.foes.foldRef #[] fun out _ e => if e.mending s.clock then out.push (Glow.mend e.pos) else out
-  (bolts ++ waves ++ s.bursts.map Glow.burst ++ mends).map ({ glow := ·, left := 14 })
 
 /-- 入れ替わる -/
 stage turnOver (s : @& Scene names) (toll : Toll names) : Rand Settled := do
@@ -84,6 +77,5 @@ stage turnOver (s : @& Scene names) (toll : Toll names) : Rand Settled := do
     clock := s.clock, hero := { hero with xp := hero.xp + gained }, names, foes := kept
     nextName := s.nextName + born, cooldown := s.cooldown, kills := s.kills + fallen.size
     props := { props with
-      gems, pools := props.pools ++ spill fallen, fuses := props.fuses ++ light fallen, glows := props.glows ++ glowsOf s
-      dying := props.dying ++ fallen, pops := props.pops ++ toll.pops } } }
+      gems, pools := props.pools ++ spill fallen, fuses := props.fuses ++ light fallen } } }
 end Game

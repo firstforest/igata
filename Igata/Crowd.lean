@@ -12,6 +12,17 @@ instance : BEq (Ref names) := ⟨fun a b => a.index == b.index⟩
 
 @[inline] def Ref.name (r : Ref names) : Nat := names[r.index]'r.isLt
 
+def Ref.named? (names : @& Array Nat) (name : Nat) : Option (Ref names) := go 0 names.size
+where
+  go (lo hi : Nat) : Option (Ref names) :=
+    if h : lo < hi ∧ hi ≤ names.size then
+      let mid := (lo + hi) / 2
+      let found := names[mid]'(by omega)
+      if found = name then some ⟨mid, by omega⟩
+      else if found < name then go (mid + 1) hi else go lo mid
+    else none
+  termination_by hi - lo
+
 structure Crowd (names : Array Nat) (α : Type) where
   items : Array α
   same : items.size = names.size
@@ -35,6 +46,8 @@ def numbered (items : Array α) : Crowd (Array.range items.size) α := ⟨items,
   ⟨c.items.modify r.index f, by simp [c.same]⟩
 @[inline] def fill (names : @& Array Nat) (a : α) : Crowd names α := ⟨Array.replicate names.size a, by simp⟩
 @[inline] def map (c : Crowd names α) (f : α → β) : Crowd names β := ⟨c.items.map f, by simp [c.same]⟩
+@[inline] def zip (c : @& Crowd names α) (d : @& Crowd names β) : Crowd names (α × β) :=
+  ⟨c.items.zip d.items, by simp [c.same, d.same]⟩
 @[inline] def mapRef (c : Crowd names α) (f : Ref names → α → β) : Crowd names β :=
   ⟨c.items.mapFinIdx fun i a h => f ⟨i, c.same ▸ h⟩ a, by simp [c.same]⟩
 @[specialize] def foldRef (c : @& Crowd names α) (init : β) (f : β → Ref names → α → β) : β := go 0 init

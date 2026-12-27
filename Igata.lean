@@ -2,6 +2,7 @@ import Igata.Basic
 import Igata.Trait
 import Igata.Traits
 import Igata.Crowd
+import Igata.Trail
 import Igata.Grid
 import Igata.Emits
 import Igata.Color
