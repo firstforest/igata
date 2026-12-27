@@ -6,8 +6,11 @@ import { Runtime, Session } from '../host/core.js';
 const range = n => Array.from({ length: n }, (_, k) => k + 1);
 const file = (imports, body) => `${imports.map(i => `import ${i}`).join('\n')}\nnamespace Game\nopen Igata\n\n${body}\nend Game\n`;
 
-const ward = k => file(['Game.Base'], `structure Ward${k} where
+const ward = k => file(['Game.Base'], `/-- 区画 -/
+structure Ward${k} where
+  /-- 数 -/
   count : Nat := 0
+  /-- 命 -/
   life : Life := ⟨3, by decide⟩
 deriving Repr
 
@@ -48,7 +51,20 @@ instance plain : Scored Nat := ⟨fun n => n⟩
 macro "seven" : term => \`(7)
 `),
   ...Object.fromEntries(range(wards).map(k => [`Ward${k}`, ward(k)])),
-  Use: file(['Game.Base'], `def useSeven : Nat := seven
+  Use: file(['Game.Base'], `/-- 灯り -/
+machine Lamp where
+  /-- 消 -/
+  state Dark
+  /-- 点 -/
+  state Lit where
+    /-- 油 -/
+    oil : Nat
+  /-- 置く -/
+  entry place : Dark := {}
+  /-- 点ける -/
+  transition light (_d : Dark) : Lit := { oil := 9 }
+
+def useSeven : Nat := seven
 
 section
 variable (extra : Nat)
@@ -62,8 +78,10 @@ def total : Nat := table.foldl (· + ·) 0
 `),
   World: file([...range(wards).map(k => `Game.Ward${k}`), 'Game.Use'], `inductive Cue | tick
 
+/-- 世界 -/
 structure World where
-${range(wards).map(k => `  ward${k} : Ward${k} := {}`).join('\n')}
+${range(wards).map(k => `  /-- 区画${k} -/
+  ward${k} : Ward${k} := {}`).join('\n')}
 deriving Repr
 `),
   Step: file(['Game.World'], `@[export game_init] def init (_ : UInt32) : World := {}
@@ -81,6 +99,7 @@ deriving Repr
 const swap = (name, from, to) => files => { if (!files[name].includes(from)) throw new Error(`${name} に「${from}」が無い`); return { ...files, [name]: files[name].replace(from, () => to) }; };
 const both = (...fs) => files => fs.reduce((x, f) => f(x), files);
 const computing = what => both(swap('Use', 'def total', `def lone : Nat := ${what}\n\ndef total`), swap('Look', '+ total', '+ total + lone'));
+const beforeTotal = code => swap('Use', 'def total', `${code}\n\ndef total`);
 const each = f => files => Object.keys(files).filter(n => /^Ward/.test(n)).reduce((x, n) => f(n)(x), files);
 
 const changes = [
@@ -126,6 +145,24 @@ const changes = [
   { name: '欄の初期値を消す', change: swap('Ward1', 'count : Nat := 0', 'count : Nat'), wrong: ['World', ''] },
   { name: '例の、名前に現れない前提', before: swap('Use', 'section', '#guard Scored.score 1 == 1\n\nsection'), change: swap('Base', 'fun n => n⟩', 'fun n => n + 1⟩'), wrong: ['Use', ''] },
   { name: '途中で切れたimport', change: swap('Use', 'import Game.Base', 'import Game.Base\nimport'), wrong: ['Use', ''] },
+  { name: 'sorryで黙らせる', change: beforeTotal('def lone : Nat := sorry'), wrong: ['Use', 'sorry'] },
+  { name: '例の中のsorry', change: beforeTotal('example : 1 = 2 := by sorry'), wrong: ['Use', 'sorry'] },
+  { name: '証明の無い公理', change: beforeTotal('axiom lone : 1 = 2'), wrong: ['Use', '公理'] },
+  { name: 'partialへ逃げる', change: beforeTotal('partial def lone (n : Nat) : Nat := lone (n + 1)'), wrong: ['Use', 'partial'] },
+  { name: '!の付いた取り出し', change: beforeTotal('def lone (a : Array Nat) : Nat := a[5]!'), wrong: ['Use', '!'] },
+  { name: '無い時に止める', change: beforeTotal('def lone : Nat → Nat | 0 => unreachable! | n => n'), wrong: ['Use', 'panic'] },
+  { name: '同じファイルで状態を作る', change: beforeTotal('def lone : Lamp.Lit := { oil := 1 }'), wrong: ['Use', '状態 Game.Lamp.Lit'] },
+  { name: '同じファイルで状態を書き換える', change: beforeTotal('def lone (l : Lamp.Lit) : Lamp.Lit := { l with oil := 1 }'), wrong: ['Use', '状態 Game.Lamp.Lit'] },
+  { name: 'ほかのmachineの遷移の中で状態を作る', change: beforeTotal('/-- 棚 -/\nmachine Shelf where\n  /-- 有 -/\n  state Full where\n    /-- 灯り -/\n    lamp : Lamp.Lit\n  /-- 置く -/\n  entry fill : Full := { lamp := { oil := 1 } }'), wrong: ['Use', '状態 Game.Lamp.Lit'] },
+  { name: '状態を読む', change: beforeTotal('deriving instance Repr, BEq for Lamp.Lit\n\ndef lone (l : Lamp.Lit) : Nat := l.oil') },
+  { name: '群れの中の配列を読む', change: beforeTotal('def lone (c : Crowd names Nat) : Array Nat := c.items'), wrong: ['Use', 'Igata.Crowd.items'] },
+  { name: '参照の番号を読む', change: beforeTotal('def lone (r : Ref names) : Nat := r.index'), wrong: ['Use', 'Igata.Ref.index'] },
+  { name: 'モデルから見た目を使う', change: beforeTotal('def lone : Motion := Change.fade 0 1 |>.over 5'), wrong: ['Use', '見た目か音'] },
+  { name: 'モデルから色を使う', change: beforeTotal('def lone : Color := 7') },
+  { name: '欄の表示名が無い', change: swap('Ward1', '  /-- 命 -/\n', ''), wrong: ['Ward1', 'Game.Ward1.life'] },
+  { name: '遷移の表示名が無い', change: swap('Use', '  /-- 点ける -/\n', ''), wrong: ['Use', 'Game.Lamp.Dark.light'] },
+  { name: 'つまみの表示名が無い', change: swap('Tuning', '  /-- 広さ -/\n', ''), wrong: ['Tuning', 'Game.Tuning.width'] },
+  { name: 'モデルに加えた型の表示名が無い', before: beforeTotal('structure Plain where\n  one : Nat := 1\nderiving Repr'), change: swap('World', 'where\n', 'where\n  /-- 札 -/\n  plain : Plain := {}\n'), wrong: ['Use', 'Game.Plain'] },
 ];
 
 function write(dir, files) {

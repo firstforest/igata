@@ -22,6 +22,8 @@ initialize tuningExt : SimplePersistentEnvExtension Name (Array Name) ←
   registerSimplePersistentEnvExtension { addEntryFn := Array.push, addImportedFn := fun as => as.foldl (· ++ ·) #[] }
 
 syntax knobNumber := scientificLit <|> numLit
+def isTuning (env : Environment) (n : Name) : Bool := (tuningExt.getState env).contains n
+
 syntax knobColor := &"color"
 syntax knobRange := knobNumber " .. " knobNumber
 syntax knobField := atomic((docComment)? ident " : ") (knobColor <|> knobRange) " := " knobNumber
@@ -65,14 +67,14 @@ elab_rules : command
     elabCommand (← `(command| @[export $(mkIdent `game_tuning):ident]
       def $dec (a : FloatArray) : $ty := $body))
 
-private def isTuning (binder : Syntax) : CommandElabM Bool := do
+private def isTuningBinder (binder : Syntax) : CommandElabM Bool := do
   let `(bracketedBinder| [$[$_ :]? $ty:ident]) := binder | return false
-  return (← liftCoreM <| realizeGlobalConst ty <|> pure []).any (tuningExt.getState (← getEnv)).contains
+  return (← liftCoreM <| realizeGlobalConst ty <|> pure []).any (isTuning (← getEnv))
 
 @[command_elab declaration] def compileTunedAsPlainFunction : CommandElab := fun stx => do
   unless stx[1].isOfKind ``Command.definition do throwUnsupportedSyntax
   let classes := ((← getScope).varDecls.map (·.raw) ++ stx[1][2][0].getArgs).filter (·.isOfKind ``Term.instBinder)
-  if classes.isEmpty || !(← classes.allM isTuning) then throwUnsupportedSyntax
+  if classes.isEmpty || !(← classes.allM isTuningBinder) then throwUnsupportedSyntax
   let tag ← `(Term.attrInstance| nospecialize)
   let tags : Syntax ← match stx[0][1].getOptional? with
     | some old => pure (old.modifyArg 1 fun list => list.setArgs (list.getArgs ++ #[mkAtom ",", tag]))

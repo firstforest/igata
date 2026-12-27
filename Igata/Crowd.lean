@@ -7,6 +7,9 @@ structure Ref (names : Array Nat) where
 
 instance : Repr (Ref names) := ⟨fun r _ => "→" ++ repr (names[r.index]'r.isLt)⟩
 
+instance : BEq (Ref names) := ⟨fun a b => a.index == b.index⟩
+@[inline] def Ref.isBefore (a b : Ref names) : Bool := a.index < b.index
+
 @[inline] def Ref.name (r : Ref names) : Nat := names[r.index]'r.isLt
 
 structure Crowd (names : Array Nat) (α : Type) where
@@ -20,6 +23,10 @@ instance [Repr α] : Repr (Crowd names α) := ⟨fun c _ => repr (names.zip c.it
 instance [Inhabited α] : Inhabited (Crowd names α) := ⟨⟨Array.replicate names.size default, by simp⟩⟩
 
 def empty : Crowd #[] α := ⟨#[], rfl⟩
+def numbered (items : Array α) : Crowd (Array.range items.size) α := ⟨items, by simp⟩
+@[inline] def filterMap (c : @& Crowd names α) (f : α → Option β) : Array β := c.items.filterMap f
+@[inline] def any (c : @& Crowd names α) (p : α → Bool) : Bool := c.items.any p
+@[inline] instance [Monad m] : ForIn m (Crowd names α) α := ⟨fun c init f => forIn c.items init f⟩
 @[inline] def size (c : @& Crowd names α) : Nat := c.items.size
 @[inline] def get (c : @& Crowd names α) (r : Ref names) : α := c.items[r.index]'(c.same.symm ▸ r.isLt)
 @[inline] def set (c : Crowd names α) (r : Ref names) (a : α) : Crowd names α :=
@@ -35,7 +42,6 @@ where
   @[specialize] go (i : Nat) (acc : β) : β :=
     if h : i < names.size then go (i + 1) (f acc ⟨i, h⟩ (c.get ⟨i, h⟩)) else acc
   termination_by names.size - i
-@[inline] def ref? (names : @& Array Nat) (i : Nat) : Option (Ref names) := if h : i < names.size then some ⟨i, h⟩ else none
 
 abbrev Gone (r : Nat) : Prop := r = 0
 def Follows (old new : Array Nat) (i r : Nat) : Prop := Gone r ∨ (0 < r ∧ new[r - 1]? = old[i]?)

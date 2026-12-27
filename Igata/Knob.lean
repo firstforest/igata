@@ -1,4 +1,4 @@
-import Igata.Draw
+import Igata.Color
 namespace Igata
 
 abbrev Knob (lo hi : Float) := { v : Float // lo ≤ v ∧ v ≤ hi }

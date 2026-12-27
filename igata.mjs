@@ -64,7 +64,7 @@ function browser() {
 
 const commands = {
   async dev() { const d = await dev({ game: chooseGame(opt.game), port: +(opt.port ?? 5180) }); process.on('SIGINT', () => { d.stop(); process.exit(); }); },
-  async check() { const bad = crossings(); if (bad.length) throw new Error(bad.join('\n')); const p = await project({ level: 'none' }); p.compiler.stop(); for (const [f, s] of p.model.loopholes) console.log(`注意: ${f} が状態 ${s} をじかに作っています。図に載らない遷移です。`); console.log(`型の検査を通りました。図は ${inRoot(inGame(p.game, 'model.md'))} にあります。`); },
+  async check() { const bad = crossings(); if (bad.length) throw new Error(bad.join('\n')); const p = await project({ level: 'none' }); p.compiler.stop(); console.log(`型の検査を通りました。図は ${inRoot(inGame(p.game, 'model.md'))} にあります。`); },
   run: () => headless(s => { const r = record(); s.open(r); s.seek(+(opt.tick ?? r.ticks)); console.log(s.dump().slice(0, +(opt.chars ?? 1e9))); console.error(`ステップ ${s.tick}  指紋 ${s.hash()}`); }),
   async test() {
     const count = (name, usual) => { const v = opt[name] ?? usual; if (!/^\d+$/.test(v) || +v < 1) throw new Error(`--${name} は、1以上の整数で書きます`); return +v; };

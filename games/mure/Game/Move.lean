@@ -42,7 +42,7 @@ def fireAtNearest (hero : Hero) (foes : @& Crowd names Enemy.Alive) (g : @& Grid
   let count := 1 + hero.arsenal.more.val
   let near := g.foldNear hero.pos 380 (#[] : Array (Float × Ref names)) fun acc r q => acc.push (Vec2.dist2 hero.pos q, r)
   let near := if near.size > 400 then near.extract 0 400 else near
-  let picks := (near.qsort fun a b => a.1 < b.1 || (a.1 == b.1 && a.2.index < b.2.index)).extract 0 count
+  let picks := (near.qsort fun a b => a.1 < b.1 || (a.1 == b.1 && a.2.isBefore b.2)).extract 0 count
   picks.foldl (init := shots) fun shots (_, r) =>
     let dir := ((foes.get r).pos - hero.pos).unit
     shots.push { pos := hero.pos, dir, left := 90, aim := .homing r, hit := hero.shotHit }
@@ -66,7 +66,7 @@ def throwSpear (hero : Hero) (clock : Nat) : Array (Spear names) :=
 def moveSpears (power : Nat) (g : @& Grid names) (spears : Array (Spear names)) : Array (Spear names) × Array (Target names × Hit) :=
   (Timed.advance spears).foldl (init := (#[], #[])) fun (keep, landed) s =>
     let s := s.moveBy (s.dir * (11 : Float))
-    let fresh := g.foldNear s.pos 24 #[] fun acc r _ => if s.struck.any (·.index == r.index) then acc else acc.push r
+    let fresh := g.foldNear s.pos 24 #[] fun acc r _ => if s.struck.contains r then acc else acc.push r
     (keep.push { s with struck := s.struck ++ fresh }, landed ++ fresh.map fun r => (.foe r, { power }))
 
 def burnDown (fuses : Array Fuse) : Array Fuse × Array Vec2 :=
@@ -74,7 +74,7 @@ def burnDown (fuses : Array Fuse) : Array Fuse × Array Vec2 :=
     match f.tick with | some f => (keep.push f, bursts) | none => (keep, bursts.push f.pos)
 
 def spew (foes : @& Crowd names Enemy.Alive) : Array Glob :=
-  foes.items.filterMap fun e => e.spewing.map fun dir => { pos := e.pos, dir, left := 150 }
+  foes.filterMap fun e => e.spewing.map fun dir => { pos := e.pos, dir, left := 150 }
 
 def move (i : Input) : (b : Battle) → Scene b.names
   | { clock, hero, names, foes, props, nextName, cooldown, kills } =>
