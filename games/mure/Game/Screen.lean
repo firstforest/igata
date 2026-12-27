@@ -1,17 +1,10 @@
 import Game.Phase
 import Game.Actions
+import Game.Palette
 namespace Game
 open Igata Ui
 
 variable [Tuning]
-
-def ink : Color := 0x0d1321
-def gold : Color := 0xffd166
-def mint : Color := 0x5eead4
-def rose : Color := 0xff6b81
-def ice : Color := 0x9bdcff
-def toxic : Color := 0x9be564
-def paper : Color := 0xf4f1e8
 
 inductive TitleAct | start
 
@@ -30,7 +23,7 @@ def cardIn (steps : Nat) (pick : Pick) : Motion := Change.slide ⟨0, 60⟩ .zer
 
 def card (pick : Pick) (u : Upgrade) (focused : Bool := false) : Ui Pick Unit :=
   Ui.shortcut pick pick.shortcut (focused := focused) do
-    frame ⟨210, 130⟩ (fill := if focused then 0x34466f else 0x24304f) (edge := if focused then gold else mint) (round := 14) do
+    frame ⟨210, 130⟩ (fill := if focused then lit else panel) (edge := if focused then gold else mint) (round := 14) do
       column (gap := 24) do
         text (Shortcuts.key pick.shortcut) 22 (if focused then gold else mint)
         text u.label 22 paper

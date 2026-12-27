@@ -28,7 +28,7 @@ def Phase.Title.screen (_t : Phase.Title) (best : Option Best) : Ui TitleAct Uni
           text "なんでも掴んで、ぶん投げろ！" 24 ink
           text "投げて倒すと強くなり、もっと重い物を掴める" 17 (ink.fade 0.8)
           text "歩く: 矢印、WASD、左の指でずらす" 16 (ink.fade 0.8)
-          text "掴む、投げる: Space、Z、右の指でさわる" 16 (ink.fade 0.8)
+          text "掴む、投げる: クリック、Space、右の指でさわる" 16 (ink.fade 0.8)
           if let some b := best then text s!"いちばん速い記録 {clockText b.steps}" 17 sky
           text "Enterか、クリックではじめる" 19 berry
 

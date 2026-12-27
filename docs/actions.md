@@ -18,9 +18,9 @@ actions Action where
 | `Step` | `Option Dir`。押した瞬間の1方向 | `arrows`、`wasd`、`swipe` |
 | `Press` | `Bool`。押した瞬間か | `keyA`、`digit1`、`arrowUp`、`enter`、`space`、`backspace`、`escape`、`tab`、`shiftLeft`、`rightSide` など |
 | `Hold` | `Option Holding`。押した瞬間は `began`、押し続けている間は `going` | `Press` と同じ |
-| `Aim` | `Option Aimed`。押した瞬間は `began 場所`、押している間は `going 場所`。離すと無い | `pointer`、`rightButton` |
+| `Aim` | `Option Aimed`。押した瞬間は `began 場所`、押している間は `going 場所`。離すと無い | `pointer`、`leftButton`、`rightButton` |
 
-`drag` は指を触れた所からずらしている間、`swipe` は指かマウスではらった時。`rightSide` は指が画面の右半分に触れている間で、使うゲームでは、右半分の指は `drag` と `swipe` にならない。どれも、押せる部品の上から始めた時は起きない。数字はテンキーも含む。`pointer` は左ボタンか指、`rightButton` はマウスの右ボタン。`pointer` は、`drag`、`swipe`、`rightSide` と一緒には使えない。
+`drag` は指を触れた所からずらしている間、`swipe` は指かマウスではらった時。`rightSide` は指が画面の右半分に触れている間で、使うゲームでは、右半分の指は `drag` と `swipe` にならない。どれも、押せる部品の上から始めた時は起きない。数字はテンキーも含む。`pointer` は左ボタンか指、`leftButton` と `rightButton` はマウスのボタンだけ。`pointer` は、`drag`、`swipe`、`rightSide`、`leftButton` と一緒には使えない。`leftButton` は、`swipe` とも一緒には使えない。
 
 - `Action` は `tilt : Option Dir` と `undo : Bool` を持つ構造になる。規則は `Input` ではなく `Action` を受け取る。
 - `Across` が使わない `arrowUp`、`arrowDown`、`keyW`、`keyS` は、ほかの操作に割り当てられる。
@@ -38,6 +38,7 @@ match action.order with
 ```
 
 - 画面の枠やボタンの上で押し始めた時、`began` は届かない。範囲選択のような続く操作は、`began` で始まる状態を `machine` で持ち、始まっていない間の `going` は捨てる。
+- 指では別の操作をするゲームは、`leftButton` を使う。見本は `games/bunnage/Game/Actions.lean`。
 - カメラの置き場所は[camera.md](camera.md)。
 
 ## 画面との順

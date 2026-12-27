@@ -75,6 +75,9 @@ def healthOf (species : Species) : Script World Cue (Option Nat) := do
   return all[0]?
 def broke (kind : Kind) (cues : Array Cue) : Bool := (cues.flatMap Cue.wrecks).any (·.kind = kind)
 
+def clickAt (x y : Float) : Script World Cue Unit := do
+  aim .click [(← battle).camera.toScreen (nearHome x y)]
+
 def foeWithin (reach : Float) (w : World) : Bool :=
   w.phase.battle?.any fun b => b.bodies.any fun | .prowling p => Vec2.dist p.pos b.hero.pos < reach | _ => false
 
@@ -172,6 +175,27 @@ def scenarios : Array Scenario := #[
       wait 60
       let left := (← battle).bodies.filterMap fun | .prowling p => some p.health.now.val | _ => none
       expect left = #[2, 2] },
+  { name := "クリックすると、掴んで、歩く向きと関係なくカーソルへ投げる"
+    start := field #[thing .pebble 20 0, foe .slime (-60) 200]
+    script := do
+      hold [.walk .right] 1
+      clickAt 300 0
+      expect (← holding)
+      clickAt (-60) 200
+      expect !(← holding)
+      waitFor "当たる" 40 fun _ cues => cues.any (· matches .hit _)
+      expect (← healthOf .slime) = some 2 },
+  { name := "手の届く物をクリックすると、いちばん近くなくてもそれを掴む"
+    start := field #[thing .pebble 20 0, thing .branch (-26) 0]
+    script := do
+      clickAt (-26) 0
+      expect (← lying) = #[Thing.pebble] },
+  { name := "重すぎる物をクリックしても、近くの別の物は掴まない"
+    start := field #[thing .rock 30 0, thing .pebble (-22) 0]
+    script := do
+      clickAt 30 0
+      expect !(← holding)
+      expect (← lying).size = 2 },
   { name := "重い物は、何体もなぎ倒す"
     start := field #[thing .boulder 50 0, foe .slime 160 0, foe .slime 190 5, foe .slime 215 (-5)] (levelOf 4)
     script := do

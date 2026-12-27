@@ -31,6 +31,12 @@ structure Blast has Located where
   /-- 威力 -/
   power : Nat
 
+def Level.view (l : Level) : Float := 1.06 - 0.06 * l.val.fastFloat
+def Hero.gaze (h : Hero) : Vec2 := h.pos + h.facing * (40 : Float)
+def Hero.watched (h : Hero) : Camera := { focus := h.gaze, zoom := h.level.view }
+def Hero.chasedBy (h : Hero) (eye : Camera) : Camera :=
+  { eye with zoom := eye.zoom + (h.level.view - eye.zoom) * 0.05 }.follow h.gaze (x := { rate := 0.09 }) (y := { rate := 0.09 })
+
 /-- 戦い -/
 structure Battle where
   /-- 経過ステップ -/
@@ -45,11 +51,13 @@ structure Battle where
   sprouts : Array Sprout
   /-- 起きる爆発 -/
   blasts : Array Blast
+  /-- 見ている所 -/
+  eye : Camera
   /-- 次の通し番号 -/
   nextName : Nat
 
 def Battle.with (hero : Hero) (plants : Array Plant) : Battle :=
-  { clock := 0, hero, names := .range plants.size, bodies := (Crowd.numbered plants).map (·.body), sprouts := #[], blasts := #[], nextName := plants.size }
+  { clock := 0, hero, names := .range plants.size, bodies := (Crowd.numbered plants).map (·.body), sprouts := #[], blasts := #[], eye := hero.watched, nextName := plants.size }
 
 /-- 勝ち負け -/
 inductive Verdict

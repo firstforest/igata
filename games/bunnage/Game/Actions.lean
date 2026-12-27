@@ -8,4 +8,18 @@ actions Action where
   walk : Move := arrows, wasd, drag
   /-- 掴む、投げる -/
   grab : Press := space, keyZ, keyK, rightSide
+  /-- 掴む、カーソルへ投げる -/
+  click : Aim := leftButton
+
+/-- 手を出す先 -/
+inductive Toward
+  /-- 向いている方 -/
+  | ahead
+  /-- 指した所 -/
+  | cursor (place : OnScreen)
+
+def Action.toward (action : Action) : Option Toward :=
+  match action.click with
+  | some (.began place) => some (.cursor place)
+  | _ => if action.grab then some .ahead else none
 end Game
