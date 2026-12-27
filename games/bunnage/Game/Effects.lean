@@ -1,12 +1,9 @@
 import Game.Phase
-import Game.Tuning
 namespace Game
 open Igata
 
 /-- 演出 -/
 structure Effects where
-  /-- 見ている所 -/
-  eye : Camera := { focus := .zero }
   /-- 前の主人公の位置 -/
   stood : Vec2 := .zero
   /-- 歩いているか -/
@@ -42,22 +39,12 @@ def Cue.swing : Cue → Array Nat | .throw weight => #[weight] | _ => #[]
 def Cue.quake : Cue → Array Float | .blast _ => #[9] | .stomp _ => #[6] | .thud _ => #[1.5] | .hurt => #[3] | _ => #[]
 def Cue.growth : Cue → Array Level | .levelUp level => #[level] | _ => #[]
 
-variable [Tuning]
-
-def Hero.view (h : Hero) : Float := zoom.val * (1.06 - 0.06 * h.level.val.fastFloat)
-def Battle.eyeAt (_b : Battle) (eye : Camera) : Camera := eye.within { corner := .zero, size := landSize }
-def Battle.gaze (b : Battle) : Vec2 := b.hero.pos + b.hero.facing * (40 : Float)
-
-def Battle.chasedBy (b : Battle) (eye : Camera) : Camera :=
-  let eye := { eye with zoom := eye.zoom + (b.hero.view - eye.zoom) * 0.05 }
-  b.eyeAt (eye.follow b.gaze (x := { rate := 0.09 }) (y := { rate := 0.09 }))
-
 def Effects.next (e : Effects) (after : @& Phase) (cues : @& Array Cue) : Effects :=
   match after.battle? with
   | none => {}
   | some b =>
-    if cues.any (· matches .start) then { eye := b.eyeAt { focus := b.gaze, zoom := b.hero.view }, stood := b.hero.pos } else
-      { eye := b.chasedBy e.eye, stood := b.hero.pos, walking := Vec2.dist b.hero.pos e.stood > 0.5
+    if cues.any (· matches .start) then { stood := b.hero.pos } else
+      { stood := b.hero.pos, walking := Vec2.dist b.hero.pos e.stood > 0.5
         flash := e.flash.next (cues.flatMap Cue.blows |>.map (·.name))
         stuck := e.stuck.next (cues.flatMap Cue.stuck)
         pops := e.pops.next (cues.flatMap Cue.blows)

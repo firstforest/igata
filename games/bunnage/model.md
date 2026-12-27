@@ -84,6 +84,7 @@ stateDiagram-v2
 |---|---|---|
 | 歩く(walk) | `Vec2` | 矢印<br>WASD<br>指でずらす |
 | 掴む、投げる(grab) | `Bool` | Space<br>Z<br>K<br>右側にふれる |
+| 掴む、カーソルへ投げる(click) | `Option Aimed` | 左クリック |
 
 ## 種類をまたぐ性質
 
@@ -257,7 +258,6 @@ classDiagram
 
 ### 演出(Effects)
 
-- 見ている所: `Camera`
 - 前の主人公の位置: `Vec2`
 - 歩いているか: `Bool`
 - 被弾の光: `Trail 7 Nat`
@@ -316,6 +316,7 @@ classDiagram
 - 体: `Crowd names (Body names)`
 - 生え直し: `Array Sprout`
 - 起きる爆発: `Array Blast`
+- 見ている所: `Camera`
 - 次の通し番号: `Nat`
 
 ### 勝ち負け(Verdict)
