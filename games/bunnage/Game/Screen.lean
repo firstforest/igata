@@ -1,15 +1,10 @@
 import Game.World
 import Game.Actions
+import Game.Palette
 namespace Game
 open Igata Ui
 
 variable [Tuning]
-
-def ink : Color := 0x3b2a2a
-def paper : Color := 0xfffaf0
-def sun : Color := 0xffd24a
-def berry : Color := 0xe4536a
-def sky : Color := 0x4aa3df
 
 def twoDigits (n : Nat) : String := if n < 10 then s!"0{n}" else toString n
 def clockText (steps : Nat) : String := s!"{steps / 3600}:{twoDigits (steps / 60 % 60)}"

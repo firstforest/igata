@@ -22,5 +22,5 @@ where
     for (x, side) in [(130.0, Side.mine), (830.0, .theirs)] do
       for (k, kind) in [(0.0, Kind.soldier .sword), (1.0, .soldier .bow), (2.0, .soldier .sword)] do drawBody ⟨x, 230 + 40 * k⟩ kind side.color
 
-@[export game_draw] def look [Tuning] (w : World) : FloatArray := render (drawWorld w)
+@[export game_draw] def look [Tuning] (w : World) : FloatArray := renderIn Theme.plain (drawWorld w)
 end Game

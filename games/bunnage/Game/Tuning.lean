@@ -22,10 +22,4 @@ tuning Tuning where
   zoom : 0.4 .. 2 := 1.15
   /-- 着地の揺れ -/
   shake : 0 .. 3 := 1.0
-  /-- 草の色 -/
-  grassColor : color := 0x8ecf6b
-  /-- 崖の色 -/
-  cliffColor : color := 0xb08a63
-  /-- 主人公の色 -/
-  heroColor : color := 0xffb347
 end Game
