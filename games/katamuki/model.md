@@ -31,6 +31,15 @@ stateDiagram-v2
   Game_Phase_Lost --> Game_Phase_Choosing : 面を選びに戻る
 ```
 
+## 操作
+
+| 操作 | 受け取る値 | 入力 |
+|---|---|---|
+| かたむける(tilt) | `Option Dir` | 矢印<br>WASD<br>はらう |
+| 一手もどす(undo) | `Bool` | Z<br>Backspace |
+| やりなおす(restart) | `Bool` | R |
+| 面をえらぶ(leave) | `Bool` | Esc |
+
 ## 種類をまたぐ性質
 
 | 性質 | 持つ欄 | できること | 持っている物 |
@@ -59,7 +68,6 @@ flowchart TD
 ```mermaid
 classDiagram
   class Game_World["世界"]
-  class Game_Action["遊びの操作"]
   class Game_Phase["場面"]
   class Game_Progress["解けた面"]
   class Game_Effects["演出"]
@@ -111,13 +119,6 @@ classDiagram
 - 場面: `Phase`
 - 解けた面: `Progress`
 - 演出: `Effects`
-
-### 遊びの操作(Action)
-
-- かたむける: `Option Dir`
-- 一手もどす: `Bool`
-- やりなおす: `Bool`
-- 面をえらぶ: `Bool`
 
 ### 場面(Phase)
 
