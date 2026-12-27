@@ -5,13 +5,15 @@ import { root } from './build.mjs';
 const home = path.join(root, 'games');
 export const inGame = (game, ...p) => path.join(home, game, ...p);
 export const inRoot = file => path.relative(root, file).replaceAll('\\', '/');
-const games = () => fs.readdirSync(home).filter(g => fs.existsSync(inGame(g, 'Game')));
+export const games = () => fs.readdirSync(home).filter(g => fs.existsSync(inGame(g, 'Game')));
 
 export function chooseGame(name) {
   const all = games(); if (all.includes(name)) return name;
   if (!name && all.length === 1) return all[0];
   throw new Error(`${name ? `ゲーム ${name} は無い。` : ''}--game で選ぶ: ${all.join('、')}`);
 }
+
+export const gameHolding = file => file && games().find(g => path.resolve(file).startsWith(inGame(g) + path.sep));
 
 const engine = () => ['igata.mjs', 'Igata.lean', ...['Igata', 'host', 'tools'].flatMap(d => fs.readdirSync(path.join(root, d)).map(f => `${d}/${f}`))]
   .filter(f => /\.(lean|m?js|html|css)$/.test(f) && !f.endsWith('.min.js'));

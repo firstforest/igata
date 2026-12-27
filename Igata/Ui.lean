@@ -61,6 +61,9 @@ private def fontIndependentWidth (s : String) (size : Float) : Float :=
 def text (s : String) (size : Float) (color : Color) : Ui Act Unit :=
   add { size := ⟨fontIndependentWidth s size, size⟩, place center := { look := Draw.text s center size color, spots := #[] } }
 
+def picture (size : Vec2) (look : (center : Vec2) → Draw Unit) : Ui Act Unit :=
+  add { size, place center := { look := look center, spots := #[] } }
+
 def frame (size : Vec2) (fill edge : Color) (round : Float := 0) (inner : Ui Act Unit) : Ui Act Unit :=
   add { size, place center :=
     let back : Draw Unit := do
