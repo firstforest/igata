@@ -89,7 +89,7 @@ def drawPond (spot : Spot) (clock : Nat) : Draw Unit := do
   segment (p + ⟨30, 0⟩) (p + ⟨24, -40⟩) 3 leaf
   box (p + ⟨-30, -8⟩) ⟨26, 8⟩ grassColor 4
 
-def drawBugBody (p : Vec2) (species : Species) (side : Side) (crouch : Float) : Draw Unit := do
+def drawBugBody (p : Vec2) (species : Species) (side : LeftRight) (crouch : Float) : Draw Unit := do
   let s := side.sign
   match species with
   | .ladybug =>
@@ -118,7 +118,7 @@ structure Stance where
   legs : Float
   smiling : Bool := true
 
-def drawFrogBody (p : Vec2) (side : Side) (stance : Stance) : Draw Unit := do
+def drawFrogBody (p : Vec2) (side : LeftRight) (stance : Stance) : Draw Unit := do
   let s := side.sign
   let size := stance.size
   let foot := p.y + Frog.half.y

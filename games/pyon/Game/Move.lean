@@ -25,7 +25,7 @@ structure Swarm where
 structure Air where
   field : Field
   clock : Nat
-  toward : Option Side
+  toward : Option LeftRight
   holding : Bool
 
 def Frog.foot (pos : Vec2) : Vec2 := pos + ⟨0, Frog.half.y⟩
@@ -76,7 +76,7 @@ def Frog.takeOff? : Frog → Option Frog.Rising
 stage move (action : Action) (trip : @& Trip) : Moved :=
   let wish := if action.jump = some .began then some (.add 1 (wishSteps.nat - 1)) else trip.wish.bind Pos.pred?
   let clock := trip.clock + 1
-  let a : Air := { field := trip.field, clock, toward := Side.of? action.run.x, holding := action.jump.isSome }
+  let a : Air := { field := trip.field, clock, toward := action.run, holding := action.jump.isSome }
   let rise (r : Frog.Rising) (wish : Option Pos) (feet : List Cue) : Moved := { frog := riseFrom a r, wish, clock, feet }
   match wish.bind fun _ => trip.frog.takeOff? with
   | some r => rise r none [.jump (Frog.foot r.pos)]

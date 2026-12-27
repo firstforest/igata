@@ -68,10 +68,12 @@ machine Job where
     ore : OreId
     /-- 荷 -/
     load : Pos
+  /-- 働き始める -/
+  entry begin (ore : OreId) : Heading := { ore }
   /-- 命じられて歩く -/
-  entry walk (way : Way) (room : Float) : Walking := { way, room }
+  transition walk (_j : Job) (way : Way) (room : Float) : Walking := { way, room }
   /-- 命じられて掘りに行く -/
-  entry mine (ore : OreId) : Heading := { ore }
+  transition mine (_j : Job) (ore : OreId) : Heading := { ore }
   /-- 着いた -/
   transition arrive (_w : Walking) : Idle := {}
   /-- 着いた -/
@@ -103,11 +105,11 @@ machine Duty (foes : Array Nat) where
   /-- 立つ -/
   entry stand : Guard := {}
   /-- 命じられて進む -/
-  entry order (way : Way) (room : Float) (manner : Manner) : March := { way, room, manner }
+  transition order (_d : Duty) (way : Way) (room : Float) (manner : Manner) : March := { way, room, manner }
   /-- 着いた -/
   transition arrive (_m : March) : Guard := {}
   /-- 命じられて追う -/
-  entry pursue (target : Ref foes) : Chase := { target }
+  transition pursue (_d : Duty) (target : Ref foes) : Chase := { target }
 
 /-- 兵種 -/
 inductive Arms
@@ -169,7 +171,7 @@ end Arms
 namespace Troop
 def raised (kind : Kind) (pos : Vec2) (firstOre : OreId) : Troop foes :=
   { pos, health := .full kind.health, role := match kind with
-    | .worker => .worker (.heading (.mine firstOre))
+    | .worker => .worker (.heading (.begin firstOre))
     | .soldier arms => .soldier { arms, duty := .guard .stand, reload := none } }
 def kind (u : Troop foes) : Kind := match u.role with | .worker _ => .worker | .soldier s => .soldier s.arms
 def isSoldier (u : Troop foes) : Bool := u.role matches .soldier _

@@ -134,6 +134,14 @@ const drawing = map => `def Walls.read (map : List String) : Reading (Vector Boo
 def Walls.draw (map : List String) (readable : (Walls.read map).sound := by read_map) : Vector Bool 6 := (Walls.read map).get readable
 
 def walls : Vector Bool 6 := Walls.draw [${map.map(l => `"${l}"`).join(', ')}]`;
+const anyState = halt => `/-- 扉 -/
+machine Door where
+  /-- 閉 -/
+  state Closed
+  /-- 開 -/
+  state Open
+  /-- 止める -/
+  ${halt} : Closed := {}`;
 const beforeTotal = code => swap('Use', 'def total', `${code}\n\ndef total`);
 const saving = both(beforeTotal('/-- 札 -/\nstructure Plain where\n  /-- 1 -/\n  one : Nat := 1\nderiving Repr, Savable'), swap('World', 'where\n', 'where\n  /-- 札 -/\n  kept : Records Plain := .blank\n'), swap('World', 'end Game', 'saves World.kept\nend Game'), swap('Look', '+ total)', '+ total) ++ saved w'));
 const each = f => files => Object.keys(files).filter(n => /^Ward/.test(n)).reduce((x, n) => f(n)(x), files);
@@ -319,6 +327,10 @@ def table`)) },
   { name: '1つの入力を2つの操作に使う', change: swap('Actions', 'keyZ', 'keyW'), wrong: ['Actions', '`keyW` は、もう `walk`'] },
   { name: 'はらいで歩く', change: swap('Actions', 'wasd', 'swipe'), wrong: ['Actions', '`swipe` は `Move` に割り当てられない'] },
   { name: '入力の中身を読む', change: beforeTotal('def raw (i : Input) : UInt32 := i.held'), wrong: ['Use', 'Igata.Input'] },
+  { name: '横だけの操作の残りを、ほかに割り当てる', change: both(swap('Actions', 'Move', 'Across'), swap('Actions', 'keyZ', 'arrowUp, keyW')) },
+  { name: '横だけの操作が使う入力を、ほかに割り当てる', change: both(swap('Actions', 'Move', 'Across'), swap('Actions', 'keyZ', 'keyA')), wrong: ['Actions', '`keyA` は、もう `walk`'] },
+  { name: 'どの状態からでも行ける遷移', change: beforeTotal(`${anyState('transition halt (_d : Door)')}\n\ndef halted (d : Door) : Door := .closed d.halt`) },
+  { name: 'どの状態からでも行ける遷移を、entryと書く', change: beforeTotal(anyState('entry halt (_d : Door)')), wrong: ['Use', 'transition と書く'] },
   { name: '画面が使ったキーは、同じキーの操作に渡らない', change: swap('Look', '@[export game_hear]', `${received('Ui.onMove id (Ui.text "a" 9 7)', 'heard.act == some .left && heard.rest.walk == .zero && heard.rest.undo')}
 
 ${received('Ui.text "a" 9 7', 'heard.act.isNone && heard.rest.walk == Dir.left.vec && heard.rest.undo')}\n\n@[export game_hear]`) },

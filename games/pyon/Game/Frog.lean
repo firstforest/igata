@@ -56,7 +56,7 @@ namespace Frog
 def half : Vec2 := ⟨13, 15⟩
 
 def pos : Frog → Vec2 | .standing s => s.pos | .rising r => r.pos | .falling f => f.pos
-def facing : Frog → Side | .standing s => s.facing | .rising r => r.facing | .falling f => f.facing
+def facing : Frog → LeftRight | .standing s => s.facing | .rising r => r.facing | .falling f => f.facing
 def run : Frog → Float | .standing s => s.run | .rising r => r.run | .falling f => f.run
 end Frog
 end Game

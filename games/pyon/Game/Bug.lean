@@ -6,18 +6,18 @@ open Igata
 /-- てんとう虫 -/
 structure Ladybug has Located where
   /-- 向き -/
-  facing : Side
+  facing : LeftRight
 
 /-- バッタ -/
 machine Hopper where
   /-- 溜めている -/
   state Crouching has Located, Timed where
     /-- 向き -/
-    facing : Side
+    facing : LeftRight
   /-- 跳んでいる -/
   state Leaping has Located where
     /-- 向き -/
-    facing : Side
+    facing : LeftRight
     /-- 落ちる速さ -/
     speed : Float
   /-- 現れる -/
@@ -47,7 +47,7 @@ def pos : Bug → Vec2
   | .hopper (.crouching c) => c.pos
   | .hopper (.leaping l) => l.pos
 
-def facing : Bug → Side
+def facing : Bug → LeftRight
   | .ladybug l => l.facing
   | .hopper (.crouching c) => c.facing
   | .hopper (.leaping l) => l.facing

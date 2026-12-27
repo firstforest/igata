@@ -46,8 +46,7 @@ def stock (army : @& Army names foes) : Ui DeskAct Unit :=
       text s!"{making} {waiting}" 13 (paper.fade 0.75)
 
 def Battle.screen (b : Battle) : Ui DeskAct Unit :=
-  column (gap := 0) do
-    picture ⟨960, 540 - deskHeight⟩ fun _ => pure ()
+  pinned .bottom (margin := 0) do
     frame ⟨960, deskHeight⟩ (fill := panel) (edge := stone) (round := 0) do
       row (gap := 9) do
         pad (fun p => .look (landSize * (0.5 : Float) + p * (1 / mapScale))) do picture mapSize (drawMap b)

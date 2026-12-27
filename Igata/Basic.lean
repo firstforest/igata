@@ -94,6 +94,15 @@ def place : Dir → Nat | .left => 0 | .right => 1 | .up => 2 | .down => 3
 def vec : Dir → Vec2 | .left => ⟨-1, 0⟩ | .right => ⟨1, 0⟩ | .up => ⟨0, -1⟩ | .down => ⟨0, 1⟩
 end Dir
 
+inductive LeftRight | left | right
+deriving DecidableEq, Repr
+
+namespace LeftRight
+def dir : LeftRight → Dir | .left => .left | .right => .right
+def sign : LeftRight → Float | .left => -1 | .right => 1
+def opposite : LeftRight → LeftRight | .left => .right | .right => .left
+end LeftRight
+
 inductive UiKey
   | move (dir : Dir)
   | accept
@@ -136,6 +145,11 @@ def starts (i : Input) (bits : UInt32) : Bool := i.fresh &&& bits != 0
 
 def move (i : Input) (place : Nat) : Vec2 :=
   ((Listed.all : Array Dir).foldl (fun v dir => if i.holds (fourWay place dir) then v + dir.vec else v) Vec2.zero).unit
+def across (i : Input) (place : Nat) : Option LeftRight :=
+  match i.holds (fourWay place .left), i.holds (fourWay place .right) with
+  | true, false => some .left
+  | false, true => some .right
+  | _, _ => none
 def step (i : Input) (place : Nat) : Option Dir := (Listed.all : Array Dir).find? (i.starts <| fourWay place ·)
 def press (i : Input) (place : Nat) : Bool := i.starts (signal place)
 def hold (i : Input) (place : Nat) : Option Holding :=
