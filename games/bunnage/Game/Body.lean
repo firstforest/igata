@@ -223,5 +223,5 @@ def Plant.body (p : Plant) : Body bodies :=
   | .foe species => .prowling (.spawn p.pos species p.seed)
   | .thing thing => .lying (.grow p.pos thing p.seed)
 
-def SeedId.plant (id : SeedId) : Plant := { pos := id.seed.spot.center, kind := id.seed.kind, seed := some id }
+def SeedId.plant (id : SeedId) : Plant := { pos := land.tiles.center id.seed.spot, kind := id.seed.kind, seed := some id }
 end Game

@@ -136,7 +136,7 @@ def Sight.settle (_s : @& Sight names) (f : Body.Flying names) : Moved names :=
 
 def Sight.soar (s : @& Sight names) (f : Body.Flying names) : Moved names :=
   let ahead := f.pos + f.speed
-  let blocked := (Spot.under ahead).isCliff || (s.ground.around 6 ahead).any (tooTallFor f ahead)
+  let blocked := isCliffAt ahead || (s.ground.around 6 ahead).any (tooTallFor f ahead)
   let pos := if blocked then f.pos else stayingOut (min f.kind.radius 20) f.pos ahead
   let left := f.left.pred?
   match f.flight with
@@ -160,7 +160,7 @@ def besideHero (hero : Hero) (kind : Kind) : Vec2 :=
   let step : Vec2 := hero.facing * ((hero.level.radius + kind.radius + 14) / 8)
   let rec go : Nat → Vec2 → Vec2
     | 0, p => p
-    | n + 1, p => if (Spot.under (p + step)).isCliff then p else go n (p + step)
+    | n + 1, p => if isCliffAt (p + step) then p else go n (p + step)
   go 8 hero.pos
 
 def Sight.moveBody (s : @& Sight names) (kicked : Array (Ref names)) (r : Ref names) : Body names → Moved names

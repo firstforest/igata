@@ -1,4 +1,4 @@
-import Igata.Basic
+import Igata.Spot
 namespace Igata
 
 inductive Flaw
@@ -48,14 +48,16 @@ private def cellsOfLines (cell : Char → Option α) : Nat → (lines : List (Li
 def cells (chart : Chart columns rows) (cell : Char → Option α) : Reading (Vector α (rows * columns)) :=
   (cellsOfLines cell 0 chart.lines chart.wide).map fun ⟨cells, h⟩ => ⟨cells.toArray, by simp [h, chart.tall]⟩
 
-def spots (chart : Chart columns rows) (mark : Char) : List (Fin columns × Fin rows) :=
-  ((List.finRange rows).zip chart.lines).flatMap fun (y, line) =>
-    ((List.finRange columns).zip line).filterMap fun (x, c) => if c = mark then some (x, y) else none
+def tiles (chart : Chart columns rows) (tile : Char → Option α) : Reading (Tiles columns rows α) := (chart.cells tile).map .ofVector
 
-def only (chart : Chart columns rows) (mark : Char) (name : String) : Reading (Fin columns × Fin rows) :=
+def spots (chart : Chart columns rows) (mark : Char) : List (Spot columns rows) :=
+  ((List.finRange rows).zip chart.lines).flatMap fun (y, line) =>
+    ((List.finRange columns).zip line).filterMap fun (x, c) => if c = mark then some { x, y } else none
+
+def only (chart : Chart columns rows) (mark : Char) (name : String) : Reading (Spot columns rows) :=
   match chart.spots mark with
   | [] => .error (.whole s!"{name}の印 `{mark}` が無い")
   | [spot] => .ok spot
-  | _ :: (x, y) :: _ => .error (.mark y x s!"{name}の印 `{mark}` が2つ以上ある")
+  | _ :: spot :: _ => .error (.mark spot.y spot.x s!"{name}の印 `{mark}` が2つ以上ある")
 end Chart
 end Igata

@@ -158,7 +158,6 @@ classDiagram
   class Game_Sprout["生え直しを待つ所"]
   class Game_Species["敵"]
   class Game_Thing["物"]
-  class Game_Spot["升"]
   class Game_Health["体力"]
   class Game_Body_Prowling["歩いている"]
   class Game_Body_Lying["置いてある"]
@@ -200,7 +199,6 @@ classDiagram
   Game_Kind *-- "1" Game_Species
   Game_Kind *-- "1" Game_Thing
   Game_Seed *-- "1" Game_Kind : 種類
-  Game_Seed *-- "1" Game_Spot : 升
   Game_Hero *-- "1" Game_Health : 体力
   Game_Body *-- "1" Game_Body_Prowling
   Game_Body *-- "1" Game_Body_Lying
@@ -373,11 +371,6 @@ classDiagram
 - 大岩
 - 小屋
 - 塔
-
-### 升(Spot)
-
-- 横: `Fin cols`
-- 縦: `Fin rows`
 
 ### 体力(Health)
 

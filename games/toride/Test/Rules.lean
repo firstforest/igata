@@ -24,7 +24,7 @@ def laws : Array Law := #[
   { name := "駒は、岩に入らない"
     holds before after _ := between before after fun _ b => do
       for side in [Side.mine, .theirs] do
-        for t in (b.armies.get side).units do expect (Tile.under t.pos).isOpen },
+        for t in (b.armies.get side).units do expect (land.at t.pos).isOpen },
   { name := "たくわえは、作り始めた時だけ減る"
     holds before after cues := between before after fun a b => do
       expect b.armies.mine.gold ≥ a.armies.mine.gold || cues.any (· matches .queued) },
@@ -53,7 +53,7 @@ def scenarios : Array Scenario := #[
     start := field
     script := do
       for way in roadHome .mine :: roadHome .theirs :: OreId.all.map OreId.road do
-        for t in Tile.all do if t.isOpen then expect way.connects t },
+        for s in Spot.all do if land[s].isOpen then expect way.connects s },
   { name := "働き手は、鉱石を掘ってたくわえを増やし続ける"
     start := field #[worker (beforeHome 60 0) { side := .mine, number := 0 }]
     script := do

@@ -195,7 +195,6 @@ classDiagram
   class Game_Duty_Guard["守る"]
   class Game_Duty_March["進む"]
   class Game_Duty_Chase["追う"]
-  class Game_Tile["升"]
   Game_World *-- "1" Game_Phase : 場面
   Game_World *-- "1" Game_Effects : 演出
   Game_Phase *-- "1" Game_Phase_Title
@@ -250,7 +249,6 @@ classDiagram
   Game_Duty *-- "1" Game_Duty_Guard
   Game_Duty *-- "1" Game_Duty_March
   Game_Duty *-- "1" Game_Duty_Chase
-  Game_Way *-- "0..1" Game_Tile : 升ごとの次の升
   Game_OreId *-- "1" Game_Side : どちら側か
   Game_Duty_March *-- "1" Game_Way : 道
   Game_Duty_March *-- "1" Game_Manner : 進み方
@@ -469,7 +467,7 @@ classDiagram
 ### 行き先と道(Way)
 
 - 行き先: `Vec2`
-- 升ごとの次の升: `Vector (Option Tile) tileCount`
+- 升ごとの次の升: `Tiles cols rows (Option Spot)`
 
 ### 鉱石(OreId)
 
@@ -489,8 +487,3 @@ classDiagram
 ### 追う(Chase)
 
 - 狙う敵: `Ref foes`
-
-### 升(Tile)
-
-- 横: `Fin cols`
-- 縦: `Fin rows`

@@ -19,7 +19,7 @@ def Battle.ground (b : @& Battle) : Ground b.names :=
   let sifted := b.bodies.sift fun r body => match body.stander r with
     | some s => .stay s
     | none => .leave ()
-  { names := sifted.names, standers := sifted.kept, grid := .build tile sifted.kept }
+  { names := sifted.names, standers := sifted.kept, grid := .build land.tiles.tileSize sifted.kept }
 
 /-- 見回す -/
 stage survey (b : @& Battle) : Ground b.names := b.ground
@@ -50,7 +50,7 @@ def Body.Held.launch (h : Body.Held names) (ground : @& Ground names) (hero : He
   let dir := aimed ground hero
   let weight := h.load.weight
   let start := hero.pos + dir * hero.level.radius
-  h.throw (if (Spot.under start).isCliff then hero.pos else start) (dir * (launchSpeed weight * throwSpeed.val)) (.add (airTime weight) (rolling h.cargo.kind))
+  h.throw (if isCliffAt start then hero.pos else start) (dir * (launchSpeed weight * throwSpeed.val)) (.add (airTime weight) (rolling h.cargo.kind))
 
 def Body.tryHold (level : Level) : Body names → Option (Body.Held names)
   | .prowling p => if light : p.species.heft p.health ≤ level.val then some (p.seize level light) else none

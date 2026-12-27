@@ -45,7 +45,7 @@ def Cue.growth : Cue → Array Level | .levelUp level => #[level] | _ => #[]
 variable [Tuning]
 
 def Hero.view (h : Hero) : Float := zoom.val * (1.06 - 0.06 * h.level.val.fastFloat)
-def Battle.eyeAt (_b : Battle) (eye : Camera) : Camera := eye.within { corner := .zero, size := landSize }
+def Battle.eyeAt (_b : Battle) (eye : Camera) : Camera := eye.within land.tiles.area
 def Battle.gaze (b : Battle) : Vec2 := b.hero.pos + b.hero.facing * (40 : Float)
 
 def Battle.chasedBy (b : Battle) (eye : Camera) : Camera :=

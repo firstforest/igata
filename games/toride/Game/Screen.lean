@@ -49,7 +49,7 @@ def Battle.screen (b : Battle) : Pinned DeskAct Unit :=
   pinned .bottom (margin := 0) do
     frame ⟨960, deskHeight⟩ (fill := panel) (edge := stone) (round := 0) do
       row (gap := 9) do
-        pad (fun p => .look (landSize * (0.5 : Float) + p * (1 / mapScale))) do picture mapSize (drawMap b)
+        pad (fun p => .look (land.area.center + p * (1 / mapScale))) do picture mapSize (drawMap b)
         stock b.armies.mine
         for kind in [Kind.worker, .soldier .sword, .soldier .bow] do trainButton b.armies.mine.gold kind
         shortcut .everyone .everyone do plate 92 s!"{Shortcuts.key Action.Press.everyone} 兵ぜんぶ" "選ぶ" true

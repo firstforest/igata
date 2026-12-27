@@ -32,7 +32,7 @@ structure Recruit where
   firstOre : OreId
 
 def recruits (side : Side) : Array Recruit :=
-  let inward := (landSize * (0.5 : Float) - keepPlace side).angle
+  let inward := (land.area.center - keepPlace side).angle
   let ring (n : Nat) (r : Float) (kind : Kind) : Array Recruit := (List.finRange n).toArray.map fun k =>
     { kind, pos := slideAlongRocks (keepPlace side) (keepPlace side + Vec2.polar (r + (k.val / 12).fastFloat * 16) (inward + ((k.val % 12).fastFloat - 1.5) * 0.35))
       firstOre := { side, number := ⟨k.val % oresPerSide, Nat.mod_lt _ (by decide)⟩ } }

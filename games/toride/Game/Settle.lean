@@ -16,7 +16,7 @@ stage suffer (s : @& Scene names) (blows : @& Blows names) : Toll names :=
     hurtKeeps := #[Side.mine, .theirs].filter fun side => blows.keeps.get side > 0 }
 
 def birthPlace (side : Side) : Rand Vec2 := do
-  let inward := (landSize * (0.5 : Float) - keepPlace side).angle
+  let inward := (land.area.center - keepPlace side).angle
   return slideAlongRocks (keepPlace side) (keepPlace side + Vec2.polar 66 (inward + (← Rand.range (-0.8) 0.8)))
 
 def welcome (side : Side) (born : Option Kind) (name : Nat) (units : Crowd.Sifted old (Troop foes) Fallen) : Rand (Crowd.Sifted old (Troop foes) Fallen) := do
