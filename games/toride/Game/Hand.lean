@@ -6,39 +6,38 @@ open Igata
 variable [Tuning]
 
 /-- 用事 -/
-structure Errand where
-  /-- 道 -/
-  way : Way
-  /-- 着いたとみなす近さ -/
-  room : Float
-  /-- 進み方 -/
-  manner : Manner
-  /-- 掘る鉱石 -/
-  ore : Option OreId
+structure Errand (foes : Array Nat) where
+  /-- 働き手の仕事 -/
+  job : Job
+  /-- 兵の務め -/
+  duty : Duty foes
 
-def Troop.obey (u : Troop) (e : Errand) : Troop :=
-  { u with role := match u.role, e.ore with
-    | .worker _, some ore => .worker (.heading (.mine ore))
-    | .worker _, none => .worker (.walking (.walk e.way e.room))
-    | .soldier s, _ => .soldier { s with duty := .march (.order e.way e.room e.manner) } }
+def Errand.go (way : Way) (room : Float) (manner : Manner) : Errand foes :=
+  { job := .walking (.walk way room), duty := .march (.order way room manner) }
 
-def Errand.at (place : Vec2) (many : Nat) (manner : Manner) : Errand :=
-  let room := 8 + 9 * many.fastFloat.sqrt
-  match OreId.all.find? (fun o => Vec2.dist o.place place < 30) with
-  | some ore => { way := ore.road, room, manner, ore := some ore }
-  | none => { way := .to place, room, manner, ore := none }
+def Troop.obey (u : Troop foes) (e : Errand foes) : Troop foes :=
+  { u with role := match u.role with
+    | .worker _ => .worker e.job
+    | .soldier s => .soldier { s with duty := e.duty } }
 
-def Army.send (a : Army names) (refs : @& Array (Ref names)) (e : Errand) : Army names :=
+def roomFor (many : Nat) : Float := 8 + 9 * many.fastFloat.sqrt
+
+def oreAt (place : Vec2) : Option OreId := OreId.all.find? fun o => Vec2.dist o.place place < 30
+
+def unitAt (units : @& Crowd names (Troop foes)) (place : Vec2) : Option (Ref names) :=
+  units.minBy? fun u => let d := Vec2.dist u.pos place; if d < 22 then some d else none
+
+def Army.send (a : Army names foes) (refs : @& Array (Ref names)) (e : Errand foes) : Army names foes :=
   { a with units := refs.foldl (fun units r => units.modify r (·.obey e)) a.units }
 
-def Army.train (a : Army names) (kind : Kind) : Option (Army names) := do
+def Army.train (a : Army names foes) (kind : Kind) : Option (Army names foes) := do
   guard (kind.price ≤ a.gold)
   let forge ← match a.keep.forge with
     | .cold c => some (.working (c.begin kind))
     | .working w => if w.waiting.length < Forge.waitingMost then some (.working (w.enqueue kind)) else none
   return { a with gold := a.gold - kind.price, keep := { a.keep with forge } }
 
-def Army.refs (a : @& Army names) (wanted : Troop → Bool) : Array (Ref names) :=
+def Army.refs (a : @& Army names foes) (wanted : Troop foes → Bool) : Array (Ref names) :=
   a.units.foldRef #[] fun refs r u => if wanted u then refs.push r else refs
 
 /-- 手元の画面でできること -/
@@ -67,16 +66,19 @@ def Manner.flip : Manner → Manner | .fighting => .hurrying | .hurrying => .fig
 
 def Battle.order (b : Battle) (place : Vec2) : Battle × Array Cue :=
   if b.chosen.isEmpty then (b, #[]) else
-    let e := Errand.at place b.chosen.size b.desk.manner
-    ({ b with armies := { b.armies with mine := b.armies.mine.send b.chosen e } }, #[.order e.way.goal])
+    let ore := oreAt place
+    let way := match ore with | some ore => ore.road | none => .to place
+    let foe := unitAt b.armies.theirs.units place
+    let going : Errand b.names.theirs := .go way (roomFor b.chosen.size) b.desk.manner
+    let e := { job := match ore with | some ore => .heading (.mine ore) | none => going.job
+               duty := match foe with | some foe => .chase (.pursue foe) | none => going.duty }
+    let goal := match foe with | some foe => (b.armies.theirs.units.get foe).pos | none => way.goal
+    ({ b with armies := { b.armies with mine := b.armies.mine.send b.chosen e } }, #[.order goal])
 
 def tapSize : Float := 10
 
-def unitAt (units : @& Crowd names Troop) (place : Vec2) : Option (Ref names) :=
-  units.minBy? fun u => let d := Vec2.dist u.pos place; if d < 22 then some d else none
-
-def unitsBetween (a : @& Army names) (p q : Vec2) : Array (Ref names) :=
-  let inside (u : Troop) := min p.x q.x ≤ u.pos.x && u.pos.x ≤ max p.x q.x && min p.y q.y ≤ u.pos.y && u.pos.y ≤ max p.y q.y
+def unitsBetween (a : @& Army names foes) (p q : Vec2) : Array (Ref names) :=
+  let inside (u : Troop foes) := min p.x q.x ≤ u.pos.x && u.pos.x ≤ max p.x q.x && min p.y q.y ≤ u.pos.y && u.pos.y ≤ max p.y q.y
   let soldiers := a.refs fun u => u.isSoldier && inside u
   if soldiers.isEmpty then a.refs inside else soldiers
 

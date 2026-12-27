@@ -25,19 +25,30 @@ stage signal (c : @& Commanded) (s : @& Scene names) (toll : @& Toll names) (o :
 flow stepBattle : Ui.Received DeskAct Action → Battle → Rand (Outcome × Array Cue) :=
   command → decide → move → strike → suffer → muster → judge → signal
 
-def Army.fresh (side : Side) : (units : Array Troop) × Army (.range units.size) :=
-  let inward := (landSize * (0.5 : Float) - keepPlace side).angle
-  let ring (n : Nat) (r : Float) (kind : Kind) : Array Troop := (List.finRange n).toArray.map fun k =>
-    .raised kind (slideAlongRocks (keepPlace side) (keepPlace side + Vec2.polar (r + (k.val / 12).fastFloat * 16) (inward + ((k.val % 12).fastFloat - 1.5) * 0.35))) { side, number := ⟨k.val % oresPerSide, Nat.mod_lt _ (by decide)⟩ }
-  let units := ring 4 60 .worker ++ ring firstSwords.nat 90 (.soldier .sword)
-  ⟨units, { units := .numbered units, gold := 100, keep := { health := .full 850, reload := none, forge := .cold .build } }⟩
+/-- 始めの駒 -/
+structure Recruit where
+  kind : Kind
+  pos : Vec2
+  firstOre : OreId
 
-def Battle.fresh : Battle :=
-  let ⟨mineUnits, mine⟩ := Army.fresh .mine
-  let ⟨theirUnits, theirs⟩ := Army.fresh .theirs
-  { clock := 0, names := ⟨.range mineUnits.size, .range theirUnits.size⟩, armies := ⟨mine, theirs⟩, shots := ⟨#[], #[]⟩, chosen := #[]
+def recruits (side : Side) : Array Recruit :=
+  let inward := (landSize * (0.5 : Float) - keepPlace side).angle
+  let ring (n : Nat) (r : Float) (kind : Kind) : Array Recruit := (List.finRange n).toArray.map fun k =>
+    { kind, pos := slideAlongRocks (keepPlace side) (keepPlace side + Vec2.polar (r + (k.val / 12).fastFloat * 16) (inward + ((k.val % 12).fastFloat - 1.5) * 0.35))
+      firstOre := { side, number := ⟨k.val % oresPerSide, Nat.mod_lt _ (by decide)⟩ } }
+  ring 4 60 .worker ++ ring firstSwords.nat 90 (.soldier .sword)
+
+def Army.fresh (recruits : Array Recruit) (gold : Nat) (health : Pos) : Army (.range recruits.size) foes :=
+  { units := (Crowd.numbered recruits).map fun r => .raised r.kind r.pos r.firstOre, gold
+    keep := { health := .full health, reload := none, forge := .cold .build } }
+
+def Battle.between (mine theirs : Array Recruit) (gold : Both fun _ => Nat) (health : Both fun _ => Pos) : Battle :=
+  { clock := 0, names := ⟨.range mine.size, .range theirs.size⟩, shots := ⟨#[], #[]⟩, chosen := #[]
+    armies := ⟨.fresh mine gold.mine health.mine, .fresh theirs gold.theirs health.theirs⟩
     desk := { grip := .loose .empty, eye := (onLand { focus := keepPlace .mine, zoom }).focus, manner := .fighting }
-    rival := .gathering .wake, nextName := max mineUnits.size theirUnits.size }
+    rival := .gathering .wake, nextName := max mine.size theirs.size }
+
+def Battle.fresh : Battle := .between (recruits .mine) (recruits .theirs) ⟨100, 100⟩ ⟨850, 850⟩
 
 def stepPhase (p : Phase) (i : Input) : Rand (Phase × Array Cue) := do
   match p with

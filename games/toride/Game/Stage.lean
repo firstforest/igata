@@ -29,7 +29,7 @@ structure Wound (names : Names) where
 /-- 動いた後の様子 -/
 structure Scene (names : Names) where
   /-- 軍 -/
-  armies : Both fun side => Army (names.get side)
+  armies : Both fun side => Army (names.get side) (names.get side.other)
   /-- 飛んでいる矢 -/
   shots : Both fun side => Array (Shot (names.get side.other))
   /-- 着いた矢 -/
@@ -73,7 +73,7 @@ instance : Gathers (Blows names) (Wound names) where
 @[always_inline, inline] def wound (w : Wound names) : Emits (Blows names) Unit := emit w
 
 structure Toll (names : Names) where
-  units : Both fun side => Crowd.Sifted (names.get side) Troop Fallen
+  units : Both fun side => Crowd.Sifted (names.get side) (Troop (names.get side.other)) Fallen
   keeps : Both fun _ => Option Keep
   hurt : Both fun _ => Array Nat
   hurtKeeps : Array Side

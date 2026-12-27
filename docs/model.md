@@ -29,6 +29,41 @@ machine Door where
 
 `Crowd` は、1体ずつ存在が保証された群れです。`Ref` で指した相手は必ず名簿にいて、`sift` で減らした後は、古い参照を `follow` で付け替えないと使えません。
 
+### 状態からほかの駒を指す
+
+`machine` に名簿を渡すと、状態の欄に `Ref` を書けます。相手が消えた時の片付け方を、欄ごとに `lost` で書きます。無いとエラーになります。
+
+```lean
+/-- 護衛 -/
+machine Duty (allies foes : Array Nat) where
+  /-- 守る -/
+  state Guard
+  /-- 追う -/
+  state Chase where
+    /-- 狙う敵 -/
+    target : Ref foes, lost => Guard
+  /-- かばう -/
+  state Cover where
+    /-- 守る相手 -/
+    ward : Ref allies, lost => Chase { target }
+    /-- 狙う敵 -/
+    target : Ref foes, lost => Guard
+    /-- 当たった相手 -/
+    struck : Array (Ref foes), lost => forget
+  /-- 立つ -/
+  entry stand : Guard := {}
+```
+
+| 書き方 | 相手が消えると | 書ける欄 |
+|---|---|---|
+| `lost => 状態 { … }` | その状態へ移る。`{ … }` では、ほかの欄を名前で使える。欄の無い状態なら省ける | `Ref` |
+| `lost => gone` | 自分も消える。`follow` の結果が `Option` になる | `Ref` |
+| `lost => forget` | `Array` からは抜け、`Option` は `none` になる | `Array (Ref …)`、`Option (Ref …)` |
+
+- 相手が2つとも消えた時は、上の欄から片付けます。移った先の状態でも、消えた相手の `lost` が続けて働きます。行き先が一回りする書き方はエラーです。
+- 群れを減らした後は、`duty.follow alliesRemap foesRemap` で新しい名簿へ移します。移し忘れも、別の名簿で移すのも、型エラーです。
+- `Ref` を包む自作の型は、`型名.follow` を書くと欄に使えます。相手が消えると続けられない型は、結果を `Option` にします。
+
 ## 種類をまたぐ性質の書き方
 
 位置や残り時間、毒のように、いろいろな物が同じ形で持つ事柄は、`trait` で1か所に書きます。

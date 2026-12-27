@@ -37,7 +37,7 @@ def Forge.words : Forge → String × String
   | .cold _ => ("手すき", "")
   | .working w => (s!"{w.making.label}", if w.waiting.isEmpty then "" else s!"あと{w.waiting.length}")
 
-def stock (army : @& Army names) : Ui DeskAct Unit :=
+def stock (army : @& Army names foes) : Ui DeskAct Unit :=
   let (making, waiting) := army.keep.forge.words
   frame ⟨128, 86⟩ (fill := panel) (edge := panel) (round := 0) do
     column (gap := 8) do
