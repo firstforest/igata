@@ -1,6 +1,6 @@
 # ゲーム内の画面の書き方
 
-見本は `games/mure/Game/Screen.lean`。`Ui Pick` は、起こせる操作が `Pick` だけの画面。`Look` は `s.screen.draw`、`Step` は `s.screen.pressed i` を呼ぶ。
+見本は `games/mure/Game/Screen.lean`。`Ui Pick` は、起こせる操作が `Pick` だけの画面。`Look` は `s.screen.draw`、`Step` は `s.screen.pressed i` を呼ぶ。動く画面は、演出の経過を受け取る。
 
 | 部品 | すること |
 |---|---|
