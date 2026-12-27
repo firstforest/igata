@@ -63,7 +63,7 @@ def Job.intend (job : Job) (pos : Vec2) (side : Side) : Intent names :=
 stage decide (c : @& Commanded) : Plans c.battle.names :=
   let armies := c.battle.armies
   let grids : Both fun side => Grid (c.battle.names.get side) := .of fun side => .build 40 (armies.get side).units
-  { grids, intents := .of fun side => 
+  { grids, intents := .of fun side =>
       let trails := trailsOf (armies.get side).units (grids.get side.other)
       (armies.get side).units.map fun u => match u.role with
       | .worker job => job.intend u.pos side
