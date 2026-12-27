@@ -17,7 +17,7 @@ const typing = e => e.target instanceof HTMLInputElement && e.target.type !== 'r
 addEventListener('keydown', e => {
   speaker.wakeOnUserGesture(); if (typing(e) || e.ctrlKey || e.metaKey) return;
   const code = e.code.replace('Numpad', 'Digit');
-  if (session?.actions.some(c => c.signals.includes(code))) { down.add(code); tapped.add(code); if (e.target === document.body || e.target === canvas || e.code.startsWith('Arrow')) e.preventDefault(); return; }
+  if (session?.actions.some(c => c.signals.includes(code))) { if (!e.repeat) stopSwipe(); down.add(code); tapped.add(code); if (e.target === document.body || e.target === canvas || e.code.startsWith('Arrow')) e.preventDefault(); return; }
   const act = { KeyP: 'toggle', Comma: 'prev', Period: 'next', KeyB: 'back', KeyL: 'loop' }[e.code]; if (act && !e.repeat || act === 'prev' || act === 'next') $(act).click();
 });
 addEventListener('keyup', e => down.delete(e.code.replace('Numpad', 'Digit'))); addEventListener('blur', () => down.clear());
@@ -29,6 +29,7 @@ function drag(e) {
   stick.clear(); if (!grip.finger || Math.hypot(x, y) < STICK_LENGTH) return;
   if (a > b * 0.41) stick.add(`Drag${across}`); if (b > a * 0.41) stick.add(`Drag${along}`);
 }
+const stopSwipe = () => { if (grip) grip.swiped = true; };
 const release = () => { grip = null; stick.clear(); down.delete('Pointer'); };
 canvas.addEventListener('pointermove', e => { aim(e); drag(e); });
 canvas.addEventListener('pointerdown', e => {
@@ -45,10 +46,11 @@ function guard(f) {
     crashed = true; pause(true); session.recover(); report([{ text: `計算が止まりました。最後の控えに戻して止めています。\n${e.message}` }], stopped); $('busy').hidden = true; arrived(); return false;
   }
 }
-function pause(on) { paused = on; $('toggle').textContent = on ? '▶' : '⏸'; $('toggle').title = on ? '動かす(P)' : '止める(P)'; }
+function pause(on) { paused = on; if (!on) tapped.clear(); $('toggle').textContent = on ? '▶' : '⏸'; $('toggle').title = on ? '動かす(P)' : '止める(P)'; }
 let before = performance.now(), debt = 0, average = 0;
 function frame(now) {
   requestAnimationFrame(frame); if (!session?.state) return;
+  if (session.goal !== undefined || !paused && !session.live) tapped.clear();
   if (session.goal !== undefined) return void chase();
   debt = Math.min(debt + now - before, STEP * 4); before = now;
   if (paused) { debt = 0; return; }
