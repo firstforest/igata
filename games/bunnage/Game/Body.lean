@@ -1,5 +1,6 @@
 import Game.Land
 import Game.Traits
+import Game.Actions
 namespace Game
 open Igata
 
@@ -141,6 +142,8 @@ machine Body (bodies : Array Nat) where
     cargo : Cargo
     /-- 掴めた重さ -/
     load : Load
+    /-- 離すと投げる操作 -/
+    trigger : Trigger
     /-- 出どころ -/
     origin : Origin
   /-- 飛んでいる -/
@@ -176,12 +179,12 @@ machine Body (bodies : Array Nat) where
         pos := p.pos, kind := .foe p.species, health := .full 3, origin := p.origin, flight := .blown
         speed := hit.push.vec.unit * (min 13 (max 6 hit.push.vec.len)), weight := p.species.weight, struck := #[], left := 14 }
   /-- 敵が掴まれる -/
-  transition seize (p : Prowling) (grip : Level) (light : p.species.heft p.health ≤ grip.val) : Held drops pos, drift, mind :=
+  transition seize (p : Prowling) (trigger : Trigger) (grip : Level) (light : p.species.heft p.health ≤ grip.val) : Held drops pos, drift, mind :=
     { cargo := .foe p.species (.add 1 (p.species.patience + 60 * (grip.val - p.species.heft p.health)))
-      health := p.health, origin := p.origin, load := ⟨p.species.heft p.health, grip, light⟩ }
+      health := p.health, origin := p.origin, load := ⟨p.species.heft p.health, grip, light⟩, trigger }
   /-- 物が持ち上がる -/
-  transition lift (l : Lying) (grip : Level) (light : l.thing.weight ≤ grip.val) : Held drops pos :=
-    { cargo := .thing l.thing, health := l.health, origin := l.origin, load := ⟨l.thing.weight, grip, light⟩ }
+  transition lift (l : Lying) (trigger : Trigger) (grip : Level) (light : l.thing.weight ≤ grip.val) : Held drops pos :=
+    { cargo := .thing l.thing, health := l.health, origin := l.origin, load := ⟨l.thing.weight, grip, light⟩, trigger }
   /-- 蹴られる -/
   transition kick (l : Lying) (speed : Vec2) : Flying :=
     { pos := l.pos, kind := .thing l.thing, health := l.health, origin := l.origin, flight := .kicked, speed, weight := l.thing.weight, struck := #[], left := 60 }
@@ -194,7 +197,7 @@ machine Body (bodies : Array Nat) where
       | some patience => .held { h with cargo := .foe species patience }
       | none => .prowling { pos := hero, species, health := h.health, origin := h.origin, mind := .chase (Mind.Idle.notice .wake), drift := .zero }
   /-- 投げられる -/
-  transition throw (h : Held) (pos speed : Vec2) (left : Pos) : Flying :=
+  transition throw (h : Held) (pos speed : Vec2) (left : Pos) : Flying drops trigger :=
     { pos, kind := h.cargo.kind, health := h.health, origin := h.origin, flight := .thrown, speed, weight := h.load.weight, struck := #[], left }
   transition soar (f : Flying) (left : Pos) (pos speed : Vec2) (struck : Array (Ref bodies)) (wear : Nat) : /-- 飛び続ける -/ Flying | /-- 当たって砕ける -/ Broken :=
     match f.endure wear with

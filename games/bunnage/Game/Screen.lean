@@ -21,7 +21,7 @@ def Phase.Title.screen (_t : Phase.Title) (best : Option Best) (theme : Theme) :
           text "なんでも掴んで、ぶん投げろ！" 24 ink
           text "押し寄せる敵をなぎ倒すと強くなり、もっと重い物を掴める" 17 (ink.fade 0.8)
           text "歩く: 矢印、WASD、左の指でずらす" 16 (ink.fade 0.8)
-          text "掴む、投げる: クリック、Space、右の指でさわる" 16 (ink.fade 0.8)
+          text "押すと掴み、離すと投げる: クリック、Space、右の指" 16 (ink.fade 0.8)
           if let some b := best then text s!"いちばん速い記録 {clockText b.steps}" 17 sky
           text "Enterか、この札をクリックではじめる" 19 berry
   pinned .topRight (margin := 12) do

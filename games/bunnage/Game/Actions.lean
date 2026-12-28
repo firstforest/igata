@@ -6,17 +6,40 @@ open Igata
 actions Action where
   /-- 歩く -/
   walk : Move := arrows, wasd, drag
-  /-- 掴む、投げる -/
-  grab : Press := space, keyZ, keyK, rightSide
-  /-- 掴む、カーソルへ投げる -/
+  /-- 掴んでいる、離して投げる -/
+  grab : Hold := space, keyZ, keyK, rightSide
+  /-- 掴んでいる、離してカーソルへ投げる -/
   click : Aim := leftButton
   /-- 狙う -/
   mouse : Hover := mouse
   /-- 配色を変える -/
   repaint : Press := keyC
 
-def Action.clicked (action : Action) : Option OnScreen := match action.click with | some (.began place) => some place | _ => none
-def Action.reaches (action : Action) : Bool := action.grab || action.clicked.isSome
+/-- 離すと投げる操作 -/
+inductive Trigger
+  /-- キーか指 -/
+  | button
+  /-- マウス -/
+  | mouse
+deriving DecidableEq
+
+/-- 掴もうとした押し方 -/
+inductive Pull
+  /-- キーか指 -/
+  | button
+  /-- 指した場所 -/
+  | mouse (spot : Vec2)
+
+def Pull.trigger : Pull → Trigger | .button => .button | .mouse _ => .mouse
+
+namespace Action
+def clicked (action : Action) : Option OnScreen := match action.click with | some (.began place) => some place | _ => none
+def pulled (action : Action) (camera : Camera) : Option Pull :=
+  action.clicked.map (fun place => .mouse (camera.toWorld place)) <|> if action.grab matches some .began then some .button else none
+def keeps (action : Action) : Trigger → Bool | .button => action.grab.isSome | .mouse => action.click.isSome
+def pointed (action : Action) (holding : Option Trigger) : Option OnScreen :=
+  if holding = some .mouse then action.click.map fun | .began place | .going place => place else action.clicked
+end Action
 
 /-- 投げる狙い -/
 inductive Aiming
@@ -27,10 +50,10 @@ inductive Aiming
 
 namespace Aiming
 def mouse : Aiming → Option OnScreen | .ahead mouse => mouse | .cursor place => some place
-def follow (was : Aiming) (action : Action) : Aiming :=
-  match action.clicked, action.mouse, was with
+def follow (was : Aiming) (action : Action) (holding : Option Trigger) : Aiming :=
+  match action.pointed holding, action.mouse, was with
   | some place, _, _ => .cursor place
-  | none, none, _ => .ahead none
+  | none, none, _ => if holding = some .mouse then was else .ahead none
   | none, some place, .cursor _ => .cursor place
   | none, some place, .ahead none => .ahead (some place)
   | none, some place, .ahead (some rest) => if Vec2.dist place.vec rest.vec > 4 then .cursor place else .ahead (some rest)

@@ -1,3 +1,4 @@
+import Game.Hand
 import Game.Strike
 namespace Game
 open Igata
@@ -103,5 +104,5 @@ stage turnOver (b : @& Battle) (h : @& Handled b.names) (s : @& Scene b.names) (
   let bodies := plants.zipIdx.foldl (init := toll.bodies) fun all (p, k) => all.join (b.nextName + k) p.body
   { grown, battle := {
       clock := b.clock + 1, hero, names := bodies.names, bodies := bodies.kept.map (·.follow bodies.remap)
-      sprouts := sprouts ++ wrecks.filterMap (·.sprout), blasts := s.coming ++ wrecks.filterMap (·.explosion), eye := hero.chasedBy b.eye, aiming := h.aiming, tide := b.tide, toppled, nextName := b.nextName + plants.size } }
+      sprouts := sprouts ++ wrecks.filterMap (·.sprout), blasts := s.coming ++ wrecks.filterMap (·.explosion), eye := hero.chasedBy b.eye, aiming := h.aiming, awaiting := h.awaiting, tide := b.tide, toppled, nextName := b.nextName + plants.size } }
 end Game
