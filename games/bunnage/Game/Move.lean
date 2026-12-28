@@ -114,7 +114,7 @@ def Sight.prowl (s : @& Sight names) (r : Ref names) (p : Body.Prowling names) :
 def Body.Flying.wearOn (f : Body.Flying names) (s : Stander names) : Nat :=
   match f.flight, f.kind with
   | .blown, _ => 1
-  | _, .foe species => match species.route with | .bounces => s.weight | .straight | .rolls | .returns => 2 * s.weight
+  | _, .foe _ => match f.route with | .bounces => s.weight | .straight | .rolls | .returns | .circles => 2 * s.weight
   | _, .thing _ => s.weight
 
 def Kind.sweep : Kind → Float
@@ -124,11 +124,11 @@ def Kind.sweep : Kind → Float
   | .thing .tower => 52
   | kind => kind.radius + 10
 
-def Body.Flying.blow (f : Body.Flying names) : Hit :=
+def Body.Flying.blow (f : Body.Flying names) (way : Vec2) : Hit :=
   let force := match f.kind with | .thing .rock => 15 | _ => 5 + 2 * f.weight.fastFloat
   match f.flight with
-  | .blown => { power := powerOf f.weight / 2, push := .of (f.speed.unit * (8 : Float)) }
-  | _ => { power := powerOf f.weight, push := .of (f.speed.unit * force) }
+  | .blown => { power := powerOf f.weight / 2, push := .of (way.unit * (8 : Float)) }
+  | _ => { power := powerOf f.weight, push := .of (way.unit * force) }
 
 def tooTallFor (f : Body.Flying names) (at_ : Vec2) (s : Stander names) : Bool :=
   !s.isFoe && s.weight ≥ 3 && s.weight > f.weight && (s.pos - at_).x * f.speed.x + (s.pos - at_).y * f.speed.y > 0
@@ -155,7 +155,7 @@ structure Clash (names : Array Nat) where
 def Body.Flying.clash (f : Body.Flying names) (met : Array (Stander names)) : Clash names :=
   met.foldl (init := {}) fun c s => if c.wear < f.health.now.val then { struck := c.struck.push s.body, wear := c.wear + f.wearOn s } else c
 
-def Body.Flying.turning (f : Body.Flying names) : Bool := (f.kind.route matches .returns) && f.left.val ≤ 76
+def Body.Flying.turning (f : Body.Flying names) : Bool := (f.route matches .returns) && f.left.val ≤ 76
 
 def Body.Flying.caughtBy (f : Body.Flying names) (hero : Hero) : Bool :=
   f.turning && Vec2.dist f.pos hero.pos < hero.level.radius + f.kind.radius + 4
@@ -174,24 +174,38 @@ def bouncedOff (push speed : Vec2) : Vec2 :=
   let into := speed.x * out.x + speed.y * out.y
   if into < 0 then speed - out * (2 * into) else speed
 
+def Sight.standsClear (s : @& Sight names) (f : Body.Flying names) (p : Vec2) : Bool :=
+  !isCliffAt p && !(s.ground.around 6 p).any fun x => !x.isFoe && x.weight ≥ 3 && x.weight > f.weight
+
 def Sight.clearWay (s : @& Sight names) (f : Body.Flying names) (start goal : Vec2) : Bool :=
   let steps := (Vec2.dist start goal / 24).ceil.toUInt64.toNat
-  (List.range steps).all fun k =>
-    let p := Vec2.mix start goal (k.fastFloat / steps.fastFloat)
-    !isCliffAt p && !(s.ground.around 6 p).any fun x => !x.isFoe && x.weight ≥ 3 && x.weight > f.weight
+  (List.range steps).all fun k => s.standsClear f (Vec2.mix start goal (k.fastFloat / steps.fastFloat))
 
-def Sight.steer (s : @& Sight names) (f : Body.Flying names) (pos push : Vec2) (struck : Array (Ref names)) : Vec2 :=
-  match f.kind.route with
-  | .straight => f.speed
-  | .rolls => if f.left.val ≤ Route.rolls.extraTime then f.speed * (0.97 : Float) else f.speed
-  | .returns => if f.turning then homeward f.speed (s.hero.pos - pos) else f.speed
+def Sight.aroundHero (s : @& Sight names) (f : Body.Flying names) : Vec2 :=
+  let last := match f.combo with | some (.whirl angle) => angle | some .bomb | some .bounce | some .twin | none => 0
+  let out := Vec2.polar (s.hero.level.radius + 74) (last - whirlTurn * f.left.val.fastFloat)
+  let free (way : Vec2) : Bool :=
+    let p := s.hero.pos + way
+    s.clearWay f p s.hero.pos && Vec2.dist p (outOfCliffs (min f.kind.radius 20) p) < 4
+  let shrunk := [1, 0.8, 0.6, 0.4, 0.2].map fun (share : Float) => out * share
+  let alongWall : List Vec2 := [⟨0, out.y⟩, ⟨out.x, 0⟩]
+  s.hero.pos + (shrunk ++ alongWall).foldl (init := Vec2.zero) fun best way => if way.len > best.len && free way then way else best
+
+def Sight.steer (s : @& Sight names) (f : Body.Flying names) (pos push : Vec2) (struck : Array (Ref names)) : Option Vec2 :=
+  match f.route with
+  | .straight => some f.speed
+  | .rolls => some (if f.left.val ≤ Route.rolls.extraTime then f.speed * (0.97 : Float) else f.speed)
+  | .returns => some (if f.turning then homeward f.speed (s.hero.pos - pos) else f.speed)
   | .bounces =>
     let onward := bouncedOff push f.speed
-    if struck.isEmpty then onward else
+    if struck.isEmpty then some onward else
       let fresh := (s.ground.around 240 pos).filter fun x => x.isFoe && !f.struck.contains x.body && !struck.contains x.body && s.clearWay f pos x.pos
       match Ground.nearestBy fresh pos with
-      | some next => (next.pos - pos).unit * f.speed.len
-      | none => onward
+      | some next => some ((next.pos - pos).unit * f.speed.len)
+      | none => some onward
+  | .circles =>
+    let glideTo (goal : Vec2) : Vec2 := (goal - pos).unit * min 30 (Vec2.dist goal pos)
+    [glideTo (s.aroundHero f), glideTo s.hero.pos].find? fun glide => s.standsClear f (pos + glide * (0.5 : Float)) && s.standsClear f (pos + glide)
 
 def Sight.soar (s : @& Sight names) (f : Body.Flying names) : Moved names :=
   let ahead := f.pos + f.speed
@@ -209,16 +223,20 @@ def Sight.soar (s : @& Sight names) (f : Body.Flying names) : Moved names :=
       landed := if struck then #[(.hero, { power := f.weight, push := .of (f.speed.unit * (4 : Float)) })] else #[] }
   | .blown =>
     let clash := f.clash met
-    { onward f.speed clash blocked with landed := clash.struck.map fun r => (Target.body r, f.blow) }
+    { onward f.speed clash blocked with landed := clash.struck.map fun r => (Target.body r, f.blow f.speed) }
   | .thrown =>
     let push := if isCliffAt ahead then cliffPush f.pos f.speed else pos - ahead
     let stuck := blocked || Vec2.dist pos f.pos < f.speed.len * 0.5
-    let (clash, stops) := match f.kind.route with
+    let (clash, stops) := match f.route with
       | .straight => (f.clash met, blocked)
       | .rolls => (f.clash met, stuck)
       | .returns => (f.clash met, stuck || f.caughtBy s.hero)
       | .bounces => (f.clash (met.extract 0 1), false)
-    { onward (s.steer f pos push clash.struck) clash stops with landed := clash.struck.map fun r => (Target.body r, f.blow) }
+      | .circles => (f.clash met, false)
+    let steered := s.steer f pos push clash.struck
+    let moved := onward (steered.getD f.speed) clash (stops || steered.isNone)
+    let burst : Option Blast := if (f.combo matches some .bomb) && f.kind ≠ .thing .barrel && !clash.struck.isEmpty then some { pos, reach := 80, power := 16 } else none
+    { moved with coming := moved.coming <|> burst, landed := (met.filter fun x => clash.struck.contains x.body).map fun x => (Target.body x.body, f.blow (if f.route matches .circles then s.hero.toward x.pos else f.speed)) }
 
 /-- 投げた時の道すじ -/
 structure Course where
@@ -230,7 +248,7 @@ structure Course where
   radius : Float
 
 def Sight.course (s : @& Sight names) (f : Body.Flying names) : Course :=
-  go f.left.val f #[]
+  go (if f.route matches .circles then 37 else f.left.val) f #[]
 where
   go : Nat → Body.Flying names → Array Vec2 → Course
     | 0, f, path => { path, goal := f.pos, radius := f.kind.radius }
@@ -238,11 +256,10 @@ where
       | { body := .flying f, .. } => go n f (path.push f.pos)
       | { thud, .. } => { path, goal := thud.getD f.pos, radius := f.kind.radius }
 
-def Battle.foresee (b : @& Battle) : Option Course := do
-  let g ← graspIn b.bodies
+def Battle.foresee (b : @& Battle) : Array Course :=
   let ground := b.ground
   let sight : Sight b.names := { clock := b.clock, hero := b.hero, bodies := b.bodies, ground }
-  return sight.course (g.held.launch b.hero (b.aiming.direction b.camera ground b.hero))
+  ((Hands.within b.bodies).launch b.hero (b.aiming.direction b.camera ground b.hero)).map fun l => sight.course l.flying
 
 def besideHero (hero : Hero) (kind : Kind) : Vec2 :=
   let step : Vec2 := hero.facing * ((hero.level.radius + kind.radius + 14) / 8)
