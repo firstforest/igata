@@ -21,6 +21,8 @@ machine Rival where
     goal : Vec2
   /-- 潜って休む -/
   state Resting
+  /-- 狙い撃つ -/
+  state Hunting has Timed
   /-- 始め -/
   entry wake : Choosing := {}
   /-- 行き先を決める -/
@@ -31,6 +33,16 @@ machine Rival where
     match arrived, h.tick with
     | false, some h => .heading h
     | _, _ => .choosing {}
+  /-- 撃ち返す -/
+  transition retaliate (_h : Heading) (left : Pos) : Hunting := { left }
+  /-- 狙い始める -/
+  transition hunt (_c : Choosing) (left : Pos) : Hunting := { left }
+  transition chase (h : Hunting) (sees : Bool) : /-- 狙い続ける -/ Hunting | /-- あきらめる -/ Choosing :=
+    match sees, h.tick with
+    | true, some h => .hunting h
+    | _, _ => .choosing {}
+  /-- 考え直す -/
+  transition forget (_r : Rival) : Choosing := {}
   transition recover (_r : Resting) (enough : Bool) : /-- 休み続ける -/ Resting | /-- 休み終わる -/ Choosing :=
     if enough then .choosing {} else .resting {}
 
@@ -64,9 +76,11 @@ structure Round where
 
 def Block.center (b : Block) : Vec2 := ⟨(b.x.val.fastFloat + 0.5) * blockSize, (b.y.val.fastFloat + 0.5) * blockSize⟩
 
+def Side.inward : Side → Vec2 | .mine => ⟨1, 0⟩ | .theirs => ⟨-1, 0⟩
+
 def Round.on (plan : Plan) : Round :=
   { clock := 0, canvas := .of plan, trigger := .released .rest, rival := .choosing .wake, drops := #[]
-    painters := .of fun side => .standing (.appear (plan.startOf side).center (match side with | .mine => ⟨1, 0⟩ | .theirs => ⟨-1, 0⟩)) }
+    painters := .of fun side => .standing (.appear (plan.startOf side).center side.inward) }
 
 def boardTop : Float := 60
 def Round.camera (r : @& Round) : Camera := { focus := r.canvas.area.center - ⟨0, boardTop / 2⟩ }
@@ -128,5 +142,8 @@ inductive Cue
   | shoot (side : Side)
   | splat (splats : Array Splat)
   | ripple (side : Side) (place : Vec2)
+  | smeared (side : Side)
+  | burst (side : Side) (place : Vec2)
+  | returned (side : Side)
   | result (verdict : Verdict)
 end Game

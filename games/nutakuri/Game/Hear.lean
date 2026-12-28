@@ -13,6 +13,12 @@ def hear : Cue → Sound
   | .splat _ => slide .sine 240 90 0.08 0.08 ++ slide .noise 1100 300 0.07 0.05
   | .ripple .theirs _ => []
   | .ripple .mine _ => slide .sine 190 260 0.05 0.03
+  | .smeared .mine => slide .square 300 170 0.07 0.06
+  | .smeared .theirs => slide .triangle 760 980 0.05 0.09
+  | .burst .mine _ => slide .sine 300 45 0.5 0.3 ++ slide .noise 1800 200 0.45 0.16
+  | .burst .theirs _ => slide .sine 220 60 0.3 0.24 ++ slide .noise 2600 400 0.3 0.12 ++ arpeggio .triangle [72, 76, 79, 84] 0.05 0.16 0.12
+  | .returned .mine => arpeggio .sine [60, 67, 72] 0.06 0.14 0.12
+  | .returned .theirs => []
   | .hurry => tone .triangle 880 0.08 0.09
   | .closed => slide .square 980 880 0.45 0.07
   | .result .won => arpeggio .triangle [60, 64, 67, 72, 76] 0.1 0.4 0.15

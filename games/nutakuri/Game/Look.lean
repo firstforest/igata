@@ -37,30 +37,48 @@ def drawDrop (d : Drop) : Draw Unit := do
   circle (d.pos - ⟨0, height⟩) 8.5 d.side.deep
   circle (d.pos - ⟨0, height + 1⟩) 7 d.side.color
 
-def drawPainter (side : Side) (p : Painter) (kicked : Bool) : Draw Unit :=
+def drawStain (side : Side) (body : Vec2) (stain : Stain) : Draw Unit := do
+  let marks : List (Float × Float × Float) := [(7, -5, 5), (-8, 3, 5.5), (2, 9, 5), (-5, -9, 4.5), (9, 5, 4.5), (0, 0, 7)]
+  let shown := (stain.share * (marks.length.fastFloat + 0.5)).toUInt32.toNat
+  for (x, y, size) in marks.take (if stain = .clean then 0 else shown + 1) do circle (body + ⟨x, y⟩) size side.other.color
+
+def drawPainter (side : Side) (p : Painter) (kicked smeared : Bool) : Draw Unit :=
   match p with
   | .standing s => do
     let body := s.pos - s.facing * (if kicked then 2.5 else 0 : Float)
     circle (s.pos + ⟨0, 5⟩) 15 (ink.fade 0.3)
     segment body (body + s.facing * (22 : Float)) 11 ink
     segment (body + s.facing * (6 : Float)) (body + s.facing * (20 : Float)) 6 paper
+    if smeared then circle body 19 side.other.deep
     circle body 15 ink
     circle body 12.5 paper
     circle body (3 + 8 * s.tank.share) side.color
     circle (body - ⟨3, 4⟩) 2.5 (paper.fade 0.8)
+    drawStain side body s.stain
   | .submerged s => do
     circle s.pos 15 (side.deep.fade 0.45)
     circle (s.pos - ⟨0, 2⟩) 11 (side.shine.fade 0.55)
     circle (s.pos + s.facing * (6 : Float) - ⟨0, 2⟩) 3 paper
+  | .burst _ => pure ()
+
+def drawBurst (side : Side) (place : Vec2) (age : Fin n) : Draw Unit := do
+  let t := age.val.fastFloat / n.fastFloat
+  let far := 130 * (1 - (1 - t) * (1 - t))
+  circle place far (paper.fade (0.9 * (1 - t))) 6
+  for k in [0:12] do
+    let angle := k.fastFloat * 0.5236 + 0.2
+    let p := place + Vec2.polar (far * (if k % 2 = 0 then 1 else 0.7)) angle
+    circle p (11 * (1 - t)) side.other.deep
+    circle (p - ⟨0, 2⟩) (9 * (1 - t)) side.other.color
 
 def drawRound (r : Round) (fx : Effects) : Draw Unit := do
-  let kicked (side : Side) : Bool := Id.run do
-    for (kicker, _) in fx.kick do if kicker = side then return true
+  let among {n : Nat} (trail : Trail n Side) (side : Side) : Bool := Id.run do
+    for (one, _) in trail do if one = side then return true
     return false
   let draw (diving : Bool) : Draw Unit := do
     for side in [Side.theirs, .mine] do
       let p := r.painters.get side
-      if (p matches .submerged _) = diving then drawPainter side p (kicked side)
+      if (p matches .submerged _) = diving then drawPainter side p (among fx.kick side) (among fx.smears side)
   through r.camera do
     drawInk r.canvas
     for ((side, place), age) in fx.ripples do posed (spread.during age .slowDown) place do circle place 15 side.shine 2.5
@@ -69,6 +87,7 @@ def drawRound (r : Round) (fx : Effects) : Draw Unit := do
     drawWalls atelier
     draw false
     for d in r.drops do drawDrop d
+    for ((side, place), age) in fx.bursts do drawBurst side place age
   rect .zero ⟨screenW, boardTop⟩ ink
 
 def drawTitleInk : Draw Unit := do

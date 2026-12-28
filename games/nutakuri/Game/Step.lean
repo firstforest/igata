@@ -5,18 +5,22 @@ open Igata
 
 variable [Tuning]
 
+def homeSize : Float := 60
+
 /-- 塗る -/
-stage soak (r : @& Round) (d : @& Decided) (s : @& Sprayed) (f : @& Flown) : Next :=
-  { round := { clock := r.clock + 1, canvas := r.canvas.soak (f.landed ++ f.dripped), painters := s.painters, trigger := d.trigger, rival := d.rival, drops := f.drops } }
+stage soak (r : @& Round) (d : @& Decided) (w : @& Walked) (f : @& Flown) (s : @& Smeared) : Next :=
+  let homes : Array Splat := w.returned.map fun side => { side, center := (atelier.startOf side).center, radius := homeSize }
+  { round := { clock := r.clock + 1, canvas := (r.canvas.soak (f.landed ++ f.dripped)).soak (s.bursts ++ homes), painters := s.painters, trigger := d.trigger, rival := d.rival, drops := f.drops } }
 
 /-- 知らせる -/
-stage signal (action : Action) (w : @& Walked) (s : @& Sprayed) (f : @& Flown) : Array Cue :=
+stage signal (action : Action) (w : @& Walked) (s : @& Sprayed) (f : @& Flown) (m : @& Smeared) : Array Cue :=
   let when (b : Bool) (cue : Cue) : Array Cue := if b then #[cue] else #[]
   w.crossing ++ s.shots.map (.shoot ·.side) ++ when (s.dry && action.spray matches some (.began _)) .dry ++ when (!f.landed.isEmpty) (.splat f.landed)
+    ++ (#[Side.mine, .theirs].filter fun side => f.hits.get side > 0).map .smeared ++ m.popped.map (fun p => .burst p.side p.place) ++ w.returned.map .returned
 
 /-- 1ステップ -/
 flow stepRound : Action → Round → Rand (Next × Array Cue) :=
-  decide → walk → spray → fly → soak → signal
+  decide → walk → spray → fly → suffer → soak → signal
 
 def roundSteps : Pos := ⟨seconds.nat * 60 + 1, Nat.succ_pos _⟩
 def hurrySteps : Nat := 600

@@ -10,10 +10,15 @@
 stateDiagram-v2
   Game_Painter_Standing : 立っている
   Game_Painter_Submerged : 潜っている
+  Game_Painter_Burst : はじけている
   [*] --> Game_Painter_Standing : 現れる
   Game_Painter_Standing --> Game_Painter_Standing : 撃つ
+  Game_Painter_Standing --> Game_Painter_Standing : インクを浴びる
+  Game_Painter_Standing --> Game_Painter_Burst : はじける
   Game_Painter_Standing --> Game_Painter_Submerged : 潜る
   Game_Painter_Submerged --> Game_Painter_Standing : 浮かぶ
+  Game_Painter_Burst --> Game_Painter_Burst : 戻るのを待つ
+  Game_Painter_Burst --> Game_Painter_Standing : 戻る
 ```
 
 ### 相手の考え(Rival)
@@ -23,11 +28,18 @@ stateDiagram-v2
   Game_Rival_Choosing : 行き先を選ぶ
   Game_Rival_Heading : 塗りに行く
   Game_Rival_Resting : 潜って休む
+  Game_Rival_Hunting : 狙い撃つ
+  Game_Rival : どの状態からでも
   [*] --> Game_Rival_Choosing : 始め
   Game_Rival_Choosing --> Game_Rival_Heading : 行き先を決める
   Game_Rival_Choosing --> Game_Rival_Resting : 休む
   Game_Rival_Heading --> Game_Rival_Heading : 進み続ける
   Game_Rival_Heading --> Game_Rival_Choosing : 選び直す
+  Game_Rival_Heading --> Game_Rival_Hunting : 撃ち返す
+  Game_Rival_Choosing --> Game_Rival_Hunting : 狙い始める
+  Game_Rival_Hunting --> Game_Rival_Hunting : 狙い続ける
+  Game_Rival_Hunting --> Game_Rival_Choosing : あきらめる
+  Game_Rival --> Game_Rival_Choosing : 考え直す
   Game_Rival_Resting --> Game_Rival_Resting : 休み続ける
   Game_Rival_Resting --> Game_Rival_Choosing : 休み終わる
 ```
@@ -76,10 +88,11 @@ stateDiagram-v2
 | 性質 | 持つ欄 | できること | 持っている物 |
 |---|---|---|---|
 | 位置を持つ(Located) | 位置: `Vec2` | そこへ移る<br>いまの場所からずらす | 飛んでいるインク<br>塗り手の立っている<br>塗り手の潜っている |
-| 残り時間を持つ(Timed) | 残り時間: `Pos` | 1ステップ進める | 場面の塗り合っている<br>場面の時間切れ<br>飛んでいるインク<br>相手の考えの塗りに行く |
+| 残り時間を持つ(Timed) | 残り時間: `Pos` | 1ステップ進める | 場面の塗り合っている<br>場面の時間切れ<br>飛んでいるインク<br>塗り手のはじけている<br>相手の考えの塗りに行く<br>相手の考えの狙い撃つ |
 | インクを持つ(Inked) | インクの残り: `Tank` | インクが戻る | 塗り手の立っている<br>塗り手の潜っている |
 | 向きを持つ(Facing) | 向き: `Vec2` | 向きを変える | 塗り手の立っている<br>塗り手の潜っている |
 | 次の1発を待つ(Reloading) | 次に撃てるまで: `Option Pos` | 構え直す | 塗り手の立っている<br>塗り手の潜っている |
+| 相手のインクを浴びる(Stained) | 浴びたインク: `Stain` | 洗い落とす | 塗り手の立っている<br>塗り手の潜っている |
 
 ## 段と規則
 
@@ -95,14 +108,18 @@ flowchart TD
   Game_walk["動く"] -- "Walked" --> Game_spray["撃つ"]
   start([始まり]) -- "Round" --> Game_fly["飛ぶ"]
   Game_spray["撃つ"] -- "Sprayed" --> Game_fly["飛ぶ"]
+  Game_spray["撃つ"] -- "Sprayed" --> Game_suffer["浴びる"]
+  Game_fly["飛ぶ"] -- "Flown" --> Game_suffer["浴びる"]
   start([始まり]) -- "Round" --> Game_soak["塗る"]
   Game_decide["決める"] -- "Decided" --> Game_soak["塗る"]
-  Game_spray["撃つ"] -- "Sprayed" --> Game_soak["塗る"]
+  Game_walk["動く"] -- "Walked" --> Game_soak["塗る"]
   Game_fly["飛ぶ"] -- "Flown" --> Game_soak["塗る"]
+  Game_suffer["浴びる"] -- "Smeared" --> Game_soak["塗る"]
   start([始まり]) -- "Action" --> Game_signal["知らせる"]
   Game_walk["動く"] -- "Walked" --> Game_signal["知らせる"]
   Game_spray["撃つ"] -- "Sprayed" --> Game_signal["知らせる"]
   Game_fly["飛ぶ"] -- "Flown" --> Game_signal["知らせる"]
+  Game_suffer["浴びる"] -- "Smeared" --> Game_signal["知らせる"]
   Game_soak["塗る"] -- "Next" --> finish([終わり])
   Game_signal["知らせる"] -- "Array Cue" --> finish([終わり])
 ```
@@ -130,11 +147,13 @@ classDiagram
   class Game_Cell["升"]
   class Game_Painter_Standing["立っている"]
   class Game_Painter_Submerged["潜っている"]
+  class Game_Painter_Burst["はじけている"]
   class Game_Trigger_Released["離している"]
   class Game_Trigger_Pulled["引いている"]
   class Game_Rival_Choosing["行き先を選ぶ"]
   class Game_Rival_Heading["塗りに行く"]
   class Game_Rival_Resting["潜って休む"]
+  class Game_Rival_Hunting["狙い撃つ"]
   Game_World *-- "1" Game_Phase : 場面
   Game_World *-- "1" Game_Effects : 演出
   Game_Phase *-- "1" Game_Phase_Title
@@ -142,7 +161,7 @@ classDiagram
   Game_Phase *-- "1" Game_Phase_Closing
   Game_Phase *-- "1" Game_Phase_Over
   Game_Effects *-- "*" Game_Ring : 着弾の輪
-  Game_Effects *-- "*" Game_Side : 波紋、撃った反動
+  Game_Effects *-- "*" Game_Side : 波紋、はじけた跡、浴びた光、撃った反動
   Game_Phase_Playing *-- "1" Game_Round : 塗り合い
   Game_Phase_Closing *-- "1" Game_Round : 最後の様子
   Game_Phase_Over *-- "1" Game_Round : 最後の様子
@@ -155,11 +174,13 @@ classDiagram
   Game_Canvas *-- "1" Game_Cell : 升目
   Game_Painter *-- "1" Game_Painter_Standing
   Game_Painter *-- "1" Game_Painter_Submerged
+  Game_Painter *-- "1" Game_Painter_Burst
   Game_Trigger *-- "1" Game_Trigger_Released
   Game_Trigger *-- "1" Game_Trigger_Pulled
   Game_Rival *-- "1" Game_Rival_Choosing
   Game_Rival *-- "1" Game_Rival_Heading
   Game_Rival *-- "1" Game_Rival_Resting
+  Game_Rival *-- "1" Game_Rival_Hunting
   Game_Drop *-- "1" Game_Side : 陣営
   Game_Cell *-- "0..1" Game_Side
 ```
@@ -181,6 +202,8 @@ classDiagram
 
 - 着弾の輪: `Trail 14 Ring`
 - 波紋: `Trail 26 (Side × Vec2)`
+- はじけた跡: `Trail 34 (Side × Vec2)`
+- 浴びた光: `Trail 5 Side`
 - 撃った反動: `Trail 4 Side`
 
 ### 題名(Title)
@@ -233,6 +256,7 @@ classDiagram
 
 - 立っている
 - 潜っている
+- はじけている
 
 ### 引き金(Trigger)
 
@@ -244,6 +268,7 @@ classDiagram
 - 行き先を選ぶ
 - 塗りに行く
 - 潜って休む
+- 狙い撃つ
 
 ### 飛んでいるインク(Drop)
 
@@ -259,11 +284,15 @@ classDiagram
 
 ### 立っている(Standing)
 
-- 性質: 位置を持つ、インクを持つ、向きを持つ、次の1発を待つ
+- 性質: 位置を持つ、インクを持つ、向きを持つ、次の1発を待つ、相手のインクを浴びる
 
 ### 潜っている(Submerged)
 
-- 性質: 位置を持つ、インクを持つ、向きを持つ、次の1発を待つ
+- 性質: 位置を持つ、インクを持つ、向きを持つ、次の1発を待つ、相手のインクを浴びる
+
+### はじけている(Burst)
+
+- 性質: 残り時間を持つ
 
 ### 離している(Released)
 
@@ -285,3 +314,7 @@ classDiagram
 ### 潜って休む(Resting)
 
 - (中身なし)
+
+### 狙い撃つ(Hunting)
+
+- 性質: 残り時間を持つ

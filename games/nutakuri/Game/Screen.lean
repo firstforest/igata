@@ -33,7 +33,8 @@ def Phase.Title.screen (_t : Phase.Title) : Ui StartAct Unit :=
       text "時間が切れた時、広く塗っていた方が勝ち" 20 paper
       picture ⟨10, 8⟩ fun _ => pure ()
       text "歩く: WASD、矢印　　撃つ: 左ボタン　　潜る: Space、Shift" 18 (paper.fade 0.8)
-      text "自分の色に潜ると、速く動けて、インクが戻る" 18 (paper.fade 0.8)
+      text "自分の色に潜ると、速く動けて、インクが戻り、浴びたインクも落ちる" 18 (paper.fade 0.8)
+      text "インクを浴びせ続けると、相手がはじけて、まわりが自分の色になる" 18 (paper.fade 0.8)
       picture ⟨10, 8⟩ fun _ => pure ()
       text "Enterか、クリックではじめる" 20 accent
 
@@ -41,7 +42,7 @@ inductive PlayAct | again
 
 def board (r : Round) (steps : Nat) : Pinned Act Unit := do
   let tally := r.canvas.tally
-  let tank := r.painters.mine.tank.share
+  let tank := match r.painters.mine.body? with | some b => b.tank.share | none => 0
   let seconds := (steps + 59) / 60
   pinned .topLeft (margin := 12) do
     row (gap := 12) do
@@ -57,6 +58,12 @@ def board (r : Round) (steps : Nat) : Pinned Act Unit := do
 
 def Phase.Playing.screen (p : Phase.Playing) : Pinned PlayAct Unit := do
   board p.round p.left.val
+  if let .burst b := p.round.painters.mine then
+    pinned .bottom (margin := 66) do
+      picture ⟨300, 48⟩ fun center => do
+        Draw.box center ⟨300, 48⟩ theirsInk 16
+        Draw.box center ⟨296, 44⟩ ink 14
+        Draw.text s!"はじけた！ あと{(b.left.val + 59) / 60}秒で戻る" center 18 paper
   pinned .topRight (margin := 12) do
     shortcut .again .again do
       frame ⟨150, 36⟩ (fill := wallSide) (edge := wallTop) (round := 10) do text s!"はじめから {Shortcuts.key Action.Press.again}" 15 paper
