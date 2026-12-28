@@ -207,6 +207,9 @@ machine Body (bodies : Array Nat) where
       | .thing thing => .lying { pos := f.pos, thing, health := f.health, origin := f.origin }
 
 def Body.held? : Body bodies → Option (Body.Held bodies) | .held h => some h | _ => none
+def Body.isBlownDragon : Body bodies → Bool
+  | .flying f => (f.flight matches .blown) && f.kind = .foe .dragon
+  | _ => false
 def Body.origin : Body bodies → Origin
   | .prowling p => p.origin | .lying l => l.origin | .held h => h.origin | .flying f => f.origin | .broken b => b.wreck.origin
 def Body.seed (body : Body bodies) : Option SeedId := body.origin.seed?

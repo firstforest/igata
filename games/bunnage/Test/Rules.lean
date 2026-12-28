@@ -36,6 +36,8 @@ def laws : Array Law := #[
       for p in positions b do
         expect p.x.isFinite && p.y.isFinite
         expect !isCliffAt p },
+  { name := "ドラゴンにとどめを刺した瞬間に、勝ちが決まる"
+    holds _ after _ := do if let .playing p := after.phase then expect !(p.battle.bodies.any Body.isBlownDragon) },
   { name := "同じ所から生えた体は、2つない"
     holds before after _ := during before after fun a b => do
       if b.clock % 30 = 0 && b.nextName > a.nextName || b.clock % 300 = 0 then
@@ -346,6 +348,20 @@ def scenarios : Array Scenario := #[
     script := do
       press
       expect !(← holding) },
+  { name := "群れは、見えている所には現れも消えもしない"
+    start := { field with phase := .playing (Phase.Title.boot.begin (.with (.atLevel (levelOf 2) (land.tiles.center { land.start with x := ⟨2, by decide⟩ })) #[] .surging)) }
+    script := do
+      let mut before : Array Nat := #[]
+      for _ in [0:400] do
+        let camera := (← battle).camera
+        let past := before
+        hold [.walk .down] 1
+        let b ← battle
+        let fresh := b.bodies.foldRef #[] fun all r body => match body with
+          | .prowling p => if !past.contains r.name && camera.sees p.pos 0 then all.push r.name else all
+          | _ => all
+        if !past.isEmpty then expect fresh.isEmpty
+        before := b.names },
   { name := "10体倒すごとに、体力が1戻る"
     start := fieldOf (wounded (levelOf 4) 5) (#[thing .boulder 50 0] ++ (Array.range 10).map fun i => foe .slime (170 + 14 * i.fastFloat) 0)
     script := do

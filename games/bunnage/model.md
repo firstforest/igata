@@ -111,6 +111,7 @@ flowchart TD
   Game_survey["見回す"] -- "Ground" --> Game_move["動く"]
   Game_handle["掴む、投げる"] -- "Handled" --> Game_move["動く"]
   Game_move["動く"] -- "Scene" --> Game_strike["当てる"]
+  start([始まり]) -- "Battle" --> Game_suffer["受ける"]
   Game_move["動く"] -- "Scene" --> Game_suffer["受ける"]
   Game_strike["当てる"] -- "Blows" --> Game_suffer["受ける"]
   start([始まり]) -- "Battle" --> Game_surge["押し寄せる"]

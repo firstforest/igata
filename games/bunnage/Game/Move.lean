@@ -47,7 +47,8 @@ def Sight.think (s : @& Sight names) (r : Ref names) (p : Body.Prowling names) :
   | .chase c =>
     if gap > p.sight * 1.7 then .idle c.lose
     else if c.calm > 0 then .chase c.wait
-    else match if s.awaitsTurn r p then none else s.blowOf p.species gap with
+    else if s.awaitsTurn r p then .chase c
+    else match s.blowOf p.species gap with
       | some (blow, left) => .windup (c.ready blow aim left)
       | none => if p.species = .goblin && gap > 90 then
           match s.stoneFor p with | some stone => .fetch (c.spot stone) | none => .chase c

@@ -14,15 +14,16 @@ def Body.suffer (body : Body names) (hit : Hit) : Body names :=
   | .lying l => if l.thing = .barrel && hit.power > 0 then .broken l.shatter else .lying l
   | body => body
 
-def Hero.outruns (h : Hero) (p : Vec2) : Bool :=
-  let gap := Vec2.dist h.pos p
-  gap > h.level.outskirts + 260 || (gap > h.level.outskirts && regionAt p ≠ regionAt h.pos)
+def Battle.unseen (b : Battle) (p : Vec2) : Bool := !b.camera.sees p 60
+
+def Battle.leavesBehind (b : Battle) (p : Vec2) : Bool :=
+  b.unseen p && (Vec2.dist b.hero.pos p > b.hero.level.outskirts + 500 || regionAt p ≠ regionAt b.hero.pos)
 
 /-- 受ける -/
-stage suffer (s : @& Scene names) (blows : @& Blows names) : Toll names where
+stage suffer (b : @& Battle) (s : @& Scene b.names) (blows : @& Blows b.names) : Toll b.names where
   bodies := s.bodies.sift fun r body => match body.suffer (blows.bodies.get r) with
     | .broken b => .leave (.wrecked b.wreck)
-    | .prowling p => if p.origin.isHorde && s.hero.outruns p.pos then .leave .strayed else .stay (.prowling p)
+    | .prowling p => if p.origin.isHorde && b.leavesBehind p.pos then .leave .strayed else .stay (.prowling p)
     | body => .stay body
   hero := s.hero.suffer blows.hero
   blows := s.bodies.foldRef (init := #[]) fun all r body => match body with
@@ -71,17 +72,20 @@ def crowding (hero : Hero) (region : Region) : Nat :=
   let most := horde.nat * (hero.level.val + 1) / (topLevel + 1)
   if region = .nest then most / 2 else most
 
+def outskirtsFrom (level : Level) : Array Float := #[0, 180, 360].map (level.outskirts + ·)
+
 /-- 押し寄せる -/
 stage surge (b : @& Battle) (s : @& Scene b.names) (toll : @& Toll b.names) : Surge :=
   let region := regionAt s.hero.pos
   let present := (toll.bodies.kept.filterMap fun | .prowling p => if p.origin.isHorde && regionAt p.pos = region then some () else none | _ => none).size
   if b.tide matches .still || b.clock % 8 ≠ 0 || present ≥ crowding s.hero region then { plants := #[] } else
-    let center := s.hero.pos + Vec2.polar s.hero.level.outskirts ((b.clock / 8).fastFloat * 2.4)
+    let way := Vec2.polar 1 ((b.clock / 8).fastFloat * 2.4)
+    let center := s.hero.pos + way * ((outskirtsFrom s.hero.level).find? (fun far => b.unseen (s.hero.pos + way * far))).getD s.hero.level.outskirts
     { plants := (Array.range 8).filterMap fun k =>
         let species := region.throng (b.nextName + k)
         let spot := center + Vec2.polar (26 * k.fastFloat.sqrt) (k.fastFloat * 2.4)
         let pos := stayingOut species.radius spot spot
-        if !isCliffAt pos && regionAt pos = region then some { pos, kind := .foe species, origin := .horde } else none }
+        if b.unseen pos && !isCliffAt pos && regionAt pos = region then some { pos, kind := .foe species, origin := .horde } else none }
 
 /-- 入れ替わる -/
 stage turnOver (b : @& Battle) (h : @& Handled b.names) (s : @& Scene b.names) (toll : Toll b.names) (surge : Surge) : Settled :=
