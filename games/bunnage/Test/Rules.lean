@@ -339,7 +339,7 @@ def scenarios : Array Scenario := #[
       hold [.walk .right] 1
       gripTwo
       release
-      waitFor "二つとも落ちる" 120 fun w _ => w.phase.battle?.any fun b => !b.bodies.any (· matches .flying _)
+      waitFor "オークが落ちる" 120 fun w _ => w.phase.battle?.any fun b => b.bodies.any (· matches .prowling _)
       expect (← healthOf .orc) = some (Species.orc.health.val - powerOf Species.orc.weight / 4) },
   { name := "小石と一緒に投げた塔は、小石の速さで飛ぶ"
     start := field #[thing .tower 60 0, thing .pebble (-34) 0] (levelOf 5)

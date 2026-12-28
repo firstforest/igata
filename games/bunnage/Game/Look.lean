@@ -341,10 +341,11 @@ structure Tag where
   size : Float
   color : Color
 
-def drawTags (tags : List Tag) (x bottom ceiling : Float) : Draw Unit := do
-  let top := max (ceiling + 28) (bottom - 26 * tags.length.fastFloat + 13)
+def drawTags (tags : List Tag) (hero : Hero) (bottom ceiling : Float) : Draw Unit := do
+  let above := bottom - 26 * tags.length.fastFloat + 13
+  let top := if above > ceiling + 78 then above else hero.pos.y + hero.level.radius + 26
   for (tag, k) in tags.zipIdx do
-    let p : Vec2 := ⟨x, top + 26 * k.fastFloat⟩
+    let p : Vec2 := ⟨hero.pos.x, top + 26 * k.fastFloat⟩
     box p ⟨tag.size * (tag.words.length.fastFloat + 1.2), tag.size + 9⟩ (ink.fade 0.7) (tag.size / 2 + 4)
     text tag.words p tag.size tag.color
 
@@ -356,11 +357,11 @@ def drawHands (hands : Hands names) (hero : Hero) (clock : Nat) (courses : Array
   | .empty => pure ()
   | .one g =>
     drawHeld g.held hero clock ceiling (wastes 0 g) 0
-    drawTags (warning (wastes 0 g)) hero.pos.x (above g) ceiling
+    drawTags (warning (wastes 0 g)) hero (above g) ceiling
   | .two a b =>
     drawHeld a.held hero clock ceiling (wastes 0 a) (-a.kind.radius - 3)
     drawHeld b.held hero clock ceiling (wastes 1 b) (b.kind.radius + 3)
-    drawTags ({ words := (Combo.of a.kind b.kind 0).called, size := 18, color := sun } :: warning (wastes 0 a || wastes 1 b)) hero.pos.x (min (above a) (above b)) ceiling
+    drawTags ({ words := (Combo.of a.kind b.kind 0).called, size := 18, color := sun } :: warning (wastes 0 a || wastes 1 b)) hero (min (above a) (above b)) ceiling
 
 def drawAim (b : Battle) (fx : Effects) (courses : Array Course) : Draw Unit := do
   through (b.shaken fx) do for course in courses do drawCourse course
