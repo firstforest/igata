@@ -401,7 +401,7 @@ def drawBattle (b : Battle) (fx : Effects) (courses : Array Course := #[]) : Dra
       if hands matches .empty then for s in ground.graspable b.hero do circle s.pos (s.radius + 7) (paper.fade 0.35) 2
       match ground.choose b.hero .button none with
       | some (.body s) => if s.weight ≤ b.hero.level.val then circle s.pos (s.radius + 7) (paper.fade 0.75) 3
-      | some (.wall u) => drawUprootable b.terrain u.wall 0.2
+      | some (.wall u) => drawUprootable b.terrain u.wall (if b.aiming.mouse.isSome then 0.25 else 0.5)
       | none => pure ()
       if let some (.wall u) := (b.aiming.mouse.map eye.toWorld).bind fun place => ground.choose b.hero .mouse (some place) then drawUprootable b.terrain u.wall 0.6
     let flash := fx.flash.lit b.names
