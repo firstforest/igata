@@ -118,6 +118,18 @@ abbrev SeedId := Fin land.seeds.size
 def SeedId.seed (id : SeedId) : Seed := land.seeds[id]
 def SeedId.regrowth (id : SeedId) : Option Pos := if id.seed.gate then none else id.seed.kind.regrowth
 
+/-- 出どころ -/
+inductive Origin
+  /-- 地図の決まった所 -/
+  | seed (id : SeedId)
+  /-- 壊れた物から -/
+  | loose
+  /-- 押し寄せる群れ -/
+  | horde
+
+def Origin.seed? : Origin → Option SeedId | .seed id => some id | _ => none
+def Origin.isHorde (o : Origin) : Bool := o matches .horde
+
 /-- 場所 -/
 inductive Region
   /-- 野原 -/
@@ -130,11 +142,26 @@ inductive Region
   | waste
   /-- 巣 -/
   | nest
+deriving DecidableEq
 
 def Spot.region (s : Spot) : Region :=
   if s.x.val < 30 then .field
   else if s.x.val < 55 then if s.y.val < 22 then .forest else .village
   else if s.y.val < 22 then .nest else .waste
+
+def regionAt (p : Vec2) : Region := Spot.region (land.tiles.under p)
+
+def openSpots : Array Spot := Spot.all.toArray.filter fun (s : Spot) => !land.tiles[s].isCliff
+def Region.spots (r : Region) : Array Spot := openSpots.filter (Spot.region · = r)
+
+def Region.throng (r : Region) (n : Nat) : Species :=
+  let k := n % 20
+  match r with
+  | .field => if k < 2 then .goblin else .slime
+  | .forest => if k < 1 then .orc else if k < 9 then .goblin else .slime
+  | .village => if k < 1 then .golem else if k < 5 then .orc else if k < 14 then .goblin else .slime
+  | .waste => if k < 2 then .golem else if k < 8 then .orc else if k < 14 then .goblin else .slime
+  | .nest => if k < 2 then .orc else if k < 9 then .goblin else .slime
 
 def isCliffAt (p : Vec2) : Bool := (land.tiles.at p).isCliff
 
