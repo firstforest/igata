@@ -124,11 +124,11 @@ def Kind.sweep : Kind → Float
   | .thing .tower => 52
   | kind => kind.radius + 10
 
-def Body.Flying.blow (f : Body.Flying names) : Hit :=
+def Body.Flying.blow (f : Body.Flying names) (way : Vec2) : Hit :=
   let force := match f.kind with | .thing .rock => 15 | _ => 5 + 2 * f.weight.fastFloat
   match f.flight with
-  | .blown => { power := powerOf f.weight / 2, push := .of (f.speed.unit * (8 : Float)) }
-  | _ => { power := powerOf f.weight, push := .of (f.speed.unit * force) }
+  | .blown => { power := powerOf f.weight / 2, push := .of (way.unit * (8 : Float)) }
+  | _ => { power := powerOf f.weight, push := .of (way.unit * force) }
 
 def tooTallFor (f : Body.Flying names) (at_ : Vec2) (s : Stander names) : Bool :=
   !s.isFoe && s.weight ≥ 3 && s.weight > f.weight && (s.pos - at_).x * f.speed.x + (s.pos - at_).y * f.speed.y > 0
@@ -223,7 +223,7 @@ def Sight.soar (s : @& Sight names) (f : Body.Flying names) : Moved names :=
       landed := if struck then #[(.hero, { power := f.weight, push := .of (f.speed.unit * (4 : Float)) })] else #[] }
   | .blown =>
     let clash := f.clash met
-    { onward f.speed clash blocked with landed := clash.struck.map fun r => (Target.body r, f.blow) }
+    { onward f.speed clash blocked with landed := clash.struck.map fun r => (Target.body r, f.blow f.speed) }
   | .thrown =>
     let push := if isCliffAt ahead then cliffPush f.pos f.speed else pos - ahead
     let stuck := blocked || Vec2.dist pos f.pos < f.speed.len * 0.5
@@ -236,7 +236,7 @@ def Sight.soar (s : @& Sight names) (f : Body.Flying names) : Moved names :=
     let steered := s.steer f pos push clash.struck
     let moved := onward (steered.getD f.speed) clash (stops || steered.isNone)
     let burst : Option Blast := if (f.combo matches some .bomb) && f.kind ≠ .thing .barrel && !clash.struck.isEmpty then some { pos, reach := 80, power := 16 } else none
-    { moved with coming := moved.coming <|> burst, landed := clash.struck.map fun r => (Target.body r, f.blow) }
+    { moved with coming := moved.coming <|> burst, landed := (met.filter fun x => clash.struck.contains x.body).map fun x => (Target.body x.body, f.blow (if f.route matches .circles then x.pos - s.hero.pos else f.speed)) }
 
 /-- 投げた時の道すじ -/
 structure Course where
