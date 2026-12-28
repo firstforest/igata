@@ -113,6 +113,10 @@ def shownEarly : Species → Nat | .orc | .golem => 1 | .slime | .goblin | .drag
 
 def hordeOf (b : Battle) : Nat := (b.bodies.filterMap fun | .prowling p => if p.origin.isHorde then some () else none | _ => none).size
 
+def seenWide (spot : Spot) : World :=
+  let battle := Battle.with (Hero.atLevel (levelOf 1) (land.tiles.center spot)) #[] .surging
+  { field with phase := .playing (Phase.Title.boot.begin { battle with eye := { battle.eye with zoom := 0.4 } }) }
+
 def scenarios : Array Scenario := #[
   { name := "行ける場所は、レベルが足りた時だけ広がる"
     start := field
@@ -360,14 +364,16 @@ def scenarios : Array Scenario := #[
           | _ => all
         if !past.isEmpty then expect fresh.isEmpty
         before := b.names },
-  { name := "場所がすべて見えていても、群れは来る"
-    start :=
-      let hero := Hero.atLevel (levelOf 2) (land.tiles.center { x := ⟨42, by decide⟩, y := ⟨11, by decide⟩ })
-      let battle := Battle.with hero #[] .surging
-      { field with phase := .playing (Phase.Title.boot.begin { battle with eye := { battle.eye with zoom := 0.4 } }) }
+  { name := "場所がすべて見えていても、群れは来て居続ける"
+    start := seenWide { x := ⟨42, by decide⟩, y := ⟨11, by decide⟩ }
     script := do
-      wait 1
-      expect hordeOf (← battle) > 0 },
+      wait 20
+      expect hordeOf (← battle) > 8 },
+  { name := "見えない所が遠くても、群れは来て居続ける"
+    start := seenWide { x := ⟨24, by decide⟩, y := ⟨2, by decide⟩ }
+    script := do
+      wait 20
+      expect hordeOf (← battle) > 8 },
   { name := "倒した数は、吹き飛んでいる間も数える"
     start := field #[thing .pebble 20 0, foe .slime 120 0]
     script := do
@@ -401,6 +407,12 @@ def scenarios : Array Scenario := #[
       wait 60
       expect (← world).phase matches .over _
       expect ((← world).kept.records.of? land.mark).isSome },
+  { name := "同時に足踏みされても、一体の分だけ受ける"
+    start := field #[foe .golem 95 0, foe .golem (-95) 0, foe .golem 0 95, foe .golem 0 (-95)]
+    script := do
+      let before := (← battle).hero.health.now.val
+      waitFor "揃って足踏みする" 200 fun _ cues => cues.any fun | .stomp places => places.size > 1 | _ => false
+      expect (← battle).hero.health.now.val + Species.golem.bite = before },
   { name := "体力が無くなると負けて、題名へ戻る"
     start := field ((Array.range 6).map fun i => foe .golem (60 + i.fastFloat) 0)
     script := do

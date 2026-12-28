@@ -74,9 +74,8 @@ def crowding (hero : Hero) (region : Region) : Nat :=
 
 def Battle.burrows (b : Battle) (region : Region) : Array Vec2 :=
   let all := region.spots.map land.tiles.center
-  let hidden := all.filter b.unseen
-  let near := hidden.filter fun p => Vec2.dist p b.hero.pos < b.hero.level.outskirts + 400
-  if !near.isEmpty then near else if !hidden.isEmpty then hidden else all.filter fun p => Vec2.dist p b.hero.pos > 260
+  let hidden := all.filter fun p => b.unseen p && Vec2.dist p b.hero.pos < b.hero.level.outskirts + 400
+  if !hidden.isEmpty then hidden else all.filter fun p => !b.unseen p && Vec2.dist p b.hero.pos > 260
 
 /-- 押し寄せる -/
 stage surge (b : @& Battle) (s : @& Scene b.names) (toll : @& Toll b.names) : Surge :=
