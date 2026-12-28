@@ -85,8 +85,8 @@ stateDiagram-v2
 | 操作 | 受け取る値 | 入力 |
 |---|---|---|
 | 歩く(walk) | `Vec2` | 矢印<br>WASD<br>指でずらす |
-| 掴む、投げる(grab) | `Bool` | Space<br>Z<br>K<br>右側にふれる |
-| 掴む、カーソルへ投げる(click) | `Option Aimed` | 左クリック |
+| 掴んでいる、離して投げる(grab) | `Option Holding` | Space<br>Z<br>K<br>右側にふれる |
+| 掴んでいる、離してカーソルへ投げる(click) | `Option Aimed` | 左クリック |
 | 狙う(mouse) | `Option OnScreen` | マウス |
 | 配色を変える(repaint) | `Bool` | C |
 
@@ -106,12 +106,12 @@ stateDiagram-v2
 ```mermaid
 flowchart TD
   start([始まり]) -- "Battle" --> Game_survey["見回す"]
-  start([始まり]) -- "Action" --> Game_handle["掴む、投げる"]
-  start([始まり]) -- "Battle" --> Game_handle["掴む、投げる"]
-  Game_survey["見回す"] -- "Ground" --> Game_handle["掴む、投げる"]
+  start([始まり]) -- "Action" --> Game_handle["掴む、離して投げる"]
+  start([始まり]) -- "Battle" --> Game_handle["掴む、離して投げる"]
+  Game_survey["見回す"] -- "Ground" --> Game_handle["掴む、離して投げる"]
   start([始まり]) -- "Battle" --> Game_move["動く"]
   Game_survey["見回す"] -- "Ground" --> Game_move["動く"]
-  Game_handle["掴む、投げる"] -- "Handled" --> Game_move["動く"]
+  Game_handle["掴む、離して投げる"] -- "Handled" --> Game_move["動く"]
   Game_move["動く"] -- "Scene" --> Game_strike["当てる"]
   start([始まり]) -- "Battle" --> Game_suffer["受ける"]
   Game_move["動く"] -- "Scene" --> Game_suffer["受ける"]
@@ -120,13 +120,13 @@ flowchart TD
   Game_move["動く"] -- "Scene" --> Game_surge["押し寄せる"]
   Game_suffer["受ける"] -- "Toll" --> Game_surge["押し寄せる"]
   start([始まり]) -- "Battle" --> Game_turnOver["入れ替わる"]
-  Game_handle["掴む、投げる"] -- "Handled" --> Game_turnOver["入れ替わる"]
+  Game_handle["掴む、離して投げる"] -- "Handled" --> Game_turnOver["入れ替わる"]
   Game_move["動く"] -- "Scene" --> Game_turnOver["入れ替わる"]
   Game_suffer["受ける"] -- "Toll" --> Game_turnOver["入れ替わる"]
   Game_surge["押し寄せる"] -- "Surge" --> Game_turnOver["入れ替わる"]
   Game_suffer["受ける"] -- "Toll" --> Game_judge["決着を見る"]
   Game_turnOver["入れ替わる"] -- "Settled" --> Game_judge["決着を見る"]
-  Game_handle["掴む、投げる"] -- "Handled" --> Game_signal["知らせる"]
+  Game_handle["掴む、離して投げる"] -- "Handled" --> Game_signal["知らせる"]
   Game_move["動く"] -- "Scene" --> Game_signal["知らせる"]
   Game_suffer["受ける"] -- "Toll" --> Game_signal["知らせる"]
   Game_turnOver["入れ替わる"] -- "Settled" --> Game_signal["知らせる"]
@@ -172,6 +172,7 @@ classDiagram
   class Game_Body["体"]
   class Game_Sprout["生え直しを待つ所"]
   class Game_Aiming["投げる狙い"]
+  class Game_Pull["掴もうとした押し方"]
   class Game_Tide["群れの様子"]
   class Game_Species["敵"]
   class Game_Thing["物"]
@@ -185,6 +186,7 @@ classDiagram
   class Game_Mind["敵の考え"]
   class Game_Cargo["手の中の物"]
   class Game_Load["掴めた重さ"]
+  class Game_Trigger["離すと投げる操作"]
   class Game_Flight["飛び方"]
   class Game_Mind_Idle["うろつく"]
   class Game_Mind_Chase["追う"]
@@ -218,6 +220,7 @@ classDiagram
   Game_Battle *-- "*" Game_Sprout : 生え直し
   Game_Battle *-- "*" Game_Blast : 起きる爆発
   Game_Battle *-- "1" Game_Aiming : 狙い
+  Game_Battle *-- "0..1" Game_Pull : 投げた次に掴む押し方
   Game_Battle *-- "1" Game_Tide : 群れ
   Game_Kind *-- "1" Game_Species
   Game_Kind *-- "1" Game_Thing
@@ -240,6 +243,7 @@ classDiagram
   Game_Body_Held *-- "1" Game_Health : 体力
   Game_Body_Held *-- "1" Game_Cargo : 中身
   Game_Body_Held *-- "1" Game_Load : 掴めた重さ
+  Game_Body_Held *-- "1" Game_Trigger : 離すと投げる操作
   Game_Body_Held *-- "1" Game_Origin : 出どころ
   Game_Body_Flying *-- "1" Game_Health : 体力
   Game_Body_Flying *-- "1" Game_Kind : 種類
@@ -357,6 +361,7 @@ classDiagram
 - 起きる爆発: `Array Blast`
 - 見ている所: `Camera`
 - 狙い: `Aiming`
+- 投げた次に掴む押し方: `Option Pull`
 - 群れ: `Tide`
 - 倒した数: `Nat`
 - 次の通し番号: `Nat`
@@ -402,6 +407,11 @@ classDiagram
 
 - 向いている方
 - カーソルの方
+
+### 掴もうとした押し方(Pull)
+
+- キーか指
+- 指した場所
 
 ### 群れの様子(Tide)
 
@@ -457,6 +467,7 @@ classDiagram
 - 性質: 体力を持つ
 - 中身: `Cargo`
 - 掴めた重さ: `Load`
+- 離すと投げる操作: `Trigger`
 - 出どころ: `Origin`
 
 ### 飛んでいる(Flying)
@@ -492,6 +503,11 @@ classDiagram
 - 重さ: `Nat`
 - 掴んだ時のレベル: `Level`
 - 条件: 重さがレベル以下: `weight ≤ grip.val`
+
+### 離すと投げる操作(Trigger)
+
+- キーか指
+- マウス
 
 ### 飛び方(Flight)
 

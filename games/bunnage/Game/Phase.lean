@@ -63,6 +63,8 @@ structure Battle where
   eye : Camera
   /-- 狙い -/
   aiming : Aiming
+  /-- 投げた次に掴む押し方 -/
+  awaiting : Option Pull
   /-- 群れ -/
   tide : Tide
   /-- 倒した数 -/
@@ -73,7 +75,7 @@ structure Battle where
 def Battle.felled (b : Battle) : Nat := b.toppled + (b.bodies.filterMap fun body => if body.isBlown then some () else none).size
 
 def Battle.with (hero : Hero) (plants : Array Plant) (tide : Tide := .still) : Battle :=
-  { clock := 0, hero, names := .range plants.size, bodies := (Crowd.numbered plants).map (·.body), sprouts := #[], blasts := #[], eye := hero.watched, aiming := .ahead none, tide, toppled := 0, nextName := plants.size }
+  { clock := 0, hero, names := .range plants.size, bodies := (Crowd.numbered plants).map (·.body), sprouts := #[], blasts := #[], eye := hero.watched, aiming := .ahead none, awaiting := none, tide, toppled := 0, nextName := plants.size }
 
 /-- 勝ち負け -/
 inductive Verdict
