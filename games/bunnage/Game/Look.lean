@@ -387,8 +387,8 @@ def drawAim (b : Battle) (fx : Effects) (courses : Array Course) : Draw Unit := 
     edged place.vec 12 3
     edged place.vec 2.5
 
-def drawUprootable (terrain : @& Terrain) (w : Wall) : Draw Unit := do
-  for s in w.heart :: w.beside do box (terrain.tiles.center s) ⟨36, 36⟩ (paper.fade 0.5) 8
+def drawUprootable (terrain : @& Terrain) (w : Wall) (strength : Float) : Draw Unit := do
+  for s in w.heart :: w.beside do box (terrain.tiles.center s) ⟨36, 36⟩ (paper.fade strength) 8
 
 def drawBattle (b : Battle) (fx : Effects) (courses : Array Course := #[]) : Draw Unit := do
   let eye := b.shaken fx
@@ -399,12 +399,11 @@ def drawBattle (b : Battle) (fx : Effects) (courses : Array Course := #[]) : Dra
     unless hands matches .two .. do
       let ground := b.ground
       if hands matches .empty then for s in ground.graspable b.hero do circle s.pos (s.radius + 7) (paper.fade 0.35) 2
-      let byKey := ground.choose b.hero .button none (b.aiming.gaze b.camera b.hero)
-      if let some (.body s) := byKey then if s.weight ≤ b.hero.level.val then circle s.pos (s.radius + 7) (paper.fade 0.75) 3
-      let marked := match b.aiming with
-        | .ahead _ => byKey
-        | .cursor place => let spot := b.camera.toWorld place; ground.choose b.hero .mouse (some spot) spot
-      if let some (.wall u) := marked then drawUprootable b.terrain u.wall
+      match ground.choose b.hero .button none with
+      | some (.body s) => if s.weight ≤ b.hero.level.val then circle s.pos (s.radius + 7) (paper.fade 0.75) 3
+      | some (.wall u) => drawUprootable b.terrain u.wall 0.2
+      | none => pure ()
+      if let some (.wall u) := (b.aiming.mouse.map eye.toWorld).bind fun place => ground.choose b.hero .mouse (some place) then drawUprootable b.terrain u.wall 0.6
     let flash := fx.flash.lit b.names
     let stuck := fx.stuck.lit b.names
     let hero : Array Layer := #[{ depth := b.hero.pos.y, look := do

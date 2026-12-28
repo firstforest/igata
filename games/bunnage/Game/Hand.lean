@@ -126,16 +126,12 @@ inductive Choice (bodies : Array Nat)
   /-- 壁 -/
   | wall (uproot : Uproot)
 
-def Aiming.gaze (aiming : Aiming) (camera : Camera) (hero : Hero) : Vec2 :=
-  match aiming with
-  | .ahead _ => hero.pos + hero.facing.unit * (hero.level.radius + arm.val * 0.8)
-  | .cursor place => camera.toWorld place
-
-def Ground.choose (ground : @& Ground bodies) (hero : Hero) (trigger : Trigger) (pointed : Option Vec2) (gaze : Vec2) : Option (Choice bodies) :=
+def Ground.choose (ground : @& Ground bodies) (hero : Hero) (trigger : Trigger) (pointed : Option Vec2) : Option (Choice bodies) :=
+  let ahead := hero.pos + hero.facing.unit * (hero.level.radius + arm.val * 0.8)
   (pointed.bind (ground.pointedAt hero)).map .body
     <|> (pointed.bind (ground.uprootable hero trigger)).map .wall
     <|> (ground.handiest hero).map .body
-    <|> (if pointed.isNone then ground.uprootable hero trigger gaze else none).map .wall
+    <|> (if pointed.isNone then ground.uprootable hero trigger ahead else none).map .wall
     <|> (Ground.nearestBy (ground.inReach hero) hero.pos).map .body
 
 def Handled.throw (h : Handled names) (terrain : @& Terrain) (hands : Hands names) (dir : Vec2) : Handled names :=
@@ -144,8 +140,8 @@ def Handled.throw (h : Handled names) (terrain : @& Terrain) (hands : Hands name
   let bodies := (hands.launch terrain h.hero dir).foldl (init := h.bodies) fun all l => all.set l.body (.flying l.flying)
   { h with hero := { h.hero with facing := dir }, gust := some gust, bodies, said := h.said.push (.throw weight gust) }
 
-def Handled.reach (h : Handled names) (trigger : Trigger) (ground : @& Ground names) (pointed : Option Vec2) (gaze : Vec2) : Handled names :=
-  match ground.choose h.hero trigger pointed gaze with
+def Handled.reach (h : Handled names) (trigger : Trigger) (ground : @& Ground names) (pointed : Option Vec2) : Handled names :=
+  match ground.choose h.hero trigger pointed with
   | some (.wall uproot) => { h with uproot := some uproot, said := h.said.push (.uproot (ground.terrain.tiles.center uproot.wall.heart)) }
   | some (.body s) => match (h.bodies.get s.body).tryHold h.hero.level trigger with
     | some held => { h with bodies := h.bodies.set s.body (.held held), said := h.said.push .grab }
@@ -158,18 +154,17 @@ stage handle (action : Action) (b : Battle) (ground : @& Ground b.names) : Handl
   let hands := Hands.within b.bodies
   let aiming := b.aiming.follow action (hands.trigger <|> b.awaiting.map (·.trigger))
   let pulled := action.pulled b.camera
-  let gaze := aiming.gaze b.camera hero
   let kept : Handled b.names := { hero, bodies := b.bodies, step := action.walk * (heroSpeed.val * paceWith hands.burden), aiming, said := #[] }
   match hands.trigger, pulled <|> b.awaiting with
   | some trigger, _ => if action.keeps trigger then
       match hands, action.second b.camera with
-      | .one _, some .nearest => kept.reach trigger ground none gaze
-      | .one _, some (.at spot) => kept.reach trigger ground (some spot) gaze
+      | .one _, some .nearest => kept.reach trigger ground none
+      | .one _, some (.at spot) => kept.reach trigger ground (some spot)
       | _, _ => kept
     else
       let aimed := if action.mouse.isSome && action.clicked.isNone then aiming else b.aiming
       { kept.throw ground.terrain hands (aimed.direction b.camera ground hero) with awaiting := pulled }
-  | none, some (.mouse spot) => kept.reach .mouse ground (some spot) gaze
-  | none, some .button => { kept with aiming := aiming.byKey }.reach .button ground none gaze
+  | none, some (.mouse spot) => kept.reach .mouse ground (some spot)
+  | none, some .button => { kept with aiming := aiming.byKey }.reach .button ground none
   | none, none => kept
 end Game

@@ -658,18 +658,6 @@ def scenarios : Array Scenario := #[
       hold [.walk .right] 1
       hold [.click] 3 (pointing := (← battle).camera.toScreen (cornered.pos + ⟨300, 0⟩))
       expect !(← holding) },
-  { name := "カーソルで狙っている時は、キーでも指した壁だけを抜く"
-    start := atWall (levelOf 5)
-    script := do
-      let toScreen (p : Vec2) : Script World Cue OnScreen := return (← battle).camera.toScreen p
-      hold [.walk .right] 1
-      hold [.mouse] 1 (pointing := ← toScreen (cornered.pos - ⟨200, 0⟩))
-      hold [.mouse] 1 (pointing := ← toScreen (cornered.pos - ⟨250, 0⟩))
-      hold [.mouse, .grab] 3 (pointing := ← toScreen (cornered.pos - ⟨250, 0⟩))
-      expect !(← holding)
-      hold [.mouse] 1 (pointing := ← toScreen (cornered.pos + ⟨44, 0⟩))
-      hold [.mouse, .grab] 3 (pointing := ← toScreen (cornered.pos + ⟨44, 0⟩))
-      expect (← holding) },
   { name := "壁の手前に立つ塔の、上の方をクリックすると、塔を掴む"
     start :=
       let below : Vec2 := land.tiles.center { x := ⟨20, by decide⟩, y := ⟨1, by decide⟩ } + ⟨0, 72⟩
