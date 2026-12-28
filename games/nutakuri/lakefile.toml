@@ -1,0 +1,14 @@
+name = "nutakuri"
+defaultTargets = ["Game"]
+
+[[require]]
+name = "igata"
+path = "../.."
+
+[[lean_lib]]
+name = "Game"
+globs = ["Game.+"]
+
+[[lean_lib]]
+name = "Test"
+globs = ["Test.+"]
