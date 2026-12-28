@@ -147,5 +147,5 @@ inductive Cue
   | wave (center : Vec2) (reach : Float)
   | blast (blasts : Array Blast)
   | bloom (blooms : Array Bloom)
-  | loot (parts : Array Part)
+  | loot (count : Nat)
 end Game
