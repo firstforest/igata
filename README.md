@@ -95,91 +95,26 @@ host/(ブラウザ)                 描画、音、記録と巻き戻し
 | `host/` | ブラウザ側 |
 | `tools/`、`runtime/`、`igata.mjs` | コンパイル、wasm、命令 |
 
-**ゲーム「むれ」**(`games/mure/`)。上から順に読みます。
+### ゲームの読み方
+
+まず `model.md` で全体をつかみます。どのゲームにも、次のファイルがあります。
 
 | 場所 | 役目 |
 |---|---|
-| [`model.md`](games/mure/model.md) | モデルの図。画面では `/model.html` |
-| `Game/Traits.lean` | 種類をまたぐ規則 |
-| `Game/Enemy.lean`、`Game/Hero.lean` | 敵と主人公の状態と遷移 |
-| `Game/Phase.lean` | 場面と戦いが何を持つか。起きたことの一覧 |
-| `Game/Effects.lean` | 演出の状態。起きたことから作る |
-| `Game/World.lean` | 場面と演出を合わせた全体 |
-| `Game/Tuning.lean` | つまみで動かす値 |
-| `Game/Palette.lean` | 色の役割と配色 |
+| `model.md` | モデルの図。画面では `/model.html` |
+| `Game/Phase.lean` | 場面が何を持つか。起きたことの一覧 |
 | `Game/Actions.lean` | 遊びの操作と、割り当てるキーと指の動き |
-| `Game/Stage.lean` | 1ステップの中で受け渡す物 |
-| `Game/Move.lean`、`Game/Strike.lean`、`Game/Settle.lean` | 動く、当てる、受けて入れ替わる |
-| `Game/Step.lean` | 段をつなぐ |
-| `Game/Screen.lean` | 題名と強化の画面。描画と押した判定の元 |
-| `Game/Look.lean`、`Game/Hear.lean`、`Game/Music.lean` | 見た目、音、曲 |
+| `Game/Tuning.lean`、`Game/Palette.lean` | つまみで動かす値、配色 |
+| `Game/Step.lean` | 世界を1ステップ進める |
+| `Game/Effects.lean`、`Game/World.lean` | 演出の状態、場面と演出を合わせた全体 |
+| `Game/Screen.lean`、`Game/Look.lean`、`Game/Hear.lean` | 押せる画面、見た目、音 |
 | `Test/Rules.lean` | 筋書きと、いつでも成り立つこと |
 
-**ゲーム「かたむき」**(`games/katamuki/`)。上から順に読みます。
+ゲームごとのファイルは、[むれ](games/mure/README.md)、[かたむき](games/katamuki/README.md)、[ぴょん](games/pyon/README.md)、[とりで](games/toride/README.md)、[ぶんなげ](games/bunnage/README.md)にあります。
 
-| 場所 | 役目 |
-|---|---|
-| [`model.md`](games/katamuki/model.md) | モデルの図 |
-| `Game/Board.lean` | 升、駒、盤 |
-| `Game/Level.lean` | 面。読めない地図は型エラーになる |
-| `Game/Phase.lean` | 場面と解いている途中。起きたことの一覧 |
-| `Game/Palette.lean` | 色の役割と配色 |
-| `Game/Effects.lean`、`Game/World.lean`、`Game/Tuning.lean` | 演出、全体、つまみ |
-| `Game/Actions.lean` | 遊びの操作と、割り当てるキーと指の動き |
-| `Game/Roll.lean` | 一手の段と、そのつなぎ |
-| `Game/Step.lean` | 操作を一手にし、場面を進める |
-| `Game/Paint.lean`、`Game/Screen.lean`、`Game/Look.lean`、`Game/Hear.lean` | 盤の絵、画面、見た目、音 |
-| `Test/Rules.lean` | 筋書き、決まり、面が最短の手数で解けること |
+### エディタで開く
 
-**ゲーム「ぴょん」**(`games/pyon/`)。上から順に読みます。
-
-| 場所 | 役目 |
-|---|---|
-| [`model.md`](games/pyon/model.md) | モデルの図 |
-| `Game/Field.lean` | 地形と動く葉。ぶつかる所と立てる所を求める |
-| `Game/Course.lean` | 道のり。読めない地図と、宙に浮いた虫は型エラーになる |
-| `Game/Traits.lean`、`Game/Frog.lean`、`Game/Bug.lean` | 走る性質、カエルと虫の状態と遷移 |
-| `Game/Phase.lean` | 場面と道の途中。起きたことの一覧 |
-| `Game/Effects.lean`、`Game/World.lean`、`Game/Tuning.lean` | 演出とカメラ、全体、つまみ |
-| `Game/Palette.lean` | 色の役割と配色 |
-| `Game/Actions.lean` | 遊びの操作と、割り当てるキーと指の動き |
-| `Game/Move.lean`、`Game/Meet.lean` | 動く、触れる。1ステップの段と、そのつなぎ |
-| `Game/Step.lean` | 場面を進める |
-| `Game/Screen.lean`、`Game/Look.lean`、`Game/Hear.lean` | 画面、見た目、音 |
-| `Test/Rules.lean` | 筋書き、決まり、どの道も池まで行けること |
-
-**ゲーム「とりで」**(`games/toride/`)。上から順に読みます。
-
-| 場所 | 役目 |
-|---|---|
-| [`model.md`](games/toride/model.md) | モデルの図 |
-| `Game/Side.lean`、`Game/Land.lean`、`Game/Way.lean` | 陣営、地形、道探し |
-| `Game/Troop.lean` | 働き手と兵の状態と遷移 |
-| `Game/Phase.lean` | 軍、戦い、場面が何を持つか。起きたことの一覧 |
-| `Game/Effects.lean`、`Game/World.lean`、`Game/Tuning.lean` | 演出、全体、つまみ |
-| `Game/Palette.lean` | 色の役割と配色 |
-| `Game/Actions.lean`、`Game/Hand.lean` | 操作、選択と命令 |
-| `Game/Rival.lean` | 相手の考え |
-| `Game/Stage.lean`、`Game/Decide.lean`、`Game/Move.lean`、`Game/Strike.lean`、`Game/Settle.lean`、`Game/Step.lean` | 1ステップの段と、そのつなぎ |
-| `Game/Paint.lean`、`Game/Screen.lean`、`Game/Look.lean`、`Game/Hear.lean` | 戦場の絵、画面、見た目、音 |
-| `Test/Rules.lean` | 筋書きと決まり |
-
-**ゲーム「ぶんなげ」**(`games/bunnage/`)。上から順に読みます。
-
-| 場所 | 役目 |
-|---|---|
-| [`model.md`](games/bunnage/model.md) | モデルの図 |
-| `Game/Kind.lean`、`Game/Land.lean` | レベル、敵と物の数値、地図 |
-| `Game/Traits.lean`、`Game/Body.lean` | 敵と物の性質、状態と遷移 |
-| `Game/Phase.lean` | 主人公、戦い、場面が何を持つか。起きたことの一覧 |
-| `Game/Effects.lean`、`Game/World.lean`、`Game/Tuning.lean` | 演出、全体、つまみ |
-| `Game/Palette.lean` | 色の役割と配色 |
-| `Game/Actions.lean`、`Game/Hand.lean` | 操作、掴むと投げる |
-| `Game/Stage.lean`、`Game/Move.lean`、`Game/Strike.lean`、`Game/Settle.lean`、`Game/Step.lean` | 1ステップの段と、そのつなぎ |
-| `Game/Screen.lean`、`Game/Look.lean`、`Game/Hear.lean` | 画面、見た目、音 |
-| `Test/Rules.lean` | 筋書き、決まり、レベルが足りた時だけ先へ行けること |
-
-エディタでは、エンジンはこのフォルダを、ゲームは `games/名前/` を開きます。`lakefile.toml` はエディタだけが使います。
+エンジンは `igata` フォルダを、ゲームは `games/名前/` を開きます。`lakefile.toml` はエディタだけが使います。
 
 ### ゲームを足す
 
