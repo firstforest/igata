@@ -60,9 +60,9 @@ def Body.Held.launch (h : Body.Held names) (hero : Hero) (dir : Vec2) : Body.Fly
   let start := hero.pos + dir * hero.level.radius
   h.throw (if isCliffAt start then hero.pos else start) (dir * (launchSpeed weight * throwSpeed.val)) (.add (airTime weight) (rolling h.cargo.kind))
 
-def Body.tryHold (level : Level) : Body names → Option (Body.Held names)
-  | .prowling p => if light : p.species.heft p.health ≤ level.val then some (p.seize level light) else none
-  | .lying l => if light : l.thing.weight ≤ level.val then some (l.lift level light) else none
+def Body.tryHold (level : Level) (trigger : Trigger) : Body names → Option (Body.Held names)
+  | .prowling p => if light : p.species.heft p.health ≤ level.val then some (p.seize trigger level light) else none
+  | .lying l => if light : l.thing.weight ≤ level.val then some (l.lift trigger level light) else none
   | _ => none
 
 def Ground.inReach (ground : @& Ground bodies) (hero : Hero) : Array (Stander bodies) := ground.around (hero.level.radius + arm.val) hero.pos
@@ -77,20 +77,22 @@ stage handle (action : Action) (b : Battle) (ground : @& Ground b.names) : Handl
   let grasp := graspIn b.bodies
   let pace := match grasp with | some g => paceWith g.held.load.weight | none => 1
   let step := action.walk * (heroSpeed.val * pace)
-  let aiming := b.aiming.follow action
+  let aiming := b.aiming.follow action (grasp.map (·.held.trigger))
   let still (said : Array Cue) : Handled b.names := { hero, bodies := b.bodies, step, aiming, said }
   match grasp with
-    | some g => if action.grips then still #[] else
+    | some g => if action.keeps g.held.trigger then still #[] else
       let last := if action.mouse.isSome then aiming else b.aiming
       let dir := last.direction b.camera ground hero
       let weight := g.held.load.weight
       let gust : Blast := { pos := hero.pos, reach := hero.level.radius + 50 + 14 * weight.fastFloat, power := powerOf weight / 4 }
       { hero := { hero with facing := dir }, gust := some gust, bodies := b.bodies.set g.body (.flying (g.held.launch hero dir)), step, aiming, said := #[.throw weight gust] }
-    | none => if !action.reaches then still #[] else
+    | none => match action.pulled with
+    | none => still #[]
+    | some trigger =>
       let aiming := if action.clicked.isSome then aiming else aiming.byKey
       let pointed := action.clicked.bind fun place => ground.pointedAt hero (b.camera.toWorld place)
       match pointed <|> ground.handiest hero <|> Ground.nearestBy (ground.inReach hero) hero.pos with
-      | some s => match (b.bodies.get s.body).tryHold hero.level with
+      | some s => match (b.bodies.get s.body).tryHold hero.level trigger with
         | some held => { hero, bodies := b.bodies.set s.body (.held held), step, aiming, said := #[.grab] }
         | none => { still #[.tooHeavy s.body.name] with aiming }
       | none => { still #[] with aiming }

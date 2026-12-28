@@ -272,6 +272,15 @@ def scenarios : Array Scenario := #[
       expect (← holding)
       hold [.walk .right] 1
       expect !(← holding) },
+  { name := "掴んだ操作を離すと、ほかの操作を押したままでも投げる"
+    start := field #[thing .pebble 90 0]
+    script := do
+      hold [.walk .right, .click] 30
+      expect !(← holding)
+      hold [.click, .grab] 2
+      expect (← holding)
+      hold [.click] 1
+      expect !(← holding) },
   { name := "手が空いたまま押し続けても、近づいた物を勝手に掴まない"
     start := field #[thing .pebble 90 0]
     script := do

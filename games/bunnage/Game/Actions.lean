@@ -15,10 +15,22 @@ actions Action where
   /-- 配色を変える -/
   repaint : Press := keyC
 
-def Action.clicked (action : Action) : Option OnScreen := match action.click with | some (.began place) => some place | _ => none
-def Action.pressed (action : Action) : Option OnScreen := action.click.map fun | .began place | .going place => place
-def Action.reaches (action : Action) : Bool := (action.grab matches some .began) || action.clicked.isSome
-def Action.grips (action : Action) : Bool := action.grab.isSome || action.click.isSome
+/-- 離すと投げる操作 -/
+inductive Trigger
+  /-- キーか指 -/
+  | button
+  /-- マウス -/
+  | mouse
+deriving DecidableEq
+
+namespace Action
+def clicked (action : Action) : Option OnScreen := match action.click with | some (.began place) => some place | _ => none
+def pulled (action : Action) : Option Trigger :=
+  if action.clicked.isSome then some .mouse else if action.grab matches some .began then some .button else none
+def keeps (action : Action) : Trigger → Bool | .button => action.grab.isSome | .mouse => action.click.isSome
+def pointed (action : Action) (holding : Option Trigger) : Option OnScreen :=
+  if holding = some .mouse then action.click.map fun | .began place | .going place => place else action.clicked
+end Action
 
 /-- 投げる狙い -/
 inductive Aiming
@@ -29,8 +41,8 @@ inductive Aiming
 
 namespace Aiming
 def mouse : Aiming → Option OnScreen | .ahead mouse => mouse | .cursor place => some place
-def follow (was : Aiming) (action : Action) : Aiming :=
-  match action.pressed, action.mouse, was with
+def follow (was : Aiming) (action : Action) (holding : Option Trigger) : Aiming :=
+  match action.pointed holding, action.mouse, was with
   | some place, _, _ => .cursor place
   | none, none, _ => .ahead none
   | none, some place, .cursor _ => .cursor place

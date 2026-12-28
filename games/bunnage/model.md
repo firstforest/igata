@@ -185,6 +185,7 @@ classDiagram
   class Game_Mind["敵の考え"]
   class Game_Cargo["手の中の物"]
   class Game_Load["掴めた重さ"]
+  class Game_Trigger["離すと投げる操作"]
   class Game_Flight["飛び方"]
   class Game_Mind_Idle["うろつく"]
   class Game_Mind_Chase["追う"]
@@ -240,6 +241,7 @@ classDiagram
   Game_Body_Held *-- "1" Game_Health : 体力
   Game_Body_Held *-- "1" Game_Cargo : 中身
   Game_Body_Held *-- "1" Game_Load : 掴めた重さ
+  Game_Body_Held *-- "1" Game_Trigger : 離すと投げる操作
   Game_Body_Held *-- "1" Game_Origin : 出どころ
   Game_Body_Flying *-- "1" Game_Health : 体力
   Game_Body_Flying *-- "1" Game_Kind : 種類
@@ -457,6 +459,7 @@ classDiagram
 - 性質: 体力を持つ
 - 中身: `Cargo`
 - 掴めた重さ: `Load`
+- 離すと投げる操作: `Trigger`
 - 出どころ: `Origin`
 
 ### 飛んでいる(Flying)
@@ -492,6 +495,11 @@ classDiagram
 - 重さ: `Nat`
 - 掴んだ時のレベル: `Level`
 - 条件: 重さがレベル以下: `weight ≤ grip.val`
+
+### 離すと投げる操作(Trigger)
+
+- キーか指
+- マウス
 
 ### 飛び方(Flight)
 
