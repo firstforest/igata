@@ -264,6 +264,63 @@ def scenarios : Array Scenario := #[
       waitFor "落ちる" 80 fun _ cues => cues.any (· matches .thud _)
       let some spot := (← get).lastCues.findSome? (fun | .thud places => places[0]? | _ => none) | throw "落ちた所が無い"
       expect Vec2.dist spot course.goal < 0.01 },
+  { name := "枝は遠くまで飛んで、手元へ戻る"
+    start := field #[thing .branch 20 0]
+    script := do
+      hold [.walk .right] 1
+      grip
+      release
+      waitFor "遠くへ行く" 40 fun w _ => w.phase.battle?.any fun b => b.bodies.any fun | .flying f => Vec2.dist f.pos b.hero.pos > 250 | _ => false
+      waitFor "落ちる" 80 fun _ cues => cues.any (· matches .thud _)
+      expect (← battle).bodies.any fun | .lying l => Vec2.dist l.pos home < 40 | _ => false },
+  { name := "投げたスライムは、当たった敵から横の敵へ弾む"
+    start := field #[foe .slime 26 0, foe .orc 190 0, foe .orc 200 170]
+    script := do
+      hold [.walk .right] 1
+      grip
+      release
+      wait 45
+      let hurt := (← battle).bodies.filterMap fun | .prowling p => if p.species = .orc then some (decide (p.health.now ≠ p.health.max)) else none | _ => none
+      expect hurt = #[true, true] },
+  { name := "投げたスライムは、崖で跳ね返る"
+    start := fieldOf { cornered with facing := ⟨1, 0⟩ } #[{ kind := .foe .slime, pos := cornered.pos - ⟨40, 0⟩ }]
+    script := do
+      grip
+      hold [.walk .right, .grab] 1
+      release
+      wait 24
+      expect (← battle).bodies.any fun | .flying f => f.speed.x < 0 | _ => false },
+  { name := "崖へ斜めに当たると、崖に向かう分だけ跳ね返る"
+    start := fieldOf cornered #[]
+    script := do
+      let atWall : Vec2 := ⟨30 * land.tiles.tileSize - 4, cornered.pos.y⟩
+      let speed : Vec2 := ⟨6, 10.4⟩
+      let after := bouncedOff (cliffPush atWall speed) speed
+      expect Vec2.dist after ⟨-6, 10.4⟩ < 0.01 },
+  { name := "崖に当てた岩は、すぐ止まって拾える"
+    start := fieldOf cornered #[{ kind := .thing .rock, pos := cornered.pos - ⟨45, 0⟩ }]
+    script := do
+      grip
+      hold [.walk .right, .grab] 1
+      release
+      wait 12
+      expect (← lying) = #[Thing.rock] },
+  { name := "弾んだスライムは、崖の向こうの敵を狙わない"
+    start := fieldOf cornered #[{ kind := .foe .slime, pos := cornered.pos - ⟨45, 0⟩ }]
+    script := do
+      let b ← battle
+      let sight : Sight b.names := { clock := 0, hero := b.hero, bodies := b.bodies, ground := b.ground }
+      let some g := b.bodies.foldRef none fun found _ body => found <|> (body.tryHold b.hero.level .button) | throw "掴めない"
+      let flying := g.launch b.hero ⟨1, 0⟩
+      expect sight.clearWay flying cornered.pos (cornered.pos - ⟨90, 0⟩)
+      expect !sight.clearWay flying cornered.pos (cornered.pos + ⟨120, 0⟩) },
+  { name := "岩は、落ちたあとも転がって先の敵に当たる"
+    start := field #[thing .rock 34 0, foe .orc 470 0] (levelOf 2)
+    script := do
+      hold [.walk .right] 1
+      grip
+      release
+      waitFor "当たる" 76 fun _ cues => cues.any (· matches .hit _) },
   { name := "押している間は歩いても持ち続け、離すと投げる"
     start := field #[thing .pebble 20 0]
     script := do

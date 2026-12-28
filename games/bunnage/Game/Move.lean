@@ -114,7 +114,7 @@ def Sight.prowl (s : @& Sight names) (r : Ref names) (p : Body.Prowling names) :
 def Body.Flying.wearOn (f : Body.Flying names) (s : Stander names) : Nat :=
   match f.flight, f.kind with
   | .blown, _ => 1
-  | _, .foe _ => 2 * s.weight
+  | _, .foe species => match species.route with | .bounces => s.weight | .straight | .rolls | .returns => 2 * s.weight
   | _, .thing _ => s.weight
 
 def Kind.sweep : Kind → Float
@@ -155,6 +155,44 @@ structure Clash (names : Array Nat) where
 def Body.Flying.clash (f : Body.Flying names) (met : Array (Stander names)) : Clash names :=
   met.foldl (init := {}) fun c s => if c.wear < f.health.now.val then { struck := c.struck.push s.body, wear := c.wear + f.wearOn s } else c
 
+def Body.Flying.turning (f : Body.Flying names) : Bool := (f.kind.route matches .returns) && f.left.val ≤ 76
+
+def Body.Flying.caughtBy (f : Body.Flying names) (hero : Hero) : Bool :=
+  f.turning && Vec2.dist f.pos hero.pos < hero.level.radius + f.kind.radius + 4
+
+def homeward (speed to : Vec2) : Vec2 :=
+  let gap := atan2 (speed.x * to.y - speed.y * to.x) (speed.x * to.x + speed.y * to.y)
+  speed.turned (max (-0.14) (min 0.14 gap))
+where atan2 := Float.atan2
+
+def cliffPush (pos speed : Vec2) : Vec2 :=
+  let push : Vec2 := ⟨if isCliffAt (pos + ⟨speed.x, 0⟩) then -speed.x else 0, if isCliffAt (pos + ⟨0, speed.y⟩) then -speed.y else 0⟩
+  if push.len2 > 0 then push else speed * (-1 : Float)
+
+def bouncedOff (push speed : Vec2) : Vec2 :=
+  let out := push.unit
+  let into := speed.x * out.x + speed.y * out.y
+  if into < 0 then speed - out * (2 * into) else speed
+
+def Sight.clearWay (s : @& Sight names) (f : Body.Flying names) (start goal : Vec2) : Bool :=
+  let steps := (Vec2.dist start goal / 24).ceil.toUInt64.toNat
+  (List.range steps).all fun k =>
+    let p := Vec2.mix start goal (k.fastFloat / steps.fastFloat)
+    !isCliffAt p && !(s.ground.around 6 p).any fun x => !x.isFoe && x.weight ≥ 3 && x.weight > f.weight
+
+def Sight.steer (s : @& Sight names) (f : Body.Flying names) (pos push : Vec2) (struck : Array (Ref names)) : Vec2 :=
+  match f.kind.route with
+  | .straight => f.speed
+  | .rolls => if f.left.val ≤ Route.rolls.extraTime then f.speed * (0.97 : Float) else f.speed
+  | .returns => if f.turning then homeward f.speed (s.hero.pos - pos) else f.speed
+  | .bounces =>
+    let onward := bouncedOff push f.speed
+    if struck.isEmpty then onward else
+      let fresh := (s.ground.around 240 pos).filter fun x => x.isFoe && !f.struck.contains x.body && !struck.contains x.body && s.clearWay f pos x.pos
+      match Ground.nearestBy fresh pos with
+      | some next => (next.pos - pos).unit * f.speed.len
+      | none => onward
+
 def Sight.soar (s : @& Sight names) (f : Body.Flying names) : Moved names :=
   let ahead := f.pos + f.speed
   let blocked := isCliffAt ahead || (s.ground.around 6 ahead).any (tooTallFor f ahead)
@@ -163,15 +201,24 @@ def Sight.soar (s : @& Sight names) (f : Body.Flying names) : Moved names :=
     match f.soar (f.left.pred?.getD f.left) pos speed clash.struck clash.wear with
     | .broken b => f.crash pos (.broken b)
     | .flying f' => if stops || f.left.pred?.isNone then f'.settle else { body := .flying f' }
+  let met := (s.ground.around f.kind.sweep pos).filter fun x => x.feels && !f.struck.contains x.body
   match f.flight with
   | .kicked =>
     let struck := Vec2.dist pos s.hero.pos < f.kind.radius + s.hero.level.radius
     { onward f.speed {} (struck || blocked) with
       landed := if struck then #[(.hero, { power := f.weight, push := .of (f.speed.unit * (4 : Float)) })] else #[] }
-  | .thrown | .blown =>
-    let clash := f.clash ((s.ground.around f.kind.sweep pos).filter fun x => x.feels && !f.struck.contains x.body)
-    let speed := if rolling f.kind > 0 && f.left.val = rolling f.kind then f.speed * (0.45 : Float) else f.speed
-    { onward speed clash blocked with landed := clash.struck.map fun r => (Target.body r, f.blow) }
+  | .blown =>
+    let clash := f.clash met
+    { onward f.speed clash blocked with landed := clash.struck.map fun r => (Target.body r, f.blow) }
+  | .thrown =>
+    let push := if isCliffAt ahead then cliffPush f.pos f.speed else pos - ahead
+    let stuck := blocked || Vec2.dist pos f.pos < f.speed.len * 0.5
+    let (clash, stops) := match f.kind.route with
+      | .straight => (f.clash met, blocked)
+      | .rolls => (f.clash met, stuck)
+      | .returns => (f.clash met, stuck || f.caughtBy s.hero)
+      | .bounces => (f.clash (met.extract 0 1), false)
+    { onward (s.steer f pos push clash.struck) clash stops with landed := clash.struck.map fun r => (Target.body r, f.blow) }
 
 /-- 投げた時の道すじ -/
 structure Course where
