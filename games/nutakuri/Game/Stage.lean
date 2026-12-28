@@ -19,6 +19,7 @@ structure Decided where
 structure Walked where
   painters : Both fun _ => Painter
   crossing : Array Cue
+  returned : Array Side
 
 /-- 撃った後 -/
 structure Sprayed where
@@ -31,6 +32,18 @@ structure Flown where
   drops : Array Drop
   landed : Array Splat
   dripped : Array Splat
+  hits : Both fun _ => Nat
+
+/-- はじけた塗り手 -/
+structure Popped where
+  side : Side
+  place : Vec2
+
+/-- 浴びた後 -/
+structure Smeared where
+  painters : Both fun _ => Painter
+  popped : Array Popped
+  bursts : Array Splat
 
 /-- 次の様子 -/
 structure Next where

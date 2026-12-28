@@ -40,14 +40,22 @@ stage spray (d : @& Decided) (w : @& Walked) : Rand Sprayed := do
     shots := #[Side.mine, .theirs].filterMap fun side => match pulled.get side with | .shot _ drop => some drop | .idle | .empty => none
     dry := pulled.mine matches .empty }
 
-def Drop.fly (d : Drop) (canvas : @& Canvas) : Except Vec2 Drop :=
-  let next := d.pos + d.stride
-  if canvas.at next = .wall then .error d.pos else match d.tick with
-    | some d => .ok (d.moveTo next)
-    | none => .error next
+/-- インクの行き先 -/
+inductive Flight
+  | going (drop : Drop)
+  | landed (place : Vec2)
+  | struck (place : Vec2)
 
-def spatter (side : Side) (center : Vec2) : Rand (Array Splat) := do
-  let size := splatSize.val
+def bodyRadius : Float := 17
+
+def Drop.fly (d : Drop) (canvas : @& Canvas) (foe : @& Painter) : Flight :=
+  let next := d.pos + d.stride
+  let strikes : Bool := match foe with | .standing s => Vec2.dist s.pos next < bodyRadius | .submerged _ | .burst _ => false
+  if canvas.at next = .wall then .landed d.pos else if strikes then .struck next else match d.tick with
+    | some d => .going (d.moveTo next)
+    | none => .landed next
+
+def spatter (side : Side) (center : Vec2) (size : Float) : Rand (Array Splat) := do
   let turn ← Rand.range 0 6.2832
   let mut all : Array Splat := #[{ side, center, radius := size * (← Rand.range 0.85 1.1) }]
   for k in [0:4] do
@@ -60,11 +68,28 @@ stage fly (r : @& Round) (s : @& Sprayed) : Rand Flown := do
   let mut drops := #[]
   let mut landed := #[]
   let mut dripped := #[]
+  let mut struck : Array Side := #[]
   for d in r.drops ++ s.shots do
-    match d.fly r.canvas with
-    | .ok d =>
+    match d.fly r.canvas (s.painters.get d.side.other) with
+    | .going d =>
       drops := drops.push d
       if d.left.val % 3 = 0 then dripped := dripped.push { side := d.side, center := d.pos, radius := 9 }
-    | .error place => landed := landed ++ (← spatter d.side place)
-  return { drops, landed, dripped }
+    | .landed place => landed := landed ++ (← spatter d.side place splatSize.val)
+    | .struck place =>
+      struck := struck.push d.side.other
+      landed := landed ++ (← spatter d.side place splatSize.val)
+  return { drops, landed, dripped, hits := .of fun side => (struck.filter (· = side)).size }
+
+/-- 浴びる -/
+stage suffer (s : @& Sprayed) (f : @& Flown) : Rand Smeared := do
+  let after := Both.of (f := fun _ => Painter × Option Vec2) fun side => match s.painters.get side with
+    | .standing p => if f.hits.get side = 0 then (.standing p, none) else
+      match p.smear (f.hits.get side * stainPerHit.nat) (.add 1 (awaySteps.nat - 1)) with
+      | .standing q => (.standing q, none)
+      | .burst b => (.burst b, some p.pos)
+    | other => (other, none)
+  let popped : Array Popped := #[Side.mine, .theirs].filterMap fun side => (after.get side).2.map fun place => { side, place }
+  let mut bursts := #[]
+  for p in popped do bursts := bursts ++ (← spatter p.side.other p.place burstSize.val)
+  return { painters := .of fun side => (after.get side).1, popped, bursts }
 end Game
