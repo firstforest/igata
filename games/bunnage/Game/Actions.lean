@@ -53,7 +53,7 @@ def mouse : Aiming → Option OnScreen | .ahead mouse => mouse | .cursor place =
 def follow (was : Aiming) (action : Action) (holding : Option Trigger) : Aiming :=
   match action.pointed holding, action.mouse, was with
   | some place, _, _ => .cursor place
-  | none, none, _ => .ahead none
+  | none, none, _ => if holding = some .mouse then was else .ahead none
   | none, some place, .cursor _ => .cursor place
   | none, some place, .ahead none => .ahead (some place)
   | none, some place, .ahead (some rest) => if Vec2.dist place.vec rest.vec > 4 then .cursor place else .ahead (some rest)

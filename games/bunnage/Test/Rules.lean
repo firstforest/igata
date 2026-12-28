@@ -300,7 +300,9 @@ def scenarios : Array Scenario := #[
       grip
       pointAt 0 26
       wait 1
-      expect (Battle.held (← battle)).map (·.cargo.kind) = #[Kind.thing .branch] },
+      expect (Battle.held (← battle)).map (·.cargo.kind) = #[Kind.thing .branch]
+      wait 1
+      expect (← battle).hero.facing.y > 0.9 },
   { name := "手が空いたまま押し続けても、近づいた物を勝手に掴まない"
     start := field #[thing .pebble 90 0]
     script := do
