@@ -22,6 +22,9 @@ export const nameOfCommit = commit => git('log', '-1', '--format=%h %s', commit)
 export const gamesAt = commit => git('ls-tree', '-d', '--name-only', '-z', commit, '--', 'games/').split('\0').filter(Boolean).map(d => path.posix.basename(d)).filter(g => sourcesAt(g, commit).length);
 const sourcesAt = (game, commit) => git('ls-tree', '-r', '--name-only', '-z', commit, '--', `games/${game}/Game`).split('\0').filter(f => f.endsWith('.lean'));
 
+const oneNameForAllGoals = /^ *(\/--[^\n]*?-\/)\n( *(?:transition|entry) [^\n]* : )(\w+(?: \| \w+)+)(?= :=)/gm;
+const nameEachGoal = text => text.replace(oneNameForAllGoals, (_, name, head, goals) => head + goals.split(' | ').map(goal => `${name} ${goal}`).join(' | '));
+
 const read = new Map(); let copies = 0;
 export function modelAt(game, commit) {
   const key = `${game} ${commit}`; if (!read.has(key)) read.set(key, readModel(game, commit).catch(e => { read.delete(key); throw e; })); return read.get(key);
@@ -30,7 +33,7 @@ async function readModel(game, commit) {
   const home = `games/${game}/`, files = sourcesAt(game, commit); if (!files.length) return emptyModel;
   const copy = path.join(root, '.igata/before', `${process.pid}-${++copies}`), compiler = new Compiler(copy);
   try {
-    for (const f of files) { const to = path.join(copy, f.slice(home.length)); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.writeFileSync(to, git('show', `${commit}:${f}`)); }
+    for (const f of files) { const to = path.join(copy, f.slice(home.length)); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.writeFileSync(to, nameEachGoal(git('show', `${commit}:${f}`))); }
     await compiler.start(); const r = await compiler.check(); if (r.ok) return r.model;
     const [first] = r.notes.filter(n => n.severity === 'error'); throw new Error(`変更前(${commit.slice(0, 7)})の ${game} は、いまのエンジンで型の検査を通らないので、比べられません。${first?.text ?? ''}`);
   } finally { await compiler.stop(); fs.rmSync(copy, { recursive: true, force: true, maxRetries: 5 }); }
