@@ -13,9 +13,10 @@ PowerShellで、上から順に実行します。
 
 ### 最初の1回だけ
 
-1. [mise](https://mise.jdx.dev/)を入れます。igataが使うLeanとDenoを入れる道具です。
+1. Gitと[mise](https://mise.jdx.dev/)を入れます。miseは、igataが使うLeanとDenoを入れる道具です。
 
    ```powershell
+   winget install Git.Git
    winget install jdx.mise
    ```
 
