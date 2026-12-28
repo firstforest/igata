@@ -11,6 +11,7 @@ def hear : Cue → Sound
   | .slip => arpeggio .triangle [79, 74, 84] 0.05 0.09 0.12
   | .kick => slide .triangle 240 520 0.07 0.1
   | .flame => slide .noise 900 300 0.14 0.07
+  | .uproot _ => slide .noise 200 900 0.35 0.2 ++ slide .sine 45 120 0.3 0.24
   | .thud _ => slide .sine 130 50 0.12 0.16
   | .stomp _ => slide .sine 95 35 0.35 0.28 ++ slide .noise 500 80 0.25 0.14
   | .blast _ => slide .noise 1600 60 0.4 0.24 ++ slide .sine 160 40 0.35 0.2

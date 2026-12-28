@@ -49,6 +49,8 @@ inductive Thing
   | hut
   /-- 塔 -/
   | tower
+  /-- 壁 -/
+  | wall
 deriving DecidableEq
 
 /-- 種類 -/
@@ -88,12 +90,12 @@ def regrowth : Species → Option Pos | .slime => some 900 | .goblin => some 150
 end Species
 
 namespace Thing
-def route : Thing → Route | .branch => .returns | .rock | .boulder => .rolls | .pebble | .barrel | .tree | .hut | .tower => .straight
-def weight : Thing → Nat | .pebble | .branch => 1 | .rock | .barrel => 2 | .tree => 3 | .boulder | .hut => 4 | .tower => 5
-def toughness : Thing → Pos | .barrel => 1 | .pebble => 4 | .branch => 6 | .rock => 12 | .hut => 14 | .tree => 20 | .tower => 30 | .boulder => 40
+def route : Thing → Route | .branch => .returns | .rock | .boulder => .rolls | .pebble | .barrel | .tree | .hut | .tower | .wall => .straight
+def weight : Thing → Nat | .pebble | .branch => 1 | .rock | .barrel => 2 | .tree => 3 | .boulder | .hut => 4 | .tower | .wall => 5
+def toughness : Thing → Pos | .barrel => 1 | .pebble => 4 | .branch => 6 | .rock => 12 | .hut => 14 | .wall => 16 | .tree => 20 | .tower => 30 | .boulder => 40
 def landingWear : Thing → Nat | .hut => 14 | .tower => 15 | t => t.weight
-def radius : Thing → Float | .pebble => 8 | .branch => 10 | .rock => 18 | .barrel => 16 | .tree => 18 | .boulder => 24 | .hut => 34 | .tower => 27
-def regrowth : Thing → Option Pos | .pebble | .branch => some 480 | .rock => some 900 | .barrel => some 1200 | .tree => some 1800 | .boulder | .hut | .tower => none
+def radius : Thing → Float | .pebble => 8 | .branch => 10 | .rock => 18 | .barrel => 16 | .tree => 18 | .boulder => 24 | .hut => 34 | .tower => 27 | .wall => 30
+def regrowth : Thing → Option Pos | .pebble | .branch => some 480 | .rock => some 900 | .barrel => some 1200 | .tree => some 1800 | .boulder | .hut | .tower | .wall => none
 def blocks : Thing → Bool | .pebble | .branch => false | _ => true
 end Thing
 

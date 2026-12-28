@@ -45,6 +45,7 @@ stateDiagram-v2
   Game_Body_Broken : 壊れた
   [*] --> Game_Body_Prowling : 敵が現れる
   [*] --> Game_Body_Lying : 物が生える
+  [*] --> Game_Body_Held : 壁が引き抜かれる
   Game_Body_Prowling --> Game_Body_Prowling : 考えて歩く
   Game_Body_Prowling --> Game_Body_Prowling : 傷に耐える
   Game_Body_Prowling --> Game_Body_Flying : 倒れて吹き飛ぶ
@@ -173,6 +174,7 @@ classDiagram
   class Game_Hero["主人公"]
   class Game_Body["体"]
   class Game_Sprout["生え直しを待つ所"]
+  class Game_Terrain["いまの地形"]
   class Game_Aiming["投げる狙い"]
   class Game_Pull["掴もうとした押し方"]
   class Game_Tide["群れの様子"]
@@ -185,6 +187,7 @@ classDiagram
   class Game_Body_Held["持たれている"]
   class Game_Body_Flying["飛んでいる"]
   class Game_Body_Broken["壊れた"]
+  class Game_Tile["升の地形"]
   class Game_Mind["敵の考え"]
   class Game_Cargo["手の中の物"]
   class Game_Load["掴めた重さ"]
@@ -222,6 +225,7 @@ classDiagram
   Game_Battle *-- "*" Game_Body : 体
   Game_Battle *-- "*" Game_Sprout : 生え直し
   Game_Battle *-- "*" Game_Blast : 起きる爆発
+  Game_Battle *-- "1" Game_Terrain : 地形
   Game_Battle *-- "1" Game_Aiming : 狙い
   Game_Battle *-- "0..1" Game_Pull : 投げた次に掴む押し方
   Game_Battle *-- "1" Game_Tide : 群れ
@@ -235,6 +239,7 @@ classDiagram
   Game_Body *-- "1" Game_Body_Flying
   Game_Body *-- "1" Game_Body_Broken
   Game_Sprout *-- "1" Game_Seed : 生える所
+  Game_Terrain *-- "1" Game_Tile : 升目
   Game_Seed *-- "1" Game_Kind : 種類
   Game_Body_Prowling *-- "1" Game_Health : 体力
   Game_Body_Prowling *-- "1" Game_Species : 種類
@@ -363,6 +368,7 @@ classDiagram
 - 体: `Crowd names (Body names)`
 - 生え直し: `Array Sprout`
 - 起きる爆発: `Array Blast`
+- 地形: `Terrain`
 - 見ている所: `Camera`
 - 狙い: `Aiming`
 - 投げた次に掴む押し方: `Option Pull`
@@ -407,6 +413,10 @@ classDiagram
 - 性質: 残り時間を持つ
 - 生える所: `SeedId`
 
+### いまの地形(Terrain)
+
+- 升目: `TileMap cols rows Tile`
+
 ### 投げる狙い(Aiming)
 
 - 向いている方
@@ -440,6 +450,7 @@ classDiagram
 - 大岩
 - 小屋
 - 塔
+- 壁
 
 ### 初めに置く体(Seed)
 
@@ -488,6 +499,12 @@ classDiagram
 ### 壊れた(Broken)
 
 - 跡: `Wreck`
+
+### 升の地形(Tile)
+
+- 草地
+- 崖
+- 掘った跡
 
 ### 敵の考え(Mind)
 

@@ -59,6 +59,8 @@ structure Battle where
   sprouts : Array Sprout
   /-- 起きる爆発 -/
   blasts : Array Blast
+  /-- 地形 -/
+  terrain : Terrain
   /-- 見ている所 -/
   eye : Camera
   /-- 狙い -/
@@ -75,7 +77,7 @@ structure Battle where
 def Battle.felled (b : Battle) : Nat := b.toppled + (b.bodies.filterMap fun body => if body.isBlown then some () else none).size
 
 def Battle.with (hero : Hero) (plants : Array Plant) (tide : Tide := .still) : Battle :=
-  { clock := 0, hero, names := .range plants.size, bodies := (Crowd.numbered plants).map (·.body), sprouts := #[], blasts := #[], eye := hero.watched, aiming := .ahead none, awaiting := none, tide, toppled := 0, nextName := plants.size }
+  { clock := 0, hero, names := .range plants.size, bodies := (Crowd.numbered plants).map (·.body), sprouts := #[], blasts := #[], terrain := .untouched, eye := hero.watched, aiming := .ahead none, awaiting := none, tide, toppled := 0, nextName := plants.size }
 
 /-- 勝ち負け -/
 inductive Verdict
@@ -145,6 +147,7 @@ inductive Cue
   | start | grab | slip | kick | flame | hurt | won | lost | repaint
   | tooHeavy (name : Nat)
   | throw (weight : Nat) (gust : Blast)
+  | uproot (place : Vec2)
   | thud (places : Array Vec2)
   | stomp (places : Array Blast)
   | hit (blows : Array Blowed)

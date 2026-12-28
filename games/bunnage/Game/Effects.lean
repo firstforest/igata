@@ -50,11 +50,11 @@ structure Effects where
 def Cue.blows : Cue → Array Blowed | .hit blows => blows | _ => #[]
 def Cue.stuck : Cue → Array Nat | .tooHeavy name => #[name] | _ => #[]
 def Cue.wrecks : Cue → Array Wreck | .wreck wrecks => wrecks | _ => #[]
-def Cue.dust : Cue → Array Vec2 | .thud places => places | _ => #[]
+def Cue.dust : Cue → Array Vec2 | .thud places => places | .uproot place => (Array.range 6).map fun (k : Nat) => place + Vec2.polar 40 (k.fastFloat * 1.0472) | _ => #[]
 def Cue.rings : Cue → Array Blast | .stomp places => places | .throw _ gust => #[gust] | _ => #[]
 def Cue.blasts : Cue → Array Blast | .blast blasts => blasts | _ => #[]
 def Cue.swing : Cue → Array Nat | .throw weight _ => #[weight] | _ => #[]
-def Cue.quake : Cue → Array Float | .blast _ => #[9] | .stomp _ => #[6] | .thud _ => #[1.5] | .wreck wrecks => #[min 6 (0.6 * wrecks.size.fastFloat)] | .hurt => #[3] | _ => #[]
+def Cue.quake : Cue → Array Float | .blast _ => #[9] | .stomp _ => #[6] | .thud _ => #[1.5] | .uproot _ => #[8] | .wreck wrecks => #[min 6 (0.6 * wrecks.size.fastFloat)] | .hurt => #[3] | _ => #[]
 def Cue.growth : Cue → Array Level | .levelUp level => #[level] | _ => #[]
 
 def strongest (count : Nat) (blows : Array Blowed) : Array Blowed := (blows.qsort fun a b => a.power > b.power).extract 0 count

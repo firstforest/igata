@@ -29,6 +29,8 @@ structure Ground (bodies : Array Nat) where
   names : Array Nat
   /-- 立っている物 -/
   standers : Crowd names (Stander bodies)
+  /-- 地形 -/
+  terrain : Terrain
   /-- 場所で引く表 -/
   grid : Grid names
 
@@ -49,6 +51,17 @@ end Ground
 
 def powerOf (weight : Nat) : Nat := 2 ^ (weight + 2)
 
+/-- 壁を引き抜く手 -/
+structure Uproot where
+  /-- 抜く壁 -/
+  wall : Wall
+  /-- 離すと投げる操作 -/
+  trigger : Trigger
+  /-- 引き抜いたレベル -/
+  grip : Level
+  /-- 重さが足りる -/
+  light : Thing.wall.weight ≤ grip.val
+
 /-- 手を動かした後 -/
 structure Handled (names : Array Nat) where
   hero : Hero
@@ -57,6 +70,7 @@ structure Handled (names : Array Nat) where
   aiming : Aiming
   gust : Option Blast := none
   awaiting : Option Pull := none
+  uproot : Option Uproot := none
   said : Array Cue
 
 inductive Target (names : Array Nat)

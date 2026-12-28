@@ -172,6 +172,9 @@ machine Body (bodies : Array Nat) where
   /-- 物が生える -/
   entry grow (pos : Vec2) (thing : Thing) (origin : Origin) : Lying :=
     { pos, thing, origin, health := .full thing.toughness }
+  /-- 壁が引き抜かれる -/
+  entry uproot (trigger : Trigger) (grip : Level) (light : Thing.wall.weight ≤ grip.val) : Held :=
+    { cargo := .thing .wall, health := .full Thing.wall.toughness, origin := .loose, load := ⟨Thing.wall.weight, grip, light⟩, trigger }
   /-- 考えて歩く -/
   transition walk (p : Prowling) (mind : Mind bodies) (pos : Vec2) : Prowling := { p with mind, pos }
   transition suffer (p : Prowling) (hit : Hit) : /-- 傷に耐える -/ Prowling | /-- 倒れて吹き飛ぶ -/ Flying | /-- その場で倒れる -/ Broken :=

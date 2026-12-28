@@ -36,7 +36,7 @@ def laws : Array Law := #[
     holds before after _ := during before after fun _ b => do
       for p in positions b do
         expect p.x.isFinite && p.y.isFinite
-        expect !isCliffAt p },
+        expect !b.terrain.isCliffAt p },
   { name := "同じ所から生えた体は、2つない"
     holds before after _ := during before after fun a b => do
       if b.clock % 30 = 0 && b.nextName > a.nextName || b.clock % 300 = 0 then
@@ -62,6 +62,8 @@ def levelOf (n : Nat) (ok : 1 ≤ n ∧ n ≤ topLevel := by decide) : Level := 
 def seedPlants (wanted : Seed → Bool) : Array Plant :=
   ((List.finRange land.seeds.size : List SeedId).filter fun (id : SeedId) => wanted id.seed).toArray.map fun (id : SeedId) => id.plant
 def cornered : Hero := .atLevel (levelOf 5) ⟨30 * land.tiles.tileSize - 31, 8 * land.tiles.tileSize + 24⟩
+def atWall (level : Level) : World :=
+  { field with phase := .playing (Phase.Title.boot.begin (.with { cornered with level, health := .full level.health } #[])) }
 def branchAt (x : Float) : Array Plant :=
   ((List.finRange land.seeds.size : List SeedId).find? fun (id : SeedId) => id.seed.kind = .thing .branch).toArray.map fun (id : SeedId) =>
     { id.plant with pos := nearHome x 0 }
@@ -370,7 +372,7 @@ def scenarios : Array Scenario := #[
         let battle := Battle.with hero #[{ kind := .thing .rock, pos := hero.pos - ⟨34, 0⟩ }, { kind := .thing .branch, pos := hero.pos - ⟨0, 30⟩ }]
         let hands := battle.bodies.foldRef Hands.empty fun hands r body => match body.tryHold hero.level .button with | some held => hands.take { body := r, held } | none => hands
         let sight : Sight battle.names := { clock := 0, hero, bodies := battle.bodies, ground := battle.ground }
-        for l in hands.launch hero ⟨1, 0⟩ do
+        for l in hands.launch Terrain.untouched hero ⟨1, 0⟩ do
           let path := (sight.course l.flying).path
           expect path.size ≥ 35
           expect path.any (·.x < hero.pos.x - 60)
@@ -484,7 +486,7 @@ def scenarios : Array Scenario := #[
     script := do
       let atWall : Vec2 := ⟨30 * land.tiles.tileSize - 4, cornered.pos.y⟩
       let speed : Vec2 := ⟨6, 10.4⟩
-      let after := bouncedOff (cliffPush atWall speed) speed
+      let after := bouncedOff (Terrain.untouched.cliffPush atWall speed) speed
       expect Vec2.dist after ⟨-6, 10.4⟩ < 0.01 },
   { name := "崖に当てた岩は、すぐ止まって拾える"
     start := fieldOf cornered #[{ kind := .thing .rock, pos := cornered.pos - ⟨45, 0⟩ }]
@@ -626,6 +628,35 @@ def scenarios : Array Scenario := #[
           let flying := (rock.lift .button (levelOf 2) light).throw combo home ⟨10, 0⟩ ⟨60, by decide⟩
           let left := match (sight.soar flying).body with | .flying f => some f.health.now.val | _ => none
           expect left = some (Thing.rock.toughness.val - Species.orc.weight) },
+  { name := "レベル5なら壁を引き抜いて持て、抜いた所を通れる"
+    start := atWall (levelOf 5)
+    script := do
+      let hero := (← battle).hero
+      hold [.walk .right] 1
+      grip 3
+      expect (Battle.held (← battle)).map (·.cargo.kind) = #[Kind.thing .wall]
+      release
+      waitFor "落ちる" 60 fun _ cues => cues.any (· matches .thud _)
+      hold [.walk .right] 60
+      expect (← battle).hero.pos.x > hero.pos.x + 110 },
+  { name := "レベルが足りないと、壁は抜けず、通れない"
+    start := atWall (levelOf 4)
+    script := do
+      hold [.walk .right] 1
+      grip 3
+      expect !(← holding)
+      hold [.walk .right] 60
+      expect (← battle).hero.pos.x < 30 * land.tiles.tileSize },
+  { name := "壁をクリックすると、近くの物より壁を掴む"
+    start := { field with phase := .playing (Phase.Title.boot.begin (.with cornered #[{ kind := .thing .pebble, pos := cornered.pos - ⟨40, 0⟩ }])) }
+    script := do
+      hold [.click] 3 (pointing := (← battle).camera.toScreen ⟨30 * land.tiles.tileSize + 10, cornered.pos.y⟩)
+      expect (Battle.held (← battle)).map (·.cargo.kind) = #[Kind.thing .wall] },
+  { name := "地図の縁の壁は、抜けない"
+    start := field
+    script := do
+      for s in (Igata.Spot.all : List Spot) do
+        if (Game.Spot.inner? s).isNone then expect (Terrain.untouched.wallAt (land.tiles.center s)).isNone },
   { name := "減った耐久は、落ちても戻らない"
     start := field #[thing .pebble 20 0, foe .slime 120 0]
     script := do
@@ -672,7 +703,7 @@ def scenarios : Array Scenario := #[
       expect (← battle).hero.health.now.val = (← battle).hero.health.max.val },
   { name := "壁ぎわで抜け出すドラゴンは、壁の向こうへ出ない"
     start := fieldOf cornered #[]
-    script := do expect (besideHero cornered (.foe .dragon)).x < 30 * land.tiles.tileSize },
+    script := do expect (Terrain.untouched.besideHero cornered (.foe .dragon)).x < 30 * land.tiles.tileSize },
   { name := "狙われた小石を先に掴むと、ゴブリンはあきらめる"
     start := field #[foe .goblin 200 0, thing .pebble 25 0]
     script := do

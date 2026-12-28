@@ -55,9 +55,9 @@ def Wreck.sprout (w : Wreck) : Option Sprout := do
 def Wreck.explosion (w : Wreck) : Option Blast :=
   match w.kind with | .thing .barrel => some { pos := w.pos, reach := 95, power := 16 } | _ => none
 
-def Wreck.rubble (w : Wreck) : Array Plant :=
+def Wreck.rubble (terrain : @& Terrain) (w : Wreck) : Array Plant :=
   match w.kind with
-  | .thing .hut => #[0, 1, 2].map fun (k : Nat) => { kind := .thing .rock, pos := stayingOut 18 w.pos (w.pos + Vec2.polar 30 (k.fastFloat * 2.0944)) }
+  | .thing .hut | .thing .wall => #[0, 1, 2].map fun (k : Nat) => { kind := .thing .rock, pos := terrain.stayingOut 18 w.pos (w.pos + Vec2.polar 30 (k.fastFloat * 2.0944)) }
   | _ => #[]
 
 def growsUnseen (ground : @& Ground names) (hero : Vec2) (p : Plant) : Bool :=
@@ -89,8 +89,8 @@ stage surge (b : @& Battle) (s : @& Scene b.names) (toll : @& Toll b.names) : Su
     { plants := burrow.toArray.flatMap fun center => (Array.range (min 8 room)).filterMap fun k =>
         let species := region.throng (b.nextName + k)
         let spot := center + Vec2.polar (26 * k.fastFloat.sqrt) (k.fastFloat * 2.4)
-        let pos := stayingOut species.radius spot spot
-        if (b.unseen pos == b.unseen center) && !isCliffAt pos && regionAt pos = region then some { pos, kind := .foe species, origin := .horde } else none }
+        let pos := b.terrain.stayingOut species.radius spot spot
+        if (b.unseen pos == b.unseen center) && !b.terrain.isCliffAt pos && regionAt pos = region then some { pos, kind := .foe species, origin := .horde } else none }
 
 /-- 入れ替わる -/
 stage turnOver (b : @& Battle) (h : @& Handled b.names) (s : @& Scene b.names) (toll : Toll b.names) (surge : Surge) : Settled :=
@@ -101,9 +101,12 @@ stage turnOver (b : @& Battle) (h : @& Handled b.names) (s : @& Scene b.names) (
     match sprout.tick with
     | some sprout => (waiting.push sprout, ready)
     | none => if growsUnseen s.ground hero.pos sprout.id.plant then (waiting, ready.push sprout.id.plant) else (waiting.push sprout, ready)
-  let plants := grownPlants ++ wrecks.flatMap (·.rubble) ++ surge.plants
+  let plants := grownPlants ++ wrecks.flatMap (·.rubble b.terrain) ++ surge.plants
   let bodies := plants.zipIdx.foldl (init := toll.bodies) fun all (p, k) => all.join (b.nextName + k) p.body
+  let bodies := match h.uproot with
+    | some u => bodies.join (b.nextName + plants.size) (.held (.uproot u.trigger u.grip u.light))
+    | none => bodies
   { grown, battle := {
       clock := b.clock + 1, hero, names := bodies.names, bodies := bodies.kept.map (·.follow bodies.remap)
-      sprouts := sprouts ++ wrecks.filterMap (·.sprout), blasts := s.coming ++ wrecks.filterMap (·.explosion), eye := hero.chasedBy b.eye, aiming := h.aiming, awaiting := h.awaiting, tide := b.tide, toppled, nextName := b.nextName + plants.size } }
+      sprouts := sprouts ++ wrecks.filterMap (·.sprout), blasts := s.coming ++ wrecks.filterMap (·.explosion), terrain := (h.uproot.map fun u => b.terrain.uprooted u.wall).getD b.terrain, eye := hero.chasedBy b.eye, aiming := h.aiming, awaiting := h.awaiting, tide := b.tide, toppled, nextName := b.nextName + plants.size + h.uproot.toArray.size } }
 end Game

@@ -81,7 +81,7 @@ def Sight.stride (s : @& Sight names) (r : Ref names) (p : Body.Prowling names) 
 
 def Ground.clear (ground : @& Ground bodies) (radius : Float) (before after : Vec2) : Vec2 :=
   let blockers := (ground.around radius after).filter (·.kind.blocks)
-  stayingOut radius before (blockers.foldl (fun p s => pushOut p s.pos (radius + s.radius)) after)
+  ground.terrain.stayingOut radius before (blockers.foldl (fun p s => pushOut p s.pos (radius + s.radius)) after)
 
 def Ground.shoulder (ground : @& Ground bodies) (self : Ref bodies) (p : Body.Prowling bodies) : Vec2 :=
   let others := (ground.around p.species.radius p.pos).filter fun s => s.isFoe && s.body != self
@@ -108,7 +108,7 @@ def Sight.prowl (s : @& Sight names) (r : Ref names) (p : Body.Prowling names) :
   let flame : Option Flame := match p.mind with
     | .attack a => if a.blow = .breath then some { pos := p.pos + a.aim * p.species.radius, aim := a.aim } else none
     | _ => none
-  let pos := if p.species.flies then stayingOut p.species.radius p.pos after else s.ground.clear p.species.radius p.pos after
+  let pos := if p.species.flies then s.ground.terrain.stayingOut p.species.radius p.pos after else s.ground.clear p.species.radius p.pos after
   { body := .prowling (p.walk (s.think r p) pos), stomp, flame }
 
 def Body.Flying.wearOn (f : Body.Flying names) (s : Stander names) : Nat :=
@@ -122,6 +122,7 @@ def Kind.sweep : Kind → Float
   | .thing .branch => 30
   | .thing .hut => 60
   | .thing .tower => 52
+  | .thing .wall => 58
   | kind => kind.radius + 10
 
 def Body.Flying.blow (f : Body.Flying names) (way : Vec2) : Hit :=
@@ -169,8 +170,8 @@ def homeward (speed to : Vec2) : Vec2 :=
   speed.turned (max (-0.14) (min 0.14 gap))
 where atan2 := Float.atan2
 
-def cliffPush (pos speed : Vec2) : Vec2 :=
-  let push : Vec2 := ⟨if isCliffAt (pos + ⟨speed.x, 0⟩) then -speed.x else 0, if isCliffAt (pos + ⟨0, speed.y⟩) then -speed.y else 0⟩
+def Terrain.cliffPush (t : @& Terrain) (pos speed : Vec2) : Vec2 :=
+  let push : Vec2 := ⟨if t.isCliffAt (pos + ⟨speed.x, 0⟩) then -speed.x else 0, if t.isCliffAt (pos + ⟨0, speed.y⟩) then -speed.y else 0⟩
   if push.len2 > 0 then push else speed * (-1 : Float)
 
 def bouncedOff (push speed : Vec2) : Vec2 :=
@@ -179,7 +180,7 @@ def bouncedOff (push speed : Vec2) : Vec2 :=
   if into < 0 then speed - out * (2 * into) else speed
 
 def Sight.standsClear (s : @& Sight names) (f : Body.Flying names) (p : Vec2) : Bool :=
-  !isCliffAt p && !(s.ground.around 6 p).any fun x => !x.isFoe && x.weight ≥ 3 && x.weight > f.weight
+  !s.ground.terrain.isCliffAt p && !(s.ground.around 6 p).any fun x => !x.isFoe && x.weight ≥ 3 && x.weight > f.weight
 
 def Sight.clearWay (s : @& Sight names) (f : Body.Flying names) (start goal : Vec2) : Bool :=
   let steps := (Vec2.dist start goal / 24).ceil.toUInt64.toNat
@@ -190,7 +191,7 @@ def Sight.aroundHero (s : @& Sight names) (f : Body.Flying names) : Vec2 :=
   let out := Vec2.polar (s.hero.level.radius + 74) (last - whirlTurn * f.left.val.fastFloat)
   let free (way : Vec2) : Bool :=
     let p := s.hero.pos + way
-    s.clearWay f p s.hero.pos && Vec2.dist p (outOfCliffs (min f.kind.radius 20) p) < 4
+    s.clearWay f p s.hero.pos && Vec2.dist p (s.ground.terrain.outOfCliffs (min f.kind.radius 20) p) < 4
   let shrunk := [1, 0.8, 0.6, 0.4, 0.2].map fun (share : Float) => out * share
   let alongWall : List Vec2 := [⟨0, out.y⟩, ⟨out.x, 0⟩]
   s.hero.pos + (shrunk ++ alongWall).foldl (init := Vec2.zero) fun best way => if way.len > best.len && free way then way else best
@@ -213,14 +214,14 @@ def Sight.steer (s : @& Sight names) (f : Body.Flying names) (pos push : Vec2) (
 
 def Sight.soar (s : @& Sight names) (f : Body.Flying names) : Moved names :=
   let ahead := f.pos + f.speed
-  let blocked := isCliffAt ahead || (s.ground.around 6 ahead).any (tooTallFor f ahead)
-  let pos := if blocked then f.pos else stayingOut (min f.kind.radius 20) f.pos ahead
+  let blocked := s.ground.terrain.isCliffAt ahead || (s.ground.around 6 ahead).any (tooTallFor f ahead)
+  let pos := if blocked then f.pos else s.ground.terrain.stayingOut (min f.kind.radius 20) f.pos ahead
   let onward (speed : Vec2) (clash : Clash names) (stops : Bool) : Moved names :=
     match f.soar (f.left.pred?.getD f.left) pos speed clash.struck clash.wear with
     | .broken b => f.crash pos (.broken b)
     | .flying f' =>
       let caught := f.caughtBy s.hero
-      if stops || f.left.pred?.isNone then (if caught then f'.moveTo (stayingOut 1 pos (s.hero.handOver f.kind pos)) else f').settle caught else { body := .flying f' }
+      if stops || f.left.pred?.isNone then (if caught then f'.moveTo (s.ground.terrain.stayingOut 1 pos (s.hero.handOver f.kind pos)) else f').settle caught else { body := .flying f' }
   let met := (s.ground.around f.kind.sweep pos).filter fun x => x.feels && !f.struck.contains x.body
   match f.flight with
   | .kicked =>
@@ -231,7 +232,7 @@ def Sight.soar (s : @& Sight names) (f : Body.Flying names) : Moved names :=
     let clash := f.clash met
     { onward f.speed clash blocked with landed := clash.struck.map fun r => (Target.body r, f.blow f.speed) }
   | .thrown =>
-    let push := if isCliffAt ahead then cliffPush f.pos f.speed else pos - ahead
+    let push := if s.ground.terrain.isCliffAt ahead then s.ground.terrain.cliffPush f.pos f.speed else pos - ahead
     let stuck := blocked || Vec2.dist pos f.pos < f.speed.len * 0.5
     let (clash, stops) := match f.route with
       | .straight => (f.clash met, blocked)
@@ -271,19 +272,19 @@ where
 def Battle.foresee (b : @& Battle) : Array Course :=
   let ground := b.ground
   let sight : Sight b.names := { clock := b.clock, hero := b.hero, bodies := b.bodies, ground }
-  ((Hands.within b.bodies).launch b.hero (b.aiming.direction b.camera ground b.hero)).map fun l => sight.course l.flying
+  ((Hands.within b.bodies).launch b.terrain b.hero (b.aiming.direction b.camera ground b.hero)).map fun l => sight.course l.flying
 
-def besideHero (hero : Hero) (kind : Kind) : Vec2 :=
+def Terrain.besideHero (t : @& Terrain) (hero : Hero) (kind : Kind) : Vec2 :=
   let step : Vec2 := hero.facing * ((hero.level.radius + kind.radius + 14) / 8)
   let rec go : Nat → Vec2 → Vec2
     | 0, p => p
-    | n + 1, p => if isCliffAt (p + step) then p else go n (p + step)
+    | n + 1, p => if t.isCliffAt (p + step) then p else go n (p + step)
   go 8 hero.pos
 
 def Sight.moveBody (s : @& Sight names) (kicked : Array (Ref names)) (r : Ref names) : Body names → Moved names
   | .prowling p => s.prowl r p
   | .flying f => s.soar f
-  | .held h => match h.struggle (stayingOut h.cargo.kind.radius s.hero.pos (besideHero s.hero h.cargo.kind)) with
+  | .held h => match h.struggle (s.ground.terrain.stayingOut h.cargo.kind.radius s.hero.pos (s.ground.terrain.besideHero s.hero h.cargo.kind)) with
     | .held h => { body := .held h }
     | .prowling p => { body := .prowling p, slipped := true }
   | .lying l => if kicked.contains r then { body := .flying (l.kick ((s.hero.pos - l.pos).unit * (6.5 : Float))) } else { body := .lying l }

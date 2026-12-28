@@ -99,6 +99,10 @@ def drawThing (p : Vec2) (t : Thing) (tint : Color → Color := id) (spin : Floa
     box (p + ⟨0, 10⟩) ⟨62, 42⟩ (tint straw) 4
     box (p + ⟨0, 18⟩) ⟨15, 26⟩ (tint bark) 3
     polygon 3 (p + ⟨0, -18⟩) 43 (tint crimson) (-1.5708)
+  | .wall =>
+    box (p + ⟨0, -8⟩) ⟨66, 46⟩ (tint cliffTop) 5
+    box (p + ⟨0, 20⟩) ⟨66, 18⟩ (tint cliffSide) 5
+    for d in [((⟨-16, -14⟩ : Vec2)), ⟨14, -4⟩] do circle (p + d) 5 (tint (ink.fade 0.15))
   | .tower =>
     box (p + ⟨0, -20⟩) ⟨46, 88⟩ (tint stoneLight) 4
     for d in [(-18 : Float), 0, 18] do box (p + ⟨d, -68⟩) ⟨12, 14⟩ (tint stoneLight) 2
@@ -138,7 +142,7 @@ def Region.color : Region → Color
   | .waste => wasteland
   | .nest => nestGround
 
-def Tile.draw (s : Spot) : Tile → Draw Unit
+def Tile.draw (terrain : @& Terrain) (s : Spot) : Tile → Draw Unit
   | .grass => do
     unless s.region matches .field do box p whole s.region.color
     if n % 5 = 0 then
@@ -146,9 +150,13 @@ def Tile.draw (s : Spot) : Tile → Draw Unit
     if n % 23 = 0 && s.region matches .field | .forest | .village then
       circle (p + ⟨13, 9⟩) 4 paper
       circle (p + ⟨13, 9⟩) 1.8 sun
+  | .dug => do
+    unless s.region matches .field do box p whole s.region.color
+    box p ⟨tile * 0.94, tile * 0.94⟩ (cliffSide.fade 0.45) 9
+    for (d, r) in [((⟨-11, 6⟩ : Vec2), (4 : Float)), (⟨9, -9⟩, 3), (⟨13, 12⟩, 5)] do circle (p + d) r (cliffTop.fade 0.8)
   | .cliff => do
     box p whole cliffTop
-    if (s.beside 0 1).any fun below => !land.tiles[below].isCliff then
+    if (s.beside 0 1).any fun below => !terrain.tiles[below].isCliff then
       rect (p + ⟨-tile / 2, tile / 2 - 14⟩) ⟨tile + 1, 15⟩ cliffSide
     else if n % 3 = 0 then circle (p + ⟨(n % 5).fastFloat * 5 - 10, (n % 4).fastFloat * 6 - 9⟩) 5 (ink.fade 0.12)
 where
@@ -283,7 +291,7 @@ def drawWreck (w : Wreck) (age : Fin steps) : Draw Unit := do
   match w.kind with
   | .foe s => posed (spinAway.during age .slowDown) w.pos do drawSpecies w.pos s { dizzy := true }
   | .thing t =>
-    let shard : Color := match t with | .tree | .branch | .barrel => wood | .hut => crimson | _ => stone
+    let shard : Color := match t with | .tree | .branch | .barrel => wood | .hut => crimson | .wall => cliffTop | _ => stone
     for i in [0:9] do posed ((fallApart i (30 + t.radius * 1.6)).during age .slowDown) w.pos do
       box w.pos ⟨t.radius * 0.7, t.radius * 0.5⟩ (if i % 3 = 2 then ink else shard) 3 i.fastFloat
     unless t matches .barrel do posed (popUp.during age .slowDown) w.pos do
@@ -381,16 +389,23 @@ def drawAim (b : Battle) (fx : Effects) (courses : Array Course) : Draw Unit := 
     edged place.vec 12 3
     edged place.vec 2.5
 
+def drawUprootable (terrain : @& Terrain) (w : Wall) : Draw Unit := do
+  for s in w.heart :: w.beside do box (terrain.tiles.center s) ⟨36, 36⟩ (paper.fade 0.5) 8
+
 def drawBattle (b : Battle) (fx : Effects) (courses : Array Course := #[]) : Draw Unit := do
   let eye := b.shaken fx
   through eye do
-    land.tiles.draw eye.shown fun s tile => tile.draw s
+    b.terrain.tiles.draw eye.shown fun s tile => tile.draw b.terrain s
     for body in b.bodies do if let .prowling p := body then drawIntent p
     let hands := Hands.within b.bodies
     unless hands matches .two .. do
       let ground := b.ground
       if hands matches .empty then for s in ground.graspable b.hero do circle s.pos (s.radius + 7) (paper.fade 0.35) 2
-      if let some s := ground.handiest b.hero then circle s.pos (s.radius + 7) (paper.fade 0.75) 3
+      match ground.choose b.hero .button none with
+      | some (.body s) => if s.weight ≤ b.hero.level.val then circle s.pos (s.radius + 7) (paper.fade 0.75) 3
+      | some (.wall u) => drawUprootable b.terrain u.wall
+      | none => pure ()
+      if let some (.wall u) := (b.aiming.mouse.map eye.toWorld).bind fun place => ground.choose b.hero .mouse (some place) then drawUprootable b.terrain u.wall
     let flash := fx.flash.lit b.names
     let stuck := fx.stuck.lit b.names
     let hero : Array Layer := #[{ depth := b.hero.pos.y, look := do
@@ -461,7 +476,7 @@ def drawHud (b : Battle) (fx : Effects) (health : Nat) : Draw Unit := do
     posed ((Change.grow 0.6 1.2 ++ .fade 3 0).during age .slowDown) ⟨480, 150⟩ do
       drawPlaque ⟨480, 158⟩ ⟨340, 104⟩
       text s!"レベル {level.val}！" ⟨480, 140⟩ 46 sun
-      text s!"重さ {level.val} まで掴める" ⟨480, 184⟩ 22 paper
+      text (if Thing.wall.weight ≤ level.val then s!"重さ {level.val} と、壁も掴める" else s!"重さ {level.val} まで掴める") ⟨480, 184⟩ 22 paper
 
 def titleCast : List (Kind × Vec2) := [
   (.foe .slime, ⟨250, 66⟩), (.thing .rock, ⟨390, 62⟩), (.foe .goblin, ⟨560, 62⟩), (.thing .barrel, ⟨710, 62⟩),
