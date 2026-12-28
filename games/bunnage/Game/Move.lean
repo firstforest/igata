@@ -176,18 +176,19 @@ def bouncedOff (push speed : Vec2) : Vec2 :=
 
 def Sight.clearWay (s : @& Sight names) (f : Body.Flying names) (start goal : Vec2) : Bool :=
   let steps := (Vec2.dist start goal / 24).ceil.toUInt64.toNat
-  (List.range steps).all fun k =>
-    let p := Vec2.mix start goal (k.fastFloat / steps.fastFloat)
+  (List.range (steps + 1)).all fun k =>
+    let p := Vec2.mix start goal (k.fastFloat / (max 1 steps).fastFloat)
     !isCliffAt p && !(s.ground.around 6 p).any fun x => !x.isFoe && x.weight ≥ 3 && x.weight > f.weight
 
 def Sight.aroundHero (s : @& Sight names) (f : Body.Flying names) : Vec2 :=
   let last := match f.combo with | some (.whirl angle) => angle | some .bomb | some .bounce | some .twin | none => 0
-  let at_ (reach : Float) : Vec2 := s.hero.pos + Vec2.polar reach (last - whirlTurn * f.left.val.fastFloat)
-  let ring := s.hero.level.radius + 74
-  let free (p : Vec2) : Bool := !isCliffAt p && Vec2.dist p (outOfCliffs (min f.kind.radius 20) p) < 1
-  match [1, 0.8, 0.6, 0.4, 0.2].map (fun share => at_ (ring * share)) |>.find? free with
-  | some p => p
-  | none => s.hero.pos
+  let out := Vec2.polar (s.hero.level.radius + 74) (last - whirlTurn * f.left.val.fastFloat)
+  let free (way : Vec2) : Bool :=
+    let p := s.hero.pos + way
+    s.clearWay f s.hero.pos p && Vec2.dist p (outOfCliffs (min f.kind.radius 20) p) < 4
+  let shrunk := [1, 0.8, 0.6, 0.4, 0.2].map fun (share : Float) => out * share
+  let alongWall : List Vec2 := [⟨0, out.y⟩, ⟨out.x, 0⟩]
+  s.hero.pos + (shrunk ++ alongWall).foldl (init := Vec2.zero) fun best way => if way.len > best.len && free way then way else best
 
 def Sight.steer (s : @& Sight names) (f : Body.Flying names) (pos push : Vec2) (struck : Array (Ref names)) : Vec2 :=
   match f.route with
@@ -205,8 +206,7 @@ def Sight.steer (s : @& Sight names) (f : Body.Flying names) (pos push : Vec2) (
 
 def Sight.soar (s : @& Sight names) (f : Body.Flying names) : Moved names :=
   let ahead := f.pos + f.speed
-  let hopsOver := f.route matches .circles
-  let blocked := isCliffAt ahead || !hopsOver && (s.ground.around 6 ahead).any (tooTallFor f ahead)
+  let blocked := isCliffAt ahead || (s.ground.around 6 ahead).any (tooTallFor f ahead)
   let pos := if blocked then f.pos else stayingOut (min f.kind.radius 20) f.pos ahead
   let onward (speed : Vec2) (clash : Clash names) (stops : Bool) : Moved names :=
     match f.soar (f.left.pred?.getD f.left) pos speed clash.struck clash.wear with
