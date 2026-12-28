@@ -59,7 +59,7 @@ def growsUnseen (ground : @& Ground names) (hero : Vec2) (p : Plant) : Bool :=
   Vec2.dist hero p.pos > away && (ground.around (p.kind.radius + 4) p.pos).isEmpty
 
 /-- 入れ替わる -/
-stage turnOver (b : @& Battle) (s : @& Scene b.names) (toll : Toll b.names) : Settled :=
+stage turnOver (b : @& Battle) (h : @& Handled b.names) (s : @& Scene b.names) (toll : Toll b.names) : Settled :=
   let wrecks := toll.bodies.left
   let (hero, grown) := (toll.hero.map (·.rewarded wrecks)).getD (s.hero, #[])
   let (sprouts, grownPlants) := b.sprouts.foldl (init := (#[], #[])) fun (waiting, ready) sprout =>
@@ -70,5 +70,5 @@ stage turnOver (b : @& Battle) (s : @& Scene b.names) (toll : Toll b.names) : Se
   let bodies := plants.zipIdx.foldl (init := toll.bodies) fun all (p, k) => all.join (b.nextName + k) p.body
   { grown, battle := {
       clock := b.clock + 1, hero, names := bodies.names, bodies := bodies.kept.map (·.follow bodies.remap)
-      sprouts := sprouts ++ wrecks.filterMap (·.sprout), blasts := s.coming ++ wrecks.filterMap (·.explosion), eye := hero.chasedBy b.eye, nextName := b.nextName + plants.size } }
+      sprouts := sprouts ++ wrecks.filterMap (·.sprout), blasts := s.coming ++ wrecks.filterMap (·.explosion), eye := hero.chasedBy b.eye, aiming := h.aiming, nextName := b.nextName + plants.size } }
 end Game

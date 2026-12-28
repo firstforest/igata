@@ -156,6 +156,30 @@ def Sight.soar (s : @& Sight names) (f : Body.Flying names) : Moved names :=
     | some left => if blocked || struck.size ≥ room then { s.settle (f.soar left pos speed struck) with landed } else { body := .flying (f.soar left pos speed struck), landed }
     | none => { s.settle (f.soar f.left pos speed struck) with landed }
 
+/-- 投げた時の道すじ -/
+structure Course where
+  /-- 通る所 -/
+  path : Array Vec2
+  /-- 落ちる所 -/
+  goal : Vec2
+  /-- 落ちた時の半径 -/
+  radius : Float
+
+def Sight.course (s : @& Sight names) (f : Body.Flying names) : Course :=
+  go f.left.val f #[]
+where
+  go : Nat → Body.Flying names → Array Vec2 → Course
+    | 0, f, path => { path, goal := f.pos, radius := f.kind.radius }
+    | n + 1, f, path => match s.soar f with
+      | { body := .flying f, .. } => go n f (path.push f.pos)
+      | { thud, .. } => { path, goal := thud.getD f.pos, radius := f.kind.radius }
+
+def Battle.foresee (b : @& Battle) : Option Course := do
+  let g ← graspIn b.bodies
+  let ground := b.ground
+  let sight : Sight b.names := { clock := b.clock, hero := b.hero, bodies := b.bodies, ground }
+  return sight.course (g.held.launch b.hero (b.aiming.direction b.camera ground b.hero))
+
 def besideHero (hero : Hero) (kind : Kind) : Vec2 :=
   let step : Vec2 := hero.facing * ((hero.level.radius + kind.radius + 14) / 8)
   let rec go : Nat → Vec2 → Vec2

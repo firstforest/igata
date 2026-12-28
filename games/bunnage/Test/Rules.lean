@@ -185,6 +185,39 @@ def scenarios : Array Scenario := #[
       expect !(← holding)
       waitFor "当たる" 40 fun _ cues => cues.any (· matches .hit _)
       expect (← healthOf .slime) = some 2 },
+  { name := "カーソルを動かすと、キーでもカーソルへ投げる"
+    start := field #[thing .pebble 20 0]
+    script := do
+      let spot := (← battle).camera.toScreen (nearHome (-200) 0)
+      let away := (← battle).camera.toScreen (nearHome (-200) 60)
+      hold [.mouse] 1 (pointing := away)
+      hold [.mouse, .grab] 1 (pointing := away)
+      expect (← holding)
+      expect ((← battle).aiming matches .ahead _)
+      hold [.mouse] 1 (pointing := spot)
+      hold [.mouse, .grab] 1 (pointing := spot)
+      expect !(← holding)
+      expect (← battle).hero.facing.x < -0.9 },
+  { name := "カーソルを動かさなければ、向いている方へ投げる"
+    start := field #[thing .pebble 20 0]
+    script := do
+      let spot := (← battle).camera.toScreen (nearHome (-200) 0)
+      hold [.mouse] 1 (pointing := spot)
+      for _ in [0:2] do
+        hold [.mouse, .grab] 1 (pointing := spot)
+        hold [.mouse] 1 (pointing := spot)
+      expect !(← holding)
+      expect (← battle).hero.facing.x > 0.9 },
+  { name := "予測線の終わりに、投げた物が落ちる"
+    start := field #[thing .rock 30 0, thing .tree 230 6] (levelOf 2)
+    script := do
+      press
+      let some course := (← battle).foresee | throw "予測線が無い"
+      expect course.path.size > 5
+      hold [.grab] 1
+      waitFor "落ちる" 80 fun _ cues => cues.any (· matches .thud _)
+      let some spot := (← get).lastCues.findSome? (fun | .thud places => places[0]? | _ => none) | throw "落ちた所が無い"
+      expect Vec2.dist spot course.goal < 0.01 },
   { name := "手の届く物をクリックすると、いちばん近くなくてもそれを掴む"
     start := field #[thing .pebble 20 0, thing .branch (-26) 0]
     script := do
