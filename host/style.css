@@ -11,7 +11,8 @@ aside { background: var(--panel); border-left: 1px solid var(--line); padding: 1
 h2 { font-size: 13px; margin: 20px 0 8px; color: var(--soft); font-weight: 600; }
 button { font: inherit; color: var(--text); background: #1f2942; border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; cursor: pointer; white-space: nowrap; }
 button:hover { border-color: var(--mark); } button[aria-pressed=true] { background: var(--mark); color: #06231e; }
-button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid var(--mark); outline-offset: 2px; }
+select { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; }
+button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible { outline: 2px solid var(--mark); outline-offset: 2px; }
 a { color: var(--mark); } input[type=range] { accent-color: var(--mark); width: 100%; }
 .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 8px; } label.row { flex-wrap: nowrap; white-space: nowrap; }
 .knob { display: grid; grid-template-columns: 1fr auto; margin-bottom: 6px; } .knob input { grid-column: 1 / -1; } .knob output { color: var(--mark); font-variant-numeric: tabular-nums; }
