@@ -24,6 +24,10 @@ palette where
   bark
   /-- 咲いた花と目立つ文字 -/
   bloomed
+  /-- 写しの流れ -/
+  echo
+  /-- 促しの流れ -/
+  quick
   /-- 芽と主人公 -/
   leaf
   /-- 経験値 -/
@@ -63,6 +67,8 @@ themes Theme where
     lit := 0x3a4466
     bark := 0xb86f50
     bloomed := 0xfee761
+    echo := 0x0099db
+    quick := 0xf6757a
     leaf := 0x63c74d
     dew := 0x2ce8f5
     blood := 0xe43b44
