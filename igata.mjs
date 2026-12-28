@@ -78,7 +78,7 @@ async function capture(out, plan) {
     const made = await new Promise((ok, no) => {
       const timer = setTimeout(() => no(new Error(`${path.basename(out)} を作れませんでした(${limit}秒で打ち切り)`)), limit * 1000);
       serve(p, { port: 0, shot: { input: { replay, ...input }, done: d => { clearTimeout(timer); ok(d); }, fail(e) { clearTimeout(timer); no(e); } } }).then(w => {
-        web = w; child = spawn(exe, ['--headless=new', '--no-first-run', '--enable-unsafe-swiftshader', ...(process.getuid?.() === 0 ? ['--no-sandbox'] : []), `--user-data-dir=${dir}`, `http://localhost:${w.port}/?shot=1`], { stdio: 'ignore' }); child.on('error', no);
+        web = w; child = spawn(exe, ['--headless=new', '--no-first-run', '--enable-unsafe-swiftshader', ...(process.getuid?.() === 0 ? ['--no-sandbox'] : []), `--user-data-dir=${dir}`, `http://localhost:${w.port}/?shot=1`], { stdio: 'ignore' }); child.on('error', no); child.on('exit', () => no(new Error('ブラウザが途中で終わりました')));
       }, no);
     });
     fs.writeFileSync(out, made); console.log(out);
@@ -127,7 +127,7 @@ const commands = {
   shot: () => capture(path.resolve(opt.out ?? 'shot.png'), replay => ({ input: { tick: +(opt.tick ?? replay.ticks) }, limit: 60 })),
   video: () => capture(path.resolve(opt.out ?? 'video.mp4'), replay => {
     const to = Math.min(+(opt.tick ?? replay.ticks), replay.ticks), from = Math.max(0, to - Math.round(+(opt.seconds ?? Infinity) * 60)); if (!(from < to)) throw new Error('動画の長さが0秒です。--tick と --seconds を見直します');
-    return { input: { film: { from, to } }, limit: 60 + to - from };
+    return { input: { film: { from, to } }, limit: 60 + to };
   }),
   async page() {
     const size = (opt.size ?? '1280x960').match(/^(\d+)x(\d+)$/)?.slice(1).map(Number); if (!size) throw new Error('--size は 1280x960 のように書きます');

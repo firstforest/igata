@@ -16,7 +16,7 @@ function fit() {
 if (query.has('shot')) screen.resize(W, H); else new ResizeObserver(fit).observe($('stage'));
 
 const down = new Set(), tapped = new Set(), touching = new Set(); let touchDown = null, touchedBefore = false, leading = null, byMouse = false, mouseOver = false; const forgetTaps = () => { tapped.clear(); touchDown = null; }; let pointer = { x: W / 2, y: H / 2 };
-const typing = e => e.target instanceof HTMLInputElement && e.target.type !== 'range';
+const typing = e => e.target instanceof HTMLSelectElement || e.target instanceof HTMLInputElement && e.target.type !== 'range';
 const beforeOtherListeners = { capture: true };
 addEventListener('keydown', e => {
   speaker.wakeOnUserGesture(); if (typing(e) || e.ctrlKey || e.metaKey) return;
@@ -138,14 +138,15 @@ $('keep').onclick = async () => { const r = await (await post('/replay', session
 $('open').onclick = () => $('file').click();
 $('file').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) try { open(JSON.parse(await f.text())); if (trouble.game.title === unopened) report([]); } catch (e) { report([{ text: String(e.message ?? e) }], unopened); } };
 const hand = (blob, name) => { const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); };
-let runtime, filming = null; const filmOf = (from, to, more) => film({ runtime, read: bytes, played: session, from, to, themes: screen.themes, tried: screen.tried, ...more });
+let filming = null; const filmOf = (from, to, more) => film({ played: session, from, to, themes: screen.themes, tried: screen.tried, ...more });
 $('film').onclick = async () => {
   if (filming) return filming.abort();
-  const to = session.goal ?? session.tick, seconds = +$('span').value, from = seconds ? Math.max(0, to - seconds * 60) : 0; if (from === to) return;
+  if (session.goal !== undefined) return; const to = session.tick, seconds = +$('span').value, from = seconds ? Math.max(0, to - seconds * 60) : 0; if (from === to) return;
   const { signal } = filming = new AbortController(), show = part => { $('film').textContent = `やめる ${Math.floor(part * 100)}%`; }; pause(true); $('span').disabled = true; show(0);
   try { hand(await filmOf(from, to, { signal, onProgress: show }), `${game}-${Math.floor(from / 60)}-${Math.ceil(to / 60)}.mp4`); if (trouble.game.title === unfilmed) report([]); } catch (e) { if (!signal.aborted) report([{ text: String(e.message ?? e) }], unfilmed); }
   filming = null; $('span').disabled = false; $('film').textContent = '動画を保存';
 };
+$('span').onchange = () => canvas.focus();
 const stopped = '実行中のエラー';
 const unfilmed = '動画を作れませんでした';
 const unsaved = '配色を保存できませんでした';
@@ -216,15 +217,15 @@ let queue = Promise.resolve();
 const inOrder = f => queue = queue.then(f).catch(e => report([{ text: String(e.message ?? e) }], '読み込めませんでした'));
 
 async function start() {
-  const alone = window.IGATA, first = alone ?? await (await fetch('/state')).json(); game = first.game; runtime = first.runtime ?? '/runtime.wasm';
+  const alone = window.IGATA, first = alone ?? await (await fetch('/state')).json(); game = first.game;
   document.body.classList.toggle('alone', !!alone); if (alone) $('model').removeAttribute('target');
-  session = new Session(await Runtime.load(await bytes(runtime)), +(query.get('seed') ?? 1));
+  session = new Session(await Runtime.load(await bytes(first.runtime ?? '/runtime.wasm')), +(query.get('seed') ?? 1));
   $('busy').hidden = true;
   window.igata = { session, go, pause, screen, get info() { return { ...info, step: average }; } };
   if (first.code) await update(first); if (first.notes?.length) report(first.notes); reportTuning(first.tuningProblem); heard = tuningText(first);
   if (query.has('shot')) {
     const data = await (await fetch('/shot-input')).json(); pause(true); session.open(data.replay); const shot = b => fetch('/shot', { method: 'POST', headers: { 'content-type': b.type }, body: b });
-    if (data.film) return void await shot(await filmOf(data.film.from, data.film.to));
+    if (data.film) { session.seek(data.film.to); return void await shot(await filmOf(data.film.from, data.film.to)); }
     session.seek(data.tick); paint(); canvas.toBlob(shot); return;
   }
   fit(); requestAnimationFrame(frame);
