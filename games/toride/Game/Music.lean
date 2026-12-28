@@ -1,5 +1,5 @@
 import Game.World
-import Game.Hand
+import Game.Rival
 import Game.Tuning
 namespace Game
 open Igata Sound
@@ -99,13 +99,15 @@ def ruin : Song VigilLayer := .write 60 (steps := 16) (bars := 4) fun
 def hornsFrom : Nat := 6
 
 def Army.soldiers (a : @& Army names foes) : Nat := (a.refs (·.isSoldier)).size
+def Army.isRaiding (a : @& Army names foes) : Bool := a.units.any fun u => u.isSoldier && !u.isGuarding
+def Army.isStriking (a : @& Army names foes) : Bool := a.units.any fun u => match u.role with | .soldier s => !s.ready | .worker _ => false
 def Keep.crumbling (k : Keep) : Bool := k.health.now.val * 3 ≤ k.health.max.val
 
 def fighting (b : Battle) : List Playing :=
   [siege.play fun
     | .strings | .bass => 1
     | .horns => if b.armies.mine.soldiers ≥ hornsFrom then 1 else 0
-    | .drums => if b.rival matches .attacking _ then 1 else 0
+    | .drums => if b.armies.theirs.isRaiding || b.armies.mine.isStriking then 1 else 0
     | .alarm => if b.armies.mine.keep.crumbling then 1 else 0]
 
 def music [Tuning] (w : World) : List Playing :=
