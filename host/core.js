@@ -190,13 +190,14 @@ export class Encore {
   step() {
     const s = this.#session; if (s.values.join() !== this.#values) throw new Error('途中で、つまみの値が変わりました');
     const given = this.#state; this.#leakBrokenState();
-    try { this.#state = s.after(given, this.#log, this.tick++); } catch (e) { s.resetStack(); throw e; }
+    this.#state = this.#ask(() => s.after(given, this.#log, this.tick++));
     if (this.#marks[0]?.tick === this.tick) { s.game.release(this.#state); this.#state = this.#marks.shift().state; }
   }
   #leakBrokenState() { this.#state = 0; }
-  draw() { return this.#session.draw(this.#state); }
-  sounds() { return this.#session.game.cueCount() ? this.#session.sounds() : null; }
-  music() { return this.#session.music(this.#state); }
+  #ask(f) { try { return f(); } catch (e) { this.#session.resetStack(); throw e; } }
+  draw() { return this.#ask(() => this.#session.draw(this.#state)); }
+  sounds() { return this.#ask(() => this.#session.game.cueCount() ? this.#session.sounds() : null); }
+  music() { return this.#ask(() => this.#session.music(this.#state)); }
   close() { for (const { state } of [{ state: this.#state }, ...this.#marks]) if (state) this.#session.game.release(state); this.#marks = []; }
 }
 
