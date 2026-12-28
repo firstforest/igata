@@ -21,7 +21,7 @@ const beforeOtherListeners = { capture: true };
 addEventListener('keydown', e => {
   speaker.wakeOnUserGesture(); if (typing(e) || e.ctrlKey || e.metaKey) return;
   const code = e.code.replace('Numpad', 'Digit');
-  if (session?.actions.some(c => c.signals.includes(code))) { if (!e.repeat) { stopSwipe(); tap(code); } down.add(code); if (e.target === document.body || e.target === canvas || e.code.startsWith('Arrow')) e.preventDefault(); return; }
+  if (session?.actions.some(c => c.signals.includes(code))) { if (!e.repeat) { stopSwipe(); tap(code); down.add(code); } if (e.target === document.body || e.target === canvas || e.code.startsWith('Arrow')) e.preventDefault(); return; }
   const act = { KeyP: 'toggle', Comma: 'prev', Period: 'next', KeyB: 'back', KeyL: 'loop' }[e.code]; if (act && !e.repeat || act === 'prev' || act === 'next') $(act).click();
 }, beforeOtherListeners);
 addEventListener('keyup', e => { const code = e.code.replace('Numpad', 'Digit'); if (down.delete(code)) lifted.add(code); }, beforeOtherListeners); addEventListener('blur', () => down.clear());
