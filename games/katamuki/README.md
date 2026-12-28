@@ -10,3 +10,4 @@
 | `Level.lean` | ステージ。地図の書き方を間違えると型エラーになる |
 | `Roll.lean` | 一手を進める処理 |
 | `Paint.lean` | 盤面の描画 |
+| `Music.lean` | 曲 |
