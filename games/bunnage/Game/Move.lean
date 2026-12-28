@@ -165,6 +165,10 @@ def homeward (speed to : Vec2) : Vec2 :=
   speed.turned (max (-0.14) (min 0.14 gap))
 where atan2 := Float.atan2
 
+def cliffPush (pos speed : Vec2) : Vec2 :=
+  let push : Vec2 := ⟨if isCliffAt (pos + ⟨speed.x, 0⟩) then -speed.x else 0, if isCliffAt (pos + ⟨0, speed.y⟩) then -speed.y else 0⟩
+  if push.len2 > 0 then push else speed * (-1 : Float)
+
 def bouncedOff (push speed : Vec2) : Vec2 :=
   let out := push.unit
   let into := speed.x * out.x + speed.y * out.y
@@ -207,13 +211,14 @@ def Sight.soar (s : @& Sight names) (f : Body.Flying names) : Moved names :=
     let clash := f.clash met
     { onward f.speed clash blocked with landed := clash.struck.map fun r => (Target.body r, f.blow) }
   | .thrown =>
+    let push := if isCliffAt ahead then cliffPush f.pos f.speed else pos - ahead
     let stuck := blocked || Vec2.dist pos f.pos < f.speed.len * 0.5
     let (clash, stops) := match f.kind.route with
       | .straight => (f.clash met, blocked)
       | .rolls => (f.clash met, stuck)
       | .returns => (f.clash met, stuck || f.caughtBy s.hero)
       | .bounces => (f.clash (met.extract 0 1), false)
-    { onward (s.steer f pos (pos - ahead) clash.struck) clash stops with landed := clash.struck.map fun r => (Target.body r, f.blow) }
+    { onward (s.steer f pos push clash.struck) clash stops with landed := clash.struck.map fun r => (Target.body r, f.blow) }
 
 /-- 投げた時の道すじ -/
 structure Course where

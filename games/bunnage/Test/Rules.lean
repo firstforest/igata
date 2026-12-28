@@ -290,6 +290,13 @@ def scenarios : Array Scenario := #[
       release
       wait 24
       expect (← battle).bodies.any fun | .flying f => f.speed.x < 0 | _ => false },
+  { name := "崖へ斜めに当たると、崖に向かう分だけ跳ね返る"
+    start := fieldOf cornered #[]
+    script := do
+      let atWall : Vec2 := ⟨30 * land.tiles.tileSize - 4, cornered.pos.y⟩
+      let speed : Vec2 := ⟨6, 10.4⟩
+      let after := bouncedOff (cliffPush atWall speed) speed
+      expect Vec2.dist after ⟨-6, 10.4⟩ < 0.01 },
   { name := "崖に当てた岩は、すぐ止まって拾える"
     start := fieldOf cornered #[{ kind := .thing .rock, pos := cornered.pos - ⟨45, 0⟩ }]
     script := do
