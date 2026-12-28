@@ -289,7 +289,9 @@ def scenarios : Array Scenario := #[
       let branch := (← battle).camera.toScreen (nearHome (-24) 0)
       hold [.click, .mouse] 1 (pointing := branch)
       expect (← battle).hero.facing.x > 0.9
-      hold [.click, .mouse] 1 (pointing := branch)
+      let away := (← battle).camera.toScreen (nearHome 0 200)
+      hold [.click] 1 (pointing := away)
+      expect ((← battle).aiming.mouse.map (·.vec)).any (Vec2.dist · away.vec < 0.01)
       expect (Battle.held (← battle)).map (·.cargo.kind) = #[Kind.thing .branch] },
   { name := "投げると同時に素早くクリックしても、指した物を掴む"
     start := field #[thing .pebble 20 0, thing .pebble (-18) 0, thing .branch 0 26]

@@ -88,13 +88,14 @@ stage handle (action : Action) (b : Battle) (ground : @& Ground b.names) : Handl
   let hero := if action.walk.len2 > 0 then { b.hero with facing := action.walk } else b.hero
   let grasp := graspIn b.bodies
   let pace := match grasp with | some g => paceWith g.held.load.weight | none => 1
-  let aiming := b.aiming.follow action (grasp.map (·.held.trigger))
+  let aiming := b.aiming.follow action (grasp.map (·.held.trigger) <|> b.awaiting.map (·.trigger))
+  let pulled := action.pulled b.camera
   let kept : Handled b.names := { hero, bodies := b.bodies, step := action.walk * (heroSpeed.val * pace), aiming, said := #[] }
-  match grasp, action.pulled <|> b.awaiting with
+  match grasp, pulled <|> b.awaiting with
   | some g, _ => if action.keeps g.held.trigger then kept else
     let aimed := if action.mouse.isSome && action.clicked.isNone then aiming else b.aiming
-    { kept.throw g (aimed.direction b.camera ground hero) with awaiting := action.pulled }
-  | none, some (.mouse place) => { kept with aiming := .cursor place }.reach .mouse ground (some (b.camera.toWorld place))
+    { kept.throw g (aimed.direction b.camera ground hero) with awaiting := pulled }
+  | none, some (.mouse spot) => kept.reach .mouse ground (some spot)
   | none, some .button => { kept with aiming := aiming.byKey }.reach .button ground none
   | none, none => kept
 end Game
