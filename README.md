@@ -9,26 +9,63 @@ Lean 4で書く、2Dブラウザゲームエンジンです。試作のゲーム
 
 ## 始め方(Windows)
 
-1. [mise](https://mise.jdx.dev/)を入れて、新しいターミナルを開きます。
+PowerShellで、上から順に実行します。
 
-   ```
+### 最初の1回だけ
+
+1. [mise](https://mise.jdx.dev/)を入れます。igataが使うLeanとDenoを入れる道具です。
+
+   ```powershell
    winget install jdx.mise
    ```
 
-2. このフォルダで動かします。初回は、LeanとDenoが自動で入ります(ダウンロードは約700MB)。
+2. PowerShellを開き直し、miseの版を見ます。
 
+   ```powershell
+   mise --version
    ```
+
+   Leanを入れられるのは `2026.11.15` からです。それより古ければ、`mise self-update` で新しくします。
+
+3. igataをダウンロードし、できた `igata` フォルダに入ります。
+
+   ```powershell
+   git clone https://github.com/firstforest/igata
+   cd igata
+   ```
+
+4. igataの設定をmiseに許可し、LeanとDenoを入れます。合わせて約700MBをダウンロードします。
+
+   ```powershell
    mise trust
+   mise install
+   ```
+
+### 遊ぶ時
+
+1. `igata` フォルダで、ゲームを選んで起動します。
+
+   ```powershell
    mise igata dev --game mure
    ```
 
-3. `http://localhost:5180` を開きます。
+   | ゲーム | `--game` に書く名前 |
+   |---|---|
+   | むれ | `mure` |
+   | かたむき | `katamuki` |
+   | ぴょん | `pyon` |
+   | とりで | `toride` |
+   | ぶんなげ | `bunnage` |
 
-別の場所のLeanを使うなら、環境変数 `IGATA_LEAN` に入れます。
+2. ブラウザで <http://localhost:5180> を開きます。
+
+3. 終わる時は、起動したPowerShellで `Ctrl+C` を押します。
+
+miseを使わずに入れたLeanで動かすなら、そのフォルダを環境変数 `IGATA_LEAN` に入れます。
 
 ## 試す
 
-ゲームを始めて、`games/mure/` の次の所を直して保存します。
+「むれ」を起動したまま、`games/mure/` の次の所を直して保存します。
 
 | 直す所 | 起こること |
 |---|---|
