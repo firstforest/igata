@@ -71,7 +71,7 @@ structure Surge where
 
 def crowding (level : Level) (toppled : Nat) (region : Region) : Nat :=
   let most := min (horde.nat * (30 + toppled) / 720) (horde.nat * level.throngShare / 100)
-  if region = .nest then most / 2 else most
+  min horde.nat (max 1 (if region = .nest then most / 2 else most))
 
 def Battle.burrows (b : Battle) (region : Region) : Array Vec2 :=
   let all := region.spots.map land.tiles.center
