@@ -176,8 +176,8 @@ def bouncedOff (push speed : Vec2) : Vec2 :=
 
 def Sight.clearWay (s : @& Sight names) (f : Body.Flying names) (start goal : Vec2) : Bool :=
   let steps := (Vec2.dist start goal / 24).ceil.toUInt64.toNat
-  (List.range (steps + 1)).all fun k =>
-    let p := Vec2.mix start goal (k.fastFloat / (max 1 steps).fastFloat)
+  (List.range steps).all fun k =>
+    let p := Vec2.mix start goal (k.fastFloat / steps.fastFloat)
     !isCliffAt p && !(s.ground.around 6 p).any fun x => !x.isFoe && x.weight ≥ 3 && x.weight > f.weight
 
 def Sight.aroundHero (s : @& Sight names) (f : Body.Flying names) : Vec2 :=
@@ -185,7 +185,7 @@ def Sight.aroundHero (s : @& Sight names) (f : Body.Flying names) : Vec2 :=
   let out := Vec2.polar (s.hero.level.radius + 74) (last - whirlTurn * f.left.val.fastFloat)
   let free (way : Vec2) : Bool :=
     let p := s.hero.pos + way
-    s.clearWay f s.hero.pos p && Vec2.dist p (outOfCliffs (min f.kind.radius 20) p) < 4
+    s.clearWay f p s.hero.pos && Vec2.dist p (outOfCliffs (min f.kind.radius 20) p) < 4
   let shrunk := [1, 0.8, 0.6, 0.4, 0.2].map fun (share : Float) => out * share
   let alongWall : List Vec2 := [⟨0, out.y⟩, ⟨out.x, 0⟩]
   s.hero.pos + (shrunk ++ alongWall).foldl (init := Vec2.zero) fun best way => if way.len > best.len && free way then way else best
@@ -202,7 +202,10 @@ def Sight.steer (s : @& Sight names) (f : Body.Flying names) (pos push : Vec2) (
       match Ground.nearestBy fresh pos with
       | some next => (next.pos - pos).unit * f.speed.len
       | none => onward
-  | .circles => let to := s.aroundHero f - pos; to.unit * min 30 to.len
+  | .circles =>
+    let next := s.aroundHero f
+    let to := (if s.clearWay f pos next then next else s.hero.pos) - pos
+    to.unit * min 30 to.len
 
 def Sight.soar (s : @& Sight names) (f : Body.Flying names) : Moved names :=
   let ahead := f.pos + f.speed
