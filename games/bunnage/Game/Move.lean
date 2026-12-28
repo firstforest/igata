@@ -137,7 +137,7 @@ def Sight.settle (_s : @& Sight names) (f : Body.Flying names) : Moved names :=
   let pain := match f.flight, f.kind with
     | .kicked, _ => 0
     | .blown, _ => f.health.now.val
-    | .thrown, .foe _ => powerOf f.weight
+    | .thrown, .foe _ => powerOf f.weight / 2
     | .thrown, .thing _ => 1
   { body := (f.land pain).any, thud := if f.flight matches .blown then none else some f.pos
     coming := match f.flight, f.kind with

@@ -184,7 +184,7 @@ def scenarios : Array Scenario := #[
       press
       wait 60
       expect (← healthOf .orc).any (· < 30)
-      expect ((← healthOf .goblin).all (· < 14)) },
+      expect (← healthOf .goblin).any (· < 14) },
   { name := "倒れた敵は吹き飛び、うしろの敵を巻き込む"
     start := field #[thing .barrel 36 0, foe .slime 200 0, foe .orc 330 0] (levelOf 2)
     script := do

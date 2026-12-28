@@ -258,6 +258,13 @@ def Body.heaviness : Body names → Option (Vec2 × Nat)
   | .lying l => some (l.pos, l.thing.weight)
   | _ => none
 
+def Body.hides (body : Body names) (h : Hero) : Bool :=
+  let covers (pos : Vec2) (radius : Float) := pos.y > h.pos.y && Vec2.dist pos h.pos < radius + h.level.radius
+  match body with
+  | .prowling p => covers p.pos p.species.radius
+  | .lying l => covers l.pos (l.thing.radius * 1.6)
+  | _ => false
+
 structure Layer where
   depth : Float
   look : Draw Unit
@@ -301,10 +308,14 @@ def drawBattle (b : Battle) (fx : Effects) : Draw Unit := do
       if let some s := ground.handiest b.hero then circle s.pos (s.radius + 7) (paper.fade 0.75) 3
     let flash := fx.flash.lit b.names
     let stuck := fx.stuck.lit b.names
-    let layers := b.bodies.foldRef #[] fun all r body => match body.layer b eye flash stuck r with | some l => all.push l | none => all
+    let hero : Array Layer := #[{ depth := b.hero.pos.y, look := do
+      drawHero b.hero b.clock (!held.isEmpty) fx.walking (freshest fx.swing) (freshest fx.growth)
+      for h in held do drawHeld h b.hero b.clock }]
+    let layers := hero ++ b.bodies.foldRef #[] fun all r body => match body.layer b eye flash stuck r with | some l => all.push l | none => all
     for l in layers.qsort (fun x y => x.depth < y.depth) do l.look
-    drawHero b.hero b.clock (!held.isEmpty) fx.walking (freshest fx.swing) (freshest fx.growth)
-    for h in held do drawHeld h b.hero b.clock
+    if b.bodies.any (·.hides b.hero) then
+      circle b.hero.pos (b.hero.level.radius + 8) ink 7
+      circle b.hero.pos (b.hero.level.radius + 7) amber 4
     for body in b.bodies do if let .prowling p := body then drawFire p b.clock
     for (p, age) in fx.dust do for i in [0:5] do posed ((burstOut ++ .slide .zero (Vec2.polar 24 (i.fastFloat * 1.2566))).during age .slowDown) p do circle p 8 (paper.fade 0.8)
     let budged := b.bodies.foldRef #[] fun all r body => match stuck.get r, body.heaviness with
