@@ -175,7 +175,7 @@ export class Session {
     if (!data.actions) throw new Error('操作の名前が無い、古い記録です');
     if (!this.reads(data.saved ?? null)) throw new Error('記録を始めた時に残っていた物を、いまのゲームでは読めません');
     const log = data.runs.flatMap(([n, ...e]) => Array.from({ length: n }, () => e));
-    if (data.tuning) { if (data.tuning.length !== this.values.length) throw new Error('記録のつまみの数が、いまのゲームと違います'); this.mustTune(data.tuning); }
+    if (data.tuning) { if (data.tuning.length !== this.values.length) throw new Error('記録の調整値の数が、現在のゲームと違います'); this.mustTune(data.tuning); }
     this.seed = data.seed >>> 0; this.saved = data.saved ?? null; this.log = log.map(translator(data.actions, this.actions)); this.restart();
   }
 }
@@ -188,7 +188,7 @@ export class Encore {
     const first = this.#marks.shift(); this.#state = first.state; this.tick = first.tick;
   }
   step() {
-    const s = this.#session; if (s.values.join() !== this.#values) throw new Error('途中で、つまみの値が変わりました');
+    const s = this.#session; if (s.values.join() !== this.#values) throw new Error('途中で、調整値が変わりました');
     const given = this.#state; this.#leakBrokenState();
     this.#state = this.#ask(() => s.after(given, this.#log, this.tick++));
     if (this.#marks[0]?.tick === this.tick) { s.game.release(this.#state); this.#state = this.#marks.shift().state; }

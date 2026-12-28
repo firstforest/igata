@@ -79,7 +79,7 @@ def trespasses (module : Name) (before env : Environment) (added : Array Constan
       if !(env.isConstructor used || env.isProjectionFn used) || !isPrivateName used || !before.constants.map₂.contains used || mkPrivateNameCore module (privateToUserName used) == used then continue
       let what := match env.find? used with
         | some (.ctorInfo i) => s!"{i.induct} をじかに作るか、分解しています。{i.induct} のあるファイルの関数か遷移を使います。"
-        | _ => s!"よそのファイルの private な欄 {privateToUserName used} を使っています。"
+        | _ => s!"ほかのファイルの private なフィールド {privateToUserName used} を使っています。"
       out := out.push (placeOf env c.name, s!"{privateToUserName c.name} が、{what}")
   return out
 

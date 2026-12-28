@@ -16,26 +16,26 @@ import { reload } from './tools/reload.mjs';
 import { test } from './tools/test.mjs';
 import { Runtime, Session, tuningValues } from './host/core.js';
 
-const help = `使い方: mise igata <命令>
+const help = `使い方: mise igata <コマンド>
 
-  dev                       手元で動かす。出てくるアドレスをブラウザで開く。ゲームのコードを保存するとすぐ反映される
-  check                     型と境目を検査し、図(model.md)を作り直す
-  diff [--since main]       モデルの図と筋書きの、変更前との差分をMarkdownで出す
-  test [記録] [--plays 回数] [--tick N]  筋書きと、いつでも成り立つことを確かめる(記録を渡すと、その記録だけ)
-  run  [記録] [--tick N]     画面なしで進め、状態を文字で出す
-  shot [記録] [--tick N] [--out 絵.png]  その時点の画面を画像にする
-  video [記録] [--tick N] [--seconds 秒] [--out 動画.mp4]  その時点までを、音の付いた動画にする(--seconds で、直前の何秒かに絞る)
-  page [操作] [--out 場所] [--size 1280x960]  実際の画面を操作し、撮る(操作の書き方は下)
-  same [記録] [--tick N]     2回再生して、結果が完全に一致するか確かめる
-  bench [記録] [--set 名前=値,…]  つまみを変えて、1ステップの計算時間を測る
-  reload                    反映が、変えた所だけの検査で済み、全体の検査と同じ結果になるか確かめる
-  dist                      そのまま公開できる形を dist/ に作る(--about で、公開先の検索用の説明を入れる)
+  dev                       開発用サーバーを起動する。表示されたアドレスをブラウザで開く。ゲームのコードを保存すると、すぐに反映される
+  check                     型と、エンジンとゲームの依存関係を検査し、図(model.md)を生成し直す
+  diff [--since main]       モデルの図とテストシナリオの、変更前との差分をMarkdownで出力する
+  test [記録] [--plays 回数] [--tick N]  テストシナリオと、常に成り立つべき条件を確認する(記録を渡すと、その記録だけ)
+  run  [記録] [--tick N]     画面を使わずに進め、状態をテキストで出力する
+  shot [記録] [--tick N] [--out 絵.png]  指定した時点の画面を画像にする
+  video [記録] [--tick N] [--seconds 秒] [--out 動画.mp4]  指定した時点までを、音声付きの動画にする(--seconds で、直前の何秒間かに絞る)
+  page [操作] [--out 場所] [--size 1280x960]  実際の画面を操作し、撮影する(操作の書き方は下)
+  same [記録] [--tick N]     2回再生して、結果が完全に一致するか確認する
+  bench [記録] [--set 名前=値,…]  調整値を変えて、1ステップの計算時間を測る
+  reload                    ホットリロードで、変更した箇所だけが検査し直され、全体の検査と同じ結果になるか確認する
+  dist                      公開用のファイルを dist/ に作る(--about で、公開先の検索用の説明を入れる)
 
-  --game 名前      games/ の中のゲーム。1つしか無い時と、ゲームの中の記録を渡す時は省ける。check、diff、test は、省くとすべてのゲームを確かめる
+  --game 名前      games/ の中のゲーム。1つしかないときと、games/名前/ の中の記録を渡すときは省略できる。check、diff、test で省略すると、すべてのゲームが対象になる
 
-記録は、画面の「記録を保存」でゲームの replays/ に入る。省くと、何も操作しないプレイになる。
+記録は、画面の「記録を保存」でゲームの replays/ に保存される。省略すると、何も操作しないプレイになる。
   --hold 名前,…    記録の代わりに、押し続ける操作を actions の名前で指定する(例: walk.left)
-  --seed N         乱数の種
+  --seed N         乱数のシード
 
 page の操作は「;」で並べる。例: mise igata page "tap enter; hold right 60; film 3 10"
 ${verbs}`;
@@ -55,7 +55,7 @@ async function project({ extra, level = 'good', game = chosen() } = {}) {
 function record(actions) {
   if (rest[0]) return JSON.parse(fs.readFileSync(rest[0], 'utf8'));
   const n = +(opt.tick ?? 600), holding = (opt.hold ?? '').split(',').filter(Boolean), bitOf = name => actions.find(c => c.name === name)?.bit;
-  const unknown = holding.filter(name => !bitOf(name)); if (unknown.length) throw new Error(`操作 ${unknown.join('、')} は無い。--hold で選ぶ: ${actions.map(c => c.name).join('、')}`);
+  const unknown = holding.filter(name => !bitOf(name)); if (unknown.length) throw new Error(`操作 ${unknown.join('、')} はありません。--hold で指定できる操作: ${actions.map(c => c.name).join('、')}`);
   const held = holding.reduce((h, name) => h | bitOf(name), 0), by = signal => actions.filter(c => c.signals.includes(signal)).reduce((h, c) => h | c.bit, 0), confirm = by('Enter'), chooseFirst = by('Digit1'), runs = [[10, 0, 480, 270], [2, confirm, 480, 270]]; for (let t = 12; t < n; t += 30) runs.push([28, held, 480, 270], [2, held | chooseFirst, 480, 270]);
   return { seed: +(opt.seed ?? 1), ticks: n, actions: actions.map(c => c.name), runs };
 }
@@ -69,7 +69,7 @@ function browser() {
   const w = [process.env['PROGRAMFILES(X86)'], process.env.PROGRAMFILES, process.env.LOCALAPPDATA].filter(Boolean);
   const list = [process.env.IGATA_BROWSER, ...w.flatMap(d => [`${d}/Microsoft/Edge/Application/msedge.exe`, `${d}/Google/Chrome/Application/chrome.exe`]),
     '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'];
-  const b = list.find(f => f && fs.existsSync(f)); if (!b) throw new Error('EdgeかChromeが見つかりません。IGATA_BROWSER に場所を入れてください。'); return b;
+  const b = list.find(f => f && fs.existsSync(f)); if (!b) throw new Error('EdgeかChromeが見つかりません。環境変数 IGATA_BROWSER にパスを設定してください。'); return b;
 }
 
 async function capture(out, plan) {
@@ -101,7 +101,7 @@ const commands = {
     }
     console.log(parts.join('\n\n'));
   },
-  run: () => headless(s => { const r = record(s.actions); s.open(r); s.seek(+(opt.tick ?? r.ticks)); console.log(s.dump().slice(0, +(opt.chars ?? 1e9))); console.error(`ステップ ${s.tick}  指紋 ${s.hash()}`); }),
+  run: () => headless(s => { const r = record(s.actions); s.open(r); s.seek(+(opt.tick ?? r.ticks)); console.log(s.dump().slice(0, +(opt.chars ?? 1e9))); console.error(`ステップ ${s.tick}  ハッシュ値 ${s.hash()}`); }),
   async test() {
     const count = (name, usual) => { const v = opt[name] ?? usual; if (!/^\d+$/.test(v) || +v < 1) throw new Error(`--${name} は、1以上の整数で書きます`); return +v; };
     const seed = +(opt.seed ?? 1), plays = count('plays', 40), ticks = count('tick', 3000); if (!Number.isInteger(seed)) throw new Error('--seed は、整数で書きます');
@@ -114,7 +114,7 @@ const commands = {
   async reload() { if (!await reload()) process.exitCode = 1; },
   same: () => headless(s => {
     const r = record(s.actions), n = +(opt.tick ?? r.ticks); s.open(r); s.seek(n); const a = s.hash(); s.seek(Math.max(0, n - 200)); s.seek(n); const b = s.hash(); s.restart(); s.seek(n); const c = s.hash();
-    console.log(a === b && b === c ? `一致しました(${n}ステップ、指紋 ${a})` : `一致しません: 通し ${a} / 巻き戻し ${b} / 最初から ${c}`); if (a !== b || b !== c) process.exitCode = 1;
+    console.log(a === b && b === c ? `一致しました(${n}ステップ、ハッシュ値 ${a})` : `一致しません: 通し ${a} / 巻き戻し ${b} / 最初から ${c}`); if (a !== b || b !== c) process.exitCode = 1;
   }),
   async bench() {
     const tuning = Object.fromEntries((opt.set ?? '').split(',').filter(Boolean).map(s => { const [name, value] = s.split('='); return [name, +value]; }));
@@ -122,7 +122,7 @@ const commands = {
       const r = record(s.actions); s.open(opt.set ? { ...r, tuning: null } : r); const warm = Math.min(s.log.length - 1, 300); s.seek(warm); const t = [];
       while (!s.live) { const a = performance.now(); s.step(); t.push(performance.now() - a); } t.sort((a, b) => a - b);
       const d = performance.now(); for (let i = 0; i < 50; i++) s.draw();
-      console.log(`計算 中央 ${t[t.length >> 1].toFixed(2)} / 99% ${t[Math.floor(t.length * .99)].toFixed(2)} / 最大 ${t.at(-1).toFixed(2)} ミリ秒、描く命令作り ${((performance.now() - d) / 50).toFixed(2)} ミリ秒(${s.draw().length / 10}個)`);
+      console.log(`計算 中央 ${t[t.length >> 1].toFixed(2)} / 99% ${t[Math.floor(t.length * .99)].toFixed(2)} / 最大 ${t.at(-1).toFixed(2)} ミリ秒、描画データの作成 ${((performance.now() - d) / 50).toFixed(2)} ミリ秒(${s.draw().length / 10}個)`);
     }, tuning);
   },
   shot: () => capture(path.resolve(opt.out ?? 'shot.png'), replay => ({ input: { tick: +(opt.tick ?? replay.ticks) }, limit: 60 })),
@@ -147,7 +147,7 @@ const commands = {
     const page = (name, key, value, more = '') => fs.writeFileSync(path.join(dir, name), fs.readFileSync(path.join(root, 'host', name), 'utf8')
       .replace('</title>', () => '</title>' + more).replace('<script', () => `<script>window.${key} = ${JSON.stringify(value).replaceAll('<', '\\u003c')}</script>\n<script`));
     page('index.html', 'IGATA', first, opt.about ? `\n<meta name="claude:search" content="${opt.about.replaceAll('"', '&quot;')}">` : ''); page('model.html', 'IGATA_MODEL', p.model);
-    console.log(`${dir} に作りました。置く先はHTTPで配れる場所ならどこでも構いません。`);
+    console.log(`${dir} に作りました。HTTPで配信できる場所ならどこにでも置けます。`);
   },
 };
 if (!commands[command]) { console.log(help); if (command) process.exitCode = 1; } else await commands[command]().catch(fail);

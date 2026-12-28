@@ -71,7 +71,7 @@ export const sheetOf = model => ({
   flows: model.flows.map(f => flowSheet(model, f)),
   rules: model.stages.filter(s => s.systems.length).map(s => table(s.name, nameOf(s), ['規則', '読む物', '与える物'], s.systems, x => [x.reads, x.gives.map(giftText)])),
   actions: table('actions', '操作', ['操作', '受け取る値', '入力'], model.actions, a => [[{ text: a.type, type: a.type }], a.inputs.map(spokenInput)]),
-  traits: table('traits', '種類をまたぐ性質', ['性質', '持つ欄', 'できること', '持っている物'], model.traits, t => [t.fields.map(f => typed(f.label ?? f.name, f.type)), t.actions.map(nameOf), holdersOf(model, t)]),
+  traits: table('traits', '種類をまたぐ性質', ['性質', '持つフィールド', 'できること', '持っている物'], model.traits, t => [t.fields.map(f => typed(f.label ?? f.name, f.type)), t.actions.map(nameOf), holdersOf(model, t)]),
   types: { id: 'types', title: '何が何を持つか', boxes: model.types.map(t => ({ id: t.name, title: nameOf(t), rows: rowsOf(model, t) })), links: ownership(model).map(e => ({ ...e, lines: [line(counts[e.how])] })) },
 });
 export const emptyModel = { machines: [], types: [], traits: [], stages: [], flows: [], actions: [], knobs: [] };
