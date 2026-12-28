@@ -335,15 +335,16 @@ def drawCourse (c : Course) : Draw Unit := do
 
 def Course.wastes (c : Course) (kind : Kind) : Bool := c.breaks && kind matches .thing _ && kind ≠ .thing .barrel
 
-/-- 画面の上の札 -/
+/-- 技の札 -/
 structure Tag where
   words : String
   size : Float
   color : Color
 
-def drawTags (tags : List Tag) : Draw Unit := do
+def drawTags (tags : List Tag) (hero : OnScreen) : Draw Unit := do
+  let top : Float := if hero.y < 170 then 400 else 32
   for (tag, k) in tags.zipIdx do
-    let p : Vec2 := ⟨480, 32 + 34 * k.fastFloat⟩
+    let p : Vec2 := ⟨480, top + 34 * k.fastFloat⟩
     box p ⟨tag.size * (tag.words.length.fastFloat + 1.2), tag.size + 9⟩ (ink.fade 0.7) (tag.size / 2 + 4)
     text tag.words p tag.size tag.color
 
@@ -372,7 +373,7 @@ def drawHands (hands : Hands names) (hero : Hero) (clock : Nat) (courses : Array
 
 def drawAim (b : Battle) (fx : Effects) (courses : Array Course) : Draw Unit := do
   through (b.shaken fx) do for course in courses do drawCourse course
-  drawTags ((Hands.within b.bodies).tags courses)
+  drawTags ((Hands.within b.bodies).tags courses) (b.camera.toScreen b.hero.pos)
   if let some place := b.aiming.mouse then
     edged place.vec 12 3
     edged place.vec 2.5
