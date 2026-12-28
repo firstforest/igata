@@ -315,6 +315,24 @@ def scenarios : Array Scenario := #[
       waitFor "遠くへ行く" 40 fun w _ => w.phase.battle?.any fun b => b.bodies.any fun | .flying f => f.kind = .thing .boulder && Vec2.dist f.pos b.hero.pos > 250 | _ => false
       waitFor "二つとも落ちる" 90 fun w _ => w.phase.battle?.any fun b => !b.bodies.any (· matches .flying _)
       expect (← battle).bodies.any fun | .lying l => l.thing = .boulder && l.health.now = l.health.max && Vec2.dist l.pos home < 70 | _ => false },
+  { name := "戻って来た重い物に、手元で押しのけられない"
+    start := field #[thing .boulder 50 0, thing .branch (-34) 0] (levelOf 4)
+    script := do
+      hold [.walk .right] 1
+      gripTwo
+      release
+      let stood := (← battle).hero.pos
+      wait 130
+      expect Vec2.dist (← battle).hero.pos stood < 0.01 },
+  { name := "予測は、投げると壊れる小屋と、枝と投げれば戻って来る小屋を見分ける"
+    start := field #[thing .hut 60 0, thing .branch (-34) 0] (levelOf 4)
+    script := do
+      hold [.walk .right] 1
+      grip
+      expect (← battle).foresee.map (·.breaks) = #[true]
+      hold [.grab, .pair] 1
+      grip
+      expect (← battle).foresee.map (·.breaks) = #[false, false] },
   { name := "小石と一緒に投げた塔は、小石の速さで飛ぶ"
     start := field #[thing .tower 60 0, thing .pebble (-34) 0] (levelOf 5)
     script := do
