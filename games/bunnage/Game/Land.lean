@@ -14,9 +14,11 @@ inductive Tile
   | grass
   /-- 崖 -/
   | cliff
+  /-- 掘った跡 -/
+  | dug
 deriving DecidableEq
 
-def Tile.isCliff : Tile → Bool | .grass => false | .cliff => true
+def Tile.isCliff : Tile → Bool | .grass | .dug => false | .cliff => true
 
 /-- 初めに置く体 -/
 structure Seed where
@@ -163,7 +165,44 @@ def Region.throng (r : Region) (n : Nat) : Species :=
   | .waste => if k < 2 then .golem else if k < 8 then .orc else if k < 14 then .goblin else .slime
   | .nest => if k < 2 then .orc else if k < 9 then .goblin else .slime
 
-def isCliffAt (p : Vec2) : Bool := (land.tiles.at p).isCliff
+/-- 縁より内側の升 -/
+abbrev Inner := { s : Spot // 0 < s.x.val ∧ s.x.val + 1 < cols ∧ 0 < s.y.val ∧ s.y.val + 1 < rows }
+
+def Spot.inner? (s : Spot) : Option Inner := if h : _ then some ⟨s, h⟩ else none
+
+/-- 引き抜ける壁 -/
+structure Wall where
+  /-- 中心の升 -/
+  heart : Inner
+  /-- 一緒に抜ける升 -/
+  beside : List Inner
+
+/-- いまの地形 -/
+structure Terrain where
+  private mk ::
+  /-- 升目 -/
+  tiles : TileMap cols rows Tile
+
+namespace Terrain
+def untouched : Terrain := ⟨land.tiles⟩
+def isCliffAt (t : @& Terrain) (p : Vec2) : Bool := (t.tiles.at p).isCliff
+
+def wallAt (t : @& Terrain) (place : Vec2) : Option Wall := do
+  let spot := t.tiles.under place
+  let cliff? (s : Spot) : Option Inner := if t.tiles[s].isCliff then s.inner? else none
+  let heart ← cliff? spot
+  let off := place - t.tiles.center spot
+  let (dx, dy) : Int × Int := (if off.x < 0 then -1 else 1, if off.y < 0 then -1 else 1)
+  return { heart, beside := [(dx, 0), (0, dy), (dx, dy)].filterMap fun (x, y) => (spot.beside x y).bind cliff? }
+
+def uprooted (t : Terrain) (w : Wall) : Terrain :=
+  { tiles := { t.tiles with tiles := (w.heart :: w.beside).foldl (fun all s => all.set s.val .dug) t.tiles.tiles } }
+
+def closest (t : @& Terrain) (s : Spot) (p : Vec2) : Vec2 :=
+  let c := t.tiles.center s
+  let half := t.tiles.tileSize / 2
+  ⟨max (c.x - half) (min (c.x + half) p.x), max (c.y - half) (min (c.y + half) p.y)⟩
+end Terrain
 
 private def ringOrder : List (Int × Int) := [(0, -1), (0, 1), (-1, 0), (1, 0), (-1, -1), (1, -1), (-1, 1), (1, 1)]
 
@@ -171,18 +210,14 @@ def pushOut (p : Vec2) (from_ : Vec2) (room : Float) : Vec2 :=
   let d := Vec2.dist p from_
   if d ≥ room then p else from_ + (if d > 0.001 then (p - from_) * (room / d) else ⟨room, 0⟩)
 
-def outOfCliffs (radius : Float) (p : Vec2) : Vec2 :=
-  let here := land.tiles.under p
+def Terrain.outOfCliffs (t : @& Terrain) (radius : Float) (p : Vec2) : Vec2 :=
+  let here := t.tiles.under p
   ringOrder.foldl (init := p) fun p (dx, dy) => match here.beside dx dy with
-    | some s => if land.tiles[s].isCliff then
-        let c := land.tiles.center s
-        let half := land.tiles.tileSize / 2
-        pushOut p ⟨max (c.x - half) (min (c.x + half) p.x), max (c.y - half) (min (c.y + half) p.y)⟩ radius
-      else p
+    | some s => if t.tiles[s].isCliff then pushOut p (t.closest s p) radius else p
     | none => p
 
-def stayingOut (radius : Float) (before after : Vec2) : Vec2 :=
-  let after := if isCliffAt after then before else after
-  let after := outOfCliffs radius after
-  if isCliffAt after then before else after
+def Terrain.stayingOut (t : @& Terrain) (radius : Float) (before after : Vec2) : Vec2 :=
+  let after := if t.isCliffAt after then before else after
+  let after := t.outOfCliffs radius after
+  if t.isCliffAt after then before else after
 end Game
