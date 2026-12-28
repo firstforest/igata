@@ -24,7 +24,7 @@ def drawEyes (p : Vec2) (gap size : Float) (f : Face) : Draw Unit := do
       circle eye size paper
       circle (eye + f.toward * (size * 0.4)) (size * 0.55) ink
 
-def Species.color : Species → Color | .slime => slimeSkin | .goblin => goblinSkin | .orc => orcSkin | .golem => golemSkin | .dragon => dragonSkin
+def Species.color : Species → Color | .slime => sky | .goblin => leaf | .orc => wood | .golem => stone | .dragon => crimson
 
 def drawSpecies (p : Vec2) (s : Species) (f : Face) : Draw Unit := do
   let r := s.radius
@@ -38,17 +38,17 @@ def drawSpecies (p : Vec2) (s : Species) (f : Face) : Draw Unit := do
     polygon 3 (p + ⟨-14, -4⟩) 9 skin 3.1416
     polygon 3 (p + ⟨14, -4⟩) 9 skin 0
     circle p r skin
-    box (p + ⟨0, 9⟩) ⟨18, 8⟩ (f.tint cloth) 3
+    box (p + ⟨0, 9⟩) ⟨18, 8⟩ (f.tint bark) 3
     drawEyes (p + ⟨0, -2⟩) 5.5 4 f
   | .orc =>
-    let dark := f.tint orcShade
+    let dark := f.tint bark
     circle (p + ⟨-18, 5⟩) 8 dark
     circle (p + ⟨18, 5⟩) 8 dark
     circle p r skin
     drawEyes (p + ⟨0, -5⟩) 7 4.4 f
     for side in [(-1 : Float), 1] do polygon 3 (p + ⟨side * 7, 7⟩) 6 paper (-1.5708)
   | .golem =>
-    let dark := f.tint golemShade
+    let dark := f.tint stoneShade
     box (p + ⟨-29, 6⟩) ⟨17, 26⟩ dark 6
     box (p + ⟨29, 6⟩) ⟨17, 26⟩ dark 6
     box p ⟨r * 1.9, r * 1.9⟩ skin 11
@@ -56,53 +56,53 @@ def drawSpecies (p : Vec2) (s : Species) (f : Face) : Draw Unit := do
     segment (p + ⟨12, -21⟩) (p + ⟨18, -10⟩) 3 dark
     for side in [(-1 : Float), 1] do box (p + ⟨side * 10, -4⟩ + f.toward * (4 : Float)) ⟨10, 7⟩ (if f.dizzy then dark else sun) 2
   | .dragon =>
-    let dark := f.tint dragonShade
+    let dark := f.tint crimsonShade
     for side in [(-1 : Float), 1] do
       polygon 3 (p + ⟨side * 44, -14⟩) 32 dark (if side < 0 then 3.6 else -0.45)
       polygon 3 (p + ⟨side * 19, -40⟩) 13 sun (-1.5708)
     let tail := p - f.toward * (r * 0.9)
     segment p (tail - f.toward * (22 : Float)) 16 dark
     circle p r skin
-    circle (p + f.toward * (12 : Float) + ⟨0, 8⟩) (r * 0.55) (f.tint dragonBelly)
+    circle (p + f.toward * (12 : Float) + ⟨0, 8⟩) (r * 0.55) (f.tint amber)
     drawEyes (p + ⟨0, -10⟩) 14 8 f
     for side in [(-1 : Float), 1] do circle (p + f.toward * (18 : Float) + ⟨side * 6, 6⟩) 2.6 ink
 
 def drawThing (p : Vec2) (t : Thing) (tint : Color → Color := id) : Draw Unit := do
   match t with
   | .pebble =>
-    circle p 8 (tint pebble)
-    circle (p + ⟨-2, -3⟩) 3 (tint pebbleLight)
+    circle p 8 (tint stone)
+    circle (p + ⟨-2, -3⟩) 3 (tint stoneLight)
   | .branch =>
     segment (p + ⟨-12, 5⟩) (p + ⟨12, -4⟩) 5 (tint wood)
     segment (p + ⟨1, 0⟩) (p + ⟨5, -10⟩) 4 (tint wood)
     circle (p + ⟨7, -11⟩) 4 (tint leaf)
   | .rock =>
-    polygon 7 p 19 (tint rock) 0.3
-    polygon 6 (p + ⟨-3, -4⟩) 11 (tint rockLight) 0.1
+    polygon 7 p 19 (tint stone) 0.3
+    polygon 6 (p + ⟨-3, -4⟩) 11 (tint stoneLight) 0.1
   | .barrel =>
-    box p ⟨28, 33⟩ (tint barrel) 8
-    box (p + ⟨0, -8⟩) ⟨30, 4⟩ (tint hoop) 2
-    box (p + ⟨0, 8⟩) ⟨30, 4⟩ (tint hoop) 2
+    box p ⟨28, 33⟩ (tint crimson) 8
+    box (p + ⟨0, -8⟩) ⟨30, 4⟩ (tint (ink.fade 0.6)) 2
+    box (p + ⟨0, 8⟩) ⟨30, 4⟩ (tint (ink.fade 0.6)) 2
     circle p 5 (tint sun)
   | .tree =>
     box (p + ⟨0, 6⟩) ⟨15, 26⟩ (tint bark) 5
-    circle (p + ⟨-14, -15⟩) 18 (tint treeShade)
-    circle (p + ⟨14, -15⟩) 18 (tint treeShade)
-    circle (p + ⟨0, -30⟩) 22 (tint treeLeaf)
-    circle (p + ⟨-6, -36⟩) 8 (tint treeLight)
+    circle (p + ⟨-14, -15⟩) 18 (tint leafShade)
+    circle (p + ⟨14, -15⟩) 18 (tint leafShade)
+    circle (p + ⟨0, -30⟩) 22 (tint leaf)
+    circle (p + ⟨-6, -36⟩) 8 (tint leafLight)
   | .boulder =>
-    polygon 8 p 27 (tint boulder) 0.2
-    polygon 7 (p + ⟨-4, -6⟩) 18 (tint boulderLight) 0.5
-    segment (p + ⟨6, 2⟩) (p + ⟨14, 14⟩) 3 (tint boulderCrack)
+    polygon 8 p 27 (tint stoneShade) 0.2
+    polygon 7 (p + ⟨-4, -6⟩) 18 (tint stone) 0.5
+    segment (p + ⟨6, 2⟩) (p + ⟨14, 14⟩) 3 (tint (ink.fade 0.5))
   | .hut =>
-    box (p + ⟨0, 10⟩) ⟨62, 42⟩ (tint wall) 4
-    box (p + ⟨0, 18⟩) ⟨15, 26⟩ (tint door) 3
-    polygon 3 (p + ⟨0, -18⟩) 43 (tint roof) (-1.5708)
+    box (p + ⟨0, 10⟩) ⟨62, 42⟩ (tint straw) 4
+    box (p + ⟨0, 18⟩) ⟨15, 26⟩ (tint bark) 3
+    polygon 3 (p + ⟨0, -18⟩) 43 (tint crimson) (-1.5708)
   | .tower =>
-    box (p + ⟨0, -20⟩) ⟨46, 88⟩ (tint tower) 4
-    for d in [(-18 : Float), 0, 18] do box (p + ⟨d, -68⟩) ⟨12, 14⟩ (tint tower) 2
-    box (p + ⟨0, -34⟩) ⟨10, 18⟩ (tint towerWindow) 5
-    for d in [((⟨-13, -8⟩ : Vec2)), ⟨11, 4⟩, ⟨-9, 14⟩, ⟨13, -50⟩] do box (p + d) ⟨12, 6⟩ (tint towerBrick) 2
+    box (p + ⟨0, -20⟩) ⟨46, 88⟩ (tint stoneLight) 4
+    for d in [(-18 : Float), 0, 18] do box (p + ⟨d, -68⟩) ⟨12, 14⟩ (tint stoneLight) 2
+    box (p + ⟨0, -34⟩) ⟨10, 18⟩ (tint ink) 5
+    for d in [((⟨-13, -8⟩ : Vec2)), ⟨11, 4⟩, ⟨-9, 14⟩, ⟨13, -50⟩] do box (p + d) ⟨12, 6⟩ (tint stone) 2
 
 def drawKind (p : Vec2) (k : Kind) (f : Face := {}) : Draw Unit :=
   match k with | .foe s => drawSpecies p s f | .thing t => drawThing p t f.tint
@@ -118,7 +118,7 @@ def Tile.draw (s : Spot) : Tile → Draw Unit
   | .grass => do
     unless s.region matches .field do box p whole s.region.color
     if n % 5 = 0 then
-      for d in [(-5 : Float), 0, 5] do segment (p + ⟨d, 4⟩) (p + ⟨d * 1.6, -4⟩) 2 (tuft.fade 0.4)
+      for d in [(-5 : Float), 0, 5] do segment (p + ⟨d, 4⟩) (p + ⟨d * 1.6, -4⟩) 2 (leafShade.fade 0.4)
     if n % 23 = 0 && s.region matches .field | .forest | .village then
       circle (p + ⟨13, 9⟩) 4 paper
       circle (p + ⟨13, 9⟩) 1.8 sun
@@ -154,8 +154,8 @@ def drawIntent (p : Body.Prowling names) : Draw Unit :=
   | .windup w =>
     let k := 1 - w.left.val.fastFloat / 44
     match w.blow with
-    | .dash => segment p.pos (p.pos + w.aim * (165 * k)) (p.species.radius * 1.6) (berry.fade 0.28)
-    | .stomp => circle p.pos (p.species.stompReach * k) (berry.fade 0.25)
+    | .dash => segment p.pos (p.pos + w.aim * (165 * k)) (p.species.radius * 1.6) (omen.fade 0.35)
+    | .stomp => circle p.pos (p.species.stompReach * k) (omen.fade 0.35)
     | .breath => for i in [0:5] do segment p.pos (p.pos + Vec2.polar (245 * k) (w.aim.angle + (i.fastFloat - 2) * 0.17)) 10 (ember.fade 0.3)
   | _ => pure ()
 
@@ -214,7 +214,7 @@ def drawHero (h : Hero) (clock : Nat) (carrying : Bool) (walking : Bool) (swing 
   let blink := h.guard.any fun g => g.val / 4 % 2 == 1
   let hop : Vec2 := if walking then ⟨0, -3 * (clock.fastFloat * 0.35).sin.abs⟩ else .zero
   let p := h.pos + hop
-  let skin := if blink then paper else heroSkin
+  let skin := if blink then paper else amber
   let across : Vec2 := ⟨-h.facing.y, h.facing.x⟩
   let step := if walking then (clock.fastFloat * 0.35).sin * 4 else 0
   for side in [(-1 : Float), 1] do
@@ -243,7 +243,7 @@ def drawWreck (w : Wreck) (age : Fin steps) : Draw Unit := do
   match w.kind with
   | .foe s => posed (spinAway.during age .slowDown) w.pos do drawSpecies w.pos s { dizzy := true }
   | .thing t =>
-    let shard : Color := match t with | .tree | .branch | .barrel => wood | .hut => roof | _ => pebble
+    let shard : Color := match t with | .tree | .branch | .barrel => wood | .hut => crimson | _ => stone
     for i in [0:6] do posed ((fallApart i).during age .slowDown) w.pos do box w.pos ⟨w.kind.radius * 0.6, w.kind.radius * 0.45⟩ shard 3 i.fastFloat
 
 def quakeOf (fx : Effects) (clock : Nat) : Vec2 := Id.run do
@@ -302,13 +302,18 @@ def drawBattle (b : Battle) (fx : Effects) : Draw Unit := do
       posed (burstOut.during age .slowDown) s.pos do
         circle s.pos s.reach ember
         circle s.pos (s.reach * 0.6) sun
-    for (h, age) in fx.pops do posed (popUp.during age .slowDown) h.pos do text (toString h.power) (h.pos + ⟨0, -26⟩) (17 + 3 * h.power.fastFloat.log2) berry
+    for (h, age) in fx.pops do posed (popUp.during age .slowDown) h.pos do
+      let size := 17 + 3 * h.power.fastFloat.log2
+      circle (h.pos + ⟨0, -26⟩) (size * 0.85) (ink.fade 0.6)
+      text (toString h.power) (h.pos + ⟨0, -26⟩) size sun
 
 def drawGauge (p : Vec2) (width share : Float) (c : Color) : Draw Unit := do
   rect p ⟨width, 16⟩ (ink.fade 0.55) 8
   if share > 0 then rect (p + ⟨2, 2⟩) ⟨max 12 ((width - 4) * min 1 share), 12⟩ c 6
 
 def Verdict.healthLeft (v : Verdict) (h : Health) : Nat := match v with | .won => h.now.val | .lost => 0
+
+def drawPlaque (p size : Vec2) : Draw Unit := box p size (ink.fade 0.6) 12
 
 def drawHud (b : Battle) (fx : Effects) (health : Nat) : Draw Unit := do
   let h := b.hero
@@ -317,16 +322,19 @@ def drawHud (b : Battle) (fx : Effects) (health : Nat) : Draw Unit := do
   drawGauge ⟨84, 24⟩ 210 (health.fastFloat / h.health.max.val.fastFloat) berry
   drawGauge ⟨84, 46⟩ 210 (if h.level.next?.isSome then h.xp.fastFloat / h.level.toNext.fastFloat else 1) sky
   text s!"{health}/{h.health.max.val}" ⟨189, 32⟩ 12 paper
-  text (clockText b.clock) ⟨936, 32⟩ 22 ink .right
+  drawPlaque ⟨908, 32⟩ ⟨80, 32⟩
+  text (clockText b.clock) ⟨908, 32⟩ 22 paper
   for body in b.bodies do
     if let .prowling p := body then
       if p.species = .dragon && Vec2.dist p.pos h.pos < 700 then
         drawGauge ⟨280, 500⟩ 400 p.health.share (if p.health.weak then sun else berry)
-        text (if p.health.weak then "弱っている！ 掴め！" else "ドラゴン") ⟨480, 484⟩ 18 ink
+        drawPlaque ⟨480, 480⟩ ⟨220, 28⟩
+        text (if p.health.weak then "弱っている！ 掴め！" else "ドラゴン") ⟨480, 480⟩ 18 paper
   for (level, age) in fx.growth do
     posed ((Change.grow 0.6 1.2 ++ .fade 3 0).during age .slowDown) ⟨480, 150⟩ do
-      text s!"レベル {level.val}！" ⟨480, 140⟩ 46 berry
-      text s!"重さ {level.val} まで掴める" ⟨480, 184⟩ 22 ink
+      drawPlaque ⟨480, 158⟩ ⟨340, 104⟩
+      text s!"レベル {level.val}！" ⟨480, 140⟩ 46 sun
+      text s!"重さ {level.val} まで掴める" ⟨480, 184⟩ 22 paper
 
 def titleCast : List (Kind × Vec2) := [
   (.foe .slime, ⟨250, 66⟩), (.thing .rock, ⟨390, 62⟩), (.foe .goblin, ⟨560, 62⟩), (.thing .barrel, ⟨710, 62⟩),
@@ -341,12 +349,12 @@ def drawTitle : Draw Unit := do
 
 def drawWorld (w : World) : Draw Unit := do
   clear grassland
-  let best := w.records.of? land.mark
+  let best := w.kept.records.of? land.mark
   match w.phase with
-  | .title t => through .screen drawTitle; (t.screen best).draw
+  | .title t => through .screen drawTitle; (t.screen best w.kept.theme).draw
   | .playing p => drawBattle p.battle w.effects; drawHud p.battle w.effects p.battle.hero.health.now.val
   | .settling s => drawBattle s.battle w.effects; drawHud s.battle w.effects (s.verdict.healthLeft s.battle.hero.health)
   | .over o => drawBattle o.battle w.effects; drawHud o.battle w.effects (o.verdict.healthLeft o.battle.hero.health); (o.screen best).draw
 
-@[export game_draw] def look [Tuning] (w : World) : FloatArray := renderIn Theme.noon (drawWorld w)
+@[export game_draw] def look [Tuning] (w : World) : FloatArray := renderIn w.kept.theme (drawWorld w)
 end Game

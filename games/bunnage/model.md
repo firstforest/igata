@@ -85,6 +85,7 @@ stateDiagram-v2
 | 歩く(walk) | `Vec2` | 矢印<br>WASD<br>指でずらす |
 | 掴む、投げる(grab) | `Bool` | Space<br>Z<br>K<br>右側にふれる |
 | 掴む、カーソルへ投げる(click) | `Option Aimed` | 左クリック |
+| 配色を変える(repaint) | `Bool` | C |
 
 ## 種類をまたぐ性質
 
@@ -141,12 +142,14 @@ flowchart TD
 classDiagram
   class Game_World["世界"]
   class Game_Phase["場面"]
-  class Game_Best["いちばん良い成績"]
+  class Game_Kept["残す物"]
   class Game_Effects["演出"]
   class Game_Phase_Title["題名"]
   class Game_Phase_Playing["遊んでいる"]
   class Game_Phase_Settling["決着の余韻"]
   class Game_Phase_Over["終わり"]
+  class Game_Best["いちばん良い成績"]
+  class Game_Theme["配色"]
   class Game_Blowed["当たった所"]
   class Game_Wreck["壊れた跡"]
   class Game_Blast["爆発"]
@@ -177,12 +180,14 @@ classDiagram
   class Game_Mind_Dazed["目を回す"]
   class Game_Blow["攻め方"]
   Game_World *-- "1" Game_Phase : 場面
-  Game_World *-- "*" Game_Best : 成績
+  Game_World *-- "1" Game_Kept : 残す物
   Game_World *-- "1" Game_Effects : 演出
   Game_Phase *-- "1" Game_Phase_Title
   Game_Phase *-- "1" Game_Phase_Playing
   Game_Phase *-- "1" Game_Phase_Settling
   Game_Phase *-- "1" Game_Phase_Over
+  Game_Kept *-- "*" Game_Best : 成績
+  Game_Kept *-- "1" Game_Theme : 配色
   Game_Effects *-- "*" Game_Blowed : 受けた傷の数字
   Game_Effects *-- "*" Game_Wreck : 壊れていく物
   Game_Effects *-- "*" Game_Blast : 足踏みの輪、爆発の光
@@ -240,7 +245,7 @@ classDiagram
 ### 世界(World)
 
 - 場面: `Phase`
-- 成績: `Records Best`
+- 残す物: `Kept`
 - 演出: `Effects`
 
 ### 場面(Phase)
@@ -250,9 +255,10 @@ classDiagram
 - 決着の余韻
 - 終わり
 
-### いちばん良い成績(Best)
+### 残す物(Kept)
 
-- 倒すまでの短いステップ: `Nat`
+- 成績: `Records Best`
+- 配色: `Theme`
 
 ### 演出(Effects)
 
@@ -287,6 +293,16 @@ classDiagram
 
 - 最後の様子: `Battle`
 - 勝ち負け: `Verdict`
+
+### いちばん良い成績(Best)
+
+- 倒すまでの短いステップ: `Nat`
+
+### 配色(Theme)
+
+- 昼
+- 夕暮れ
+- 夜
 
 ### 当たった所(Blowed)
 
