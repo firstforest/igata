@@ -341,30 +341,41 @@ structure Tag where
   size : Float
   color : Color
 
-def drawTags (tags : List Tag) (hero : Hero) (bottom ceiling : Float) : Draw Unit := do
-  let above := bottom - 26 * tags.length.fastFloat + 13
-  let top := if above > ceiling + 78 then above else hero.pos.y + hero.level.radius + 26
+def drawTags (tags : List Tag) (hero : Hero) (floor : Float) : Draw Unit := do
+  let top := min (hero.pos.y + hero.level.radius + 24) (floor - 26 * tags.length.fastFloat + 11)
   for (tag, k) in tags.zipIdx do
     let p : Vec2 := ⟨hero.pos.x, top + 26 * k.fastFloat⟩
     box p ⟨tag.size * (tag.words.length.fastFloat + 1.2), tag.size + 9⟩ (ink.fade 0.7) (tag.size / 2 + 4)
     text tag.words p tag.size tag.color
 
-def drawHands (hands : Hands names) (hero : Hero) (clock : Nat) (courses : Array Course) (ceiling : Float) : Draw Unit := do
+def Hands.wasted (hands : Hands names) (courses : Array Course) : Bool × Bool :=
   let wastes (k : Nat) (g : Grasp names) : Bool := courses[k]?.any (·.wastes g.kind)
-  let above (g : Grasp names) : Float := hero.pos.y - liftHeight g.kind hero - g.kind.tall - 22
-  let warning (last : Bool) : List Tag := if last then [{ words := "投げると壊れる", size := 14, color := paper }] else []
+  match hands with
+  | .empty => (false, false)
+  | .one g => (wastes 0 g, false)
+  | .two a b => (wastes 0 a, wastes 1 b)
+
+def Hands.tags (hands : Hands names) (courses : Array Course) : List Tag :=
+  let (first, second) := hands.wasted courses
+  let warning : List Tag := if first || second then [{ words := "投げると壊れる", size := 14, color := paper }] else []
+  match hands with
+  | .empty | .one _ => warning
+  | .two a b => { words := (Combo.of a.kind b.kind 0).called, size := 18, color := sun } :: warning
+
+def drawHands (hands : Hands names) (hero : Hero) (clock : Nat) (courses : Array Course) (ceiling : Float) : Draw Unit := do
+  let (first, second) := hands.wasted courses
   match hands with
   | .empty => pure ()
-  | .one g =>
-    drawHeld g.held hero clock ceiling (wastes 0 g) 0
-    drawTags (warning (wastes 0 g)) hero (above g) ceiling
+  | .one g => drawHeld g.held hero clock ceiling first 0
   | .two a b =>
-    drawHeld a.held hero clock ceiling (wastes 0 a) (-a.kind.radius - 3)
-    drawHeld b.held hero clock ceiling (wastes 1 b) (b.kind.radius + 3)
-    drawTags ({ words := (Combo.of a.kind b.kind 0).called, size := 18, color := sun } :: warning (wastes 0 a || wastes 1 b)) hero (min (above a) (above b)) ceiling
+    drawHeld a.held hero clock ceiling first (-a.kind.radius - 3)
+    drawHeld b.held hero clock ceiling second (b.kind.radius + 3)
 
 def drawAim (b : Battle) (fx : Effects) (courses : Array Course) : Draw Unit := do
-  through (b.shaken fx) do for course in courses do drawCourse course
+  let eye := b.shaken fx
+  through eye do
+    for course in courses do drawCourse course
+    drawTags ((Hands.within b.bodies).tags courses) b.hero (eye.toWorld ⟨0, 540⟩).y
   if let some place := b.aiming.mouse then
     edged place.vec 12 3
     edged place.vec 2.5
