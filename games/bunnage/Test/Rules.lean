@@ -338,7 +338,9 @@ def scenarios : Array Scenario := #[
         for away in [(⟨0, 0⟩ : Vec2), ⟨50, 100⟩, ⟨84, 84⟩] do
           let sight : Sight b.names := { clock := 0, hero := { b.hero with pos := home + away }, bodies := b.bodies, ground := b.ground }
           let path := (sight.course flying).path
-          expect ((path.zip (path.extract 1 path.size)).filter fun (a, b) => Vec2.dist a b < 0.5).size ≤ 2 },
+          let steps := (path.zip (path.extract 1 path.size)).map fun (a, b) => Vec2.dist a b
+          expect (steps.filter (· < 0.5)).size ≤ 2
+          expect steps.all (· < 31) },
   { name := "二つとも、歩きながら投げても同じ向きに回る"
     start := field #[thing .rock 34 0, thing .branch (-24) 0] (levelOf 2)
     script := do

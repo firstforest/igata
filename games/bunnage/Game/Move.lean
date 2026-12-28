@@ -204,14 +204,13 @@ def Sight.steer (s : @& Sight names) (f : Body.Flying names) (pos push : Vec2) (
       | some next => (next.pos - pos).unit * f.speed.len
       | none => onward
   | .circles =>
-    let next := s.aroundHero f
-    let to := next - pos
-    let glide := to.unit * min 30 to.len
-    if s.standsClear f (pos + glide) then glide else to
+    let glideTo (goal : Vec2) : Vec2 := (goal - pos).unit * min 30 (Vec2.dist goal pos)
+    let open_ (glide : Vec2) : Bool := s.standsClear f (pos + glide * (0.5 : Float)) && s.standsClear f (pos + glide)
+    ([glideTo (s.aroundHero f), glideTo s.hero.pos].find? open_).getD .zero
 
 def Sight.soar (s : @& Sight names) (f : Body.Flying names) : Moved names :=
   let ahead := f.pos + f.speed
-  let blocked := isCliffAt ahead || !(f.route matches .circles) && (s.ground.around 6 ahead).any (tooTallFor f ahead)
+  let blocked := isCliffAt ahead || (s.ground.around 6 ahead).any (tooTallFor f ahead)
   let pos := if blocked then f.pos else stayingOut (min f.kind.radius 20) f.pos ahead
   let onward (speed : Vec2) (clash : Clash names) (stops : Bool) : Moved names :=
     match f.soar (f.left.pred?.getD f.left) pos speed clash.struck clash.wear with
@@ -235,7 +234,8 @@ def Sight.soar (s : @& Sight names) (f : Body.Flying names) : Moved names :=
       | .returns => (f.clash met, stuck || f.caughtBy s.hero)
       | .bounces => (f.clash (met.extract 0 1), false)
       | .circles => (f.clash met, false)
-    let moved := onward (s.steer f pos push clash.struck) clash stops
+    let speed := s.steer f pos push clash.struck
+    let moved := onward speed clash (stops || (f.route matches .circles) && speed.len < 0.001)
     let burst : Option Blast := if (f.combo matches some .bomb) && f.kind ≠ .thing .barrel && !clash.struck.isEmpty then some { pos, reach := 80, power := 16 } else none
     { moved with coming := moved.coming <|> burst, landed := clash.struck.map fun r => (Target.body r, f.blow) }
 
