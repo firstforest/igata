@@ -24,7 +24,7 @@ addEventListener('keydown', e => {
   if (session?.actions.some(c => c.signals.includes(code))) { if (!e.repeat) { stopSwipe(); tap(code); down.add(code); } if (e.target === document.body || e.target === canvas || e.code.startsWith('Arrow')) e.preventDefault(); return; }
   const act = { KeyP: 'toggle', Comma: 'prev', Period: 'next', KeyB: 'back', KeyL: 'loop' }[e.code]; if (act && !e.repeat || act === 'prev' || act === 'next') $(act).click();
 }, beforeOtherListeners);
-addEventListener('keyup', e => { const code = e.code.replace('Numpad', 'Digit'); if (down.delete(code)) lifted.add(code); }, beforeOtherListeners); addEventListener('blur', () => down.clear());
+addEventListener('keyup', e => { const code = e.code.replace('Numpad', 'Digit'); if (down.delete(code)) lifted.add(code); }, beforeOtherListeners); addEventListener('blur', () => { down.clear(); grips.clear(); touching.clear(); leading = null; });
 const aim = e => { const r = canvas.getBoundingClientRect(); pointer = { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; };
 const grips = new Map(), STICK_LENGTH = 14, SWIPE_LENGTH = 24;
 function drag(e) {
