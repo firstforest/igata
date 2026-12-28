@@ -635,16 +635,21 @@ def scenarios : Array Scenario := #[
       waitFor "落ちる" 60 fun _ cues => cues.any (· matches .thud _)
       let left := (← battle).bodies.filterMap fun | .lying l => some l.health.now.val | _ => none
       expect left = #[1] },
-  { name := "自分のレベルより軽い敵に当てた物は、傷みが半分になる"
+  { name := "自分のレベルより軽い敵に当てた時と、レベル5では、傷みが半分になる"
     start := field #[foe .orc 40 0]
     script := do
       let b ← battle
+      let dragons := (Battle.with b.hero #[foe .dragon 40 0]).ground
       let boulder := Body.Lying.grow home .boulder .loose
       if light : Thing.boulder.weight ≤ (levelOf 4).val then
         let flying := (boulder.lift .button (levelOf 4) light).throw none home ⟨10, 0⟩ ⟨60, by decide⟩
         let wearBy (level : Level) := (b.ground.around 200 home).map (flying.wearOn level)
         expect wearBy (levelOf 3) = #[2 * Species.orc.weight]
-        expect wearBy (levelOf 4) = #[Species.orc.weight] },
+        expect wearBy (levelOf 4) = #[Species.orc.weight]
+      let rock := Body.Lying.grow home .rock .loose
+      if light : Thing.rock.weight ≤ (levelOf 5).val then
+        let flying := (rock.lift .button (levelOf 5) light).throw none home ⟨10, 0⟩ ⟨60, by decide⟩
+        expect (dragons.around 200 home).map (flying.wearOn (levelOf 5)) = #[Species.dragon.weight] },
   { name := "投げて折れた枝は、元の所にまた生える"
     start := field (branchAt 24 ++ twoOrcs)
     script := do

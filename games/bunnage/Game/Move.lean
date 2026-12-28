@@ -115,7 +115,7 @@ def Body.Flying.wearOn (f : Body.Flying names) (thrower : Level) (s : Stander na
   match f.flight, f.kind with
   | .blown, _ => 1
   | _, .foe _ => match f.route with | .bounces => s.weight | .straight | .rolls | .returns | .circles => 2 * s.weight
-  | _, .thing _ => if s.weight < thrower.val then s.weight else 2 * s.weight
+  | _, .thing _ => if s.weight < thrower.val || thrower.next?.isNone then s.weight else 2 * s.weight
 
 def Kind.sweep : Kind → Float
   | .thing .tree => 64
