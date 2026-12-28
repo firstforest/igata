@@ -1,10 +1,12 @@
 # Igata
 
-**ありえない状態を型で防ぐ**、2Dブラウザゲームエンジンです。ゲームはLean 4で書きます。GUIエディタは無く、形、色、音もコードで書きます。
+ありえない状態を型で防ぐことを第一に考えた、2Dブラウザゲームエンジンです。ゲームはLean 4で書きます。GUIエディタはなく、図形、色、音もコードで表現します。
 
 ## コンセプト
 
-### 1つのモデルが、動く処理にも図にもなる
+### モデルから処理と図を作る
+
+ゲームのルールは、状態と遷移のモデルとして書きます。たとえば宝箱は次のようになります。
 
 ```lean
 /-- 宝箱 -/
@@ -27,9 +29,11 @@ machine Chest where
   transition take (_o : Opened) : Empty := {}
 ```
 
-- **処理:** `transition` は、ゲームが呼ぶ関数です。`chest.unlock` で宝箱が開きます。
-- **型:** 閉じた宝箱への `chest.take` は、コンパイルが通りません。空の宝箱は金貨の欄を持ちません。
-- **図:** 同じコードから、レビュー用の図ができます。[実際のゲームの図](games/mure/model.md)
+`transition` は、ゲームの処理から呼び出す関数です。`chest.unlock` を呼ぶと、宝箱が開きます。
+
+状態ごとに型が異なるため、閉じた宝箱から金貨を取ろうとして `chest.take` と書くと、コンパイルエラーになります。
+
+レビュー用の図も、同じコードから自動で生成されます。実際のゲームの図は[「むれ」のモデル](games/mure/model.md)で見られます。
 
 ```mermaid
 stateDiagram-v2
@@ -41,58 +45,58 @@ stateDiagram-v2
   Opened --> Empty : 金貨を取る
 ```
 
-### 保存すると、遊んでいる途中のまま変わる
+### 状態を保つホットリロード
 
-目標は、保存から画面まで約0.1秒です。直近3秒の操作を、新しいコードでくり返し再生することもできます。
+コードを保存すると、プレイ中の状態を保ったまま画面に反映されます。反映までの時間は約0.1秒を目標にしています。直近3秒の操作を、新しいコードで繰り返し再生することもできます。
 
-### 同じ操作なら、同じ結果になる
+### 再現できるプレイ
 
-ゲームは、入力と乱数の種だけで決まる純粋な計算です。巻き戻し、リプレイ、画面なしのテストができます。
+ゲームの進行は、入力と乱数のシードだけで決まります。同じ操作をすれば必ず同じ結果になるので、巻き戻し、リプレイ、画面を使わないテストができます。
 
 ## 始め方(Windows)
 
-PowerShellで実行します。
+コマンドはPowerShellで実行します。
 
-### 最初の1回だけ
+### インストール
 
-1. Gitと[mise](https://mise.jdx.dev/)を入れます。miseは、igataが使うLeanとDenoを入れる道具です。
+1. Gitと[mise](https://mise.jdx.dev/)をインストールします。miseは、igataに必要なLeanとDenoをインストールするツールです。
 
    ```powershell
    winget install Git.Git
    winget install jdx.mise
    ```
 
-2. PowerShellを開き直し、miseの版を見ます。
+2. PowerShellを開き直し、miseのバージョンを確認します。
 
    ```powershell
    mise --version
    ```
 
-   Leanを入れられるのは `2026.11.15` からです。それより古ければ、`mise self-update` で新しくします。
+   Leanをインストールするには `2026.11.15` 以降が必要です。それより古い場合は、`mise self-update` で更新します。
 
-3. igataをダウンロードし、できた `igata` フォルダに入ります。
+3. igataをダウンロードし、作成された `igata` フォルダに移動します。
 
    ```powershell
    git clone https://github.com/firstforest/igata
    cd igata
    ```
 
-4. igataの設定をmiseに許可し、LeanとDenoを入れます。合わせて約700MBをダウンロードします。
+4. igataの設定ファイルをmiseで信頼済みにし、LeanとDenoをインストールします。ダウンロードサイズは合計で約700MBです。
 
    ```powershell
    mise trust
    mise install
    ```
 
-### 遊ぶ時
+### ゲームの起動
 
-1. `igata` フォルダで、ゲームを選んで起動します。
+1. `igata` フォルダで、ゲームを指定して起動します。
 
    ```powershell
    mise igata dev --game mure
    ```
 
-   | ゲーム | `--game` に書く名前 |
+   | ゲーム | `--game` の値 |
    |---|---|
    | むれ | `mure` |
    | かたむき | `katamuki` |
@@ -104,61 +108,61 @@ PowerShellで実行します。
 
 2. ブラウザで <http://localhost:5180> を開きます。
 
-3. 終わる時は、起動したPowerShellで `Ctrl+C` を押します。
+3. 終了するには、起動したPowerShellで `Ctrl+C` を押します。
 
-miseを使わずに入れたLeanで動かすなら、そのフォルダを環境変数 `IGATA_LEAN` に入れます。
+miseを使わずにインストールしたLeanを使う場合は、そのフォルダのパスを環境変数 `IGATA_LEAN` に設定します。
 
-## 試す
+## ホットリロードを試す
 
-「むれ」を起動したまま、`games/mure/Game/` を直して保存します。
+「むれ」を起動したまま、`games/mure/Game/` のファイルを編集して保存します。
 
-| 直す所 | 起こること |
+| 編集する箇所 | 結果 |
 |---|---|
-| `Look.lean` の `"ちからつきた"` | 文字が変わる |
-| `Settle.lean` の `d < 18` を `d < 60` に | 石を遠くで拾える |
-| `Settle.lean` の `.leave f` を `.stay f` に | 倒れた敵は群れに残せず、型エラーになる |
+| `Screen.lean` の `"ちからつきた"` を別の文字に | ゲームオーバー画面の文字が変わる |
+| `Settle.lean` の `d < 18` を `d < 60` に | 石を遠くから拾えるようになる |
+| `Settle.lean` の `.leave f` を `.stay f` に | 倒れた敵は群れに残せないため、型エラーになる |
 
-## 構成
+## ファイル構成
 
-| 場所 | 役目 |
+| 場所 | 役割 |
 |---|---|
 | `games/名前/` | ゲーム |
-| `Igata/` | ゲームが使うLeanの部品 |
-| `host/` | ブラウザ側。描画、音、記録と巻き戻し |
-| `tools/`、`runtime/`、`igata.mjs` | コンパイル、wasm、命令 |
+| `Igata/` | ゲームから使うLeanのライブラリ |
+| `host/` | ブラウザ側の処理。描画、音声、プレイの記録と巻き戻し |
+| `tools/`、`runtime/`、`igata.mjs` | コンパイラ、wasmのランタイム、コマンド |
 
-エディタでは、エンジンは `igata` フォルダを、ゲームは `games/名前/` を開きます。
+エディタでエンジンを編集するときは `igata` フォルダを、ゲームを編集するときは `games/名前/` を開きます。
 
 ### ゲームの読み方
 
-まず `model.md` の図を見ます。
+最初に `model.md` の図を見ると、ゲームの全体像がつかめます。各ゲームに共通するファイルは次のとおりです。
 
-| 場所 | 役目 |
+| 場所 | 内容 |
 |---|---|
-| `model.md` | モデルの図。画面では `/model.html` |
-| `Game/Phase.lean` | 場面と、起きたことの一覧 |
-| `Game/Actions.lean` | 操作 |
-| `Game/Tuning.lean`、`Game/Palette.lean` | つまみ、配色 |
-| `Game/Step.lean` | 1ステップの進行 |
-| `Game/Effects.lean`、`Game/World.lean` | 演出、全体 |
-| `Game/Screen.lean`、`Game/Look.lean`、`Game/Hear.lean` | 押せる画面、見た目、音 |
-| `Test/Rules.lean` | 筋書きと、いつでも成り立つこと |
+| `model.md` | モデルの図。ゲームの起動中は `/model.html` でも見られる |
+| `Game/Phase.lean` | 場面の状態遷移と、ゲーム内で起きる出来事の一覧 |
+| `Game/Actions.lean` | 操作と入力の割り当て |
+| `Game/Tuning.lean`、`Game/Palette.lean` | 調整値、配色 |
+| `Game/Step.lean` | 1ステップごとの更新処理 |
+| `Game/Effects.lean`、`Game/World.lean` | 演出の状態、ゲーム全体の状態 |
+| `Game/Screen.lean`、`Game/Look.lean`、`Game/Hear.lean` | ゲーム内のUI、描画、音 |
+| `Test/Rules.lean` | テストシナリオと、常に成り立つべき条件 |
 
-ゲームごとのファイル: [むれ](games/mure/README.md)、[かたむき](games/katamuki/README.md)、[ぴょん](games/pyon/README.md)、[とりで](games/toride/README.md)、[ぶんなげ](games/bunnage/README.md)、[ぬたくり](games/nutakuri/README.md)、[つぎき](games/tsugiki/README.md)
+ゲーム固有のファイルは、それぞれのREADMEで説明しています: [むれ](games/mure/README.md)、[かたむき](games/katamuki/README.md)、[ぴょん](games/pyon/README.md)、[とりで](games/toride/README.md)、[ぶんなげ](games/bunnage/README.md)、[ぬたくり](games/nutakuri/README.md)、[つぎき](games/tsugiki/README.md)
 
-## 文書
+## ドキュメント
 
-| すること | 文書 |
+| 目的 | ドキュメント |
 |---|---|
-| ゲームを足す | [エンジンとの約束](docs/new-game.md) |
-| 規則を書く | [モデル](docs/model.md)、[1ステップ](docs/step.md)、[操作](docs/actions.md)、[地図](docs/chart.md)、[残す物](docs/save.md) |
-| 見た目と音を書く | [画面](docs/ui.md)、[色](docs/palette.md)、[動き](docs/motion.md)、[カメラ](docs/camera.md)、[曲](docs/music.md) |
-| 確かめる | [命令](docs/commands.md)、[テスト](docs/test.md) |
-| エンジンを直す | [反映の仕組み](docs/reload.md)、[Leanの版の上げ方](docs/lean-upgrade.md) |
+| ゲームを追加する | [ゲームの追加方法](docs/new-game.md) |
+| ゲームのルールを書く | [モデル](docs/model.md)、[1ステップの処理](docs/step.md)、[操作](docs/actions.md)、[地図](docs/chart.md)、[セーブデータ](docs/save.md) |
+| 見た目と音を書く | [UI](docs/ui.md)、[色](docs/palette.md)、[アニメーション](docs/motion.md)、[カメラ](docs/camera.md)、[曲](docs/music.md) |
+| 動作を確認する | [コマンド](docs/commands.md)、[テスト](docs/test.md) |
+| エンジンを変更する | [ホットリロードの仕組み](docs/reload.md)、[Leanの更新方法](docs/lean-upgrade.md) |
 
-## まだできないこと
+## 制限事項
 
-- 状態の型を変えると、最初から再生します。長いプレイでは時間がかかります。
-- 途中で動かしたつまみの履歴は、記録に残りません。
+- 状態の型を変更すると、記録した操作を最初から再生し直します。プレイ時間が長いほど、反映に時間がかかります。
+- プレイ中に調整値を変更しても、その履歴は記録に残りません。
 
-図の配置に[dagre](https://github.com/dagrejs/dagre)(MIT)を使っています。
+モデルの図のレイアウトには[dagre](https://github.com/dagrejs/dagre)(MITライセンス)を使っています。

@@ -1,4 +1,4 @@
-# ゲーム内の画面の書き方
+# ゲーム内UIの書き方
 
 見本は `games/mure/Game/Screen.lean`。`Ui Pick` は、起こせる操作が `Pick` だけの画面。`Look` は `s.screen.draw`、`Step` は `s.screen.pressed i` か、残りの操作も使うなら `s.screen.receive i` を呼ぶ([actions.md](actions.md))。演出の見え方は `Look` だけが渡す。
 
