@@ -341,11 +341,15 @@ structure Tag where
   size : Float
   color : Color
 
+def Tag.width (t : Tag) : Float := t.size * (t.words.length.fastFloat + 1.2)
+
 def drawTags (tags : List Tag) : Draw Unit := do
-  for (tag, k) in tags.zipIdx do
-    let p : Vec2 := ⟨189, 88 + 34 * k.fastFloat⟩
-    box p ⟨tag.size * (tag.words.length.fastFloat + 1.2), tag.size + 9⟩ (ink.fade 0.7) (tag.size / 2 + 4)
+  let mut left : Float := 8
+  for tag in tags do
+    let p : Vec2 := ⟨left + tag.width / 2, 519⟩
+    box p ⟨tag.width, tag.size + 11⟩ (ink.fade 0.7) (tag.size / 2 + 5)
     text tag.words p tag.size tag.color
+    left := left + tag.width + 6
 
 def Hands.wasted (hands : Hands names) (courses : Array Course) : Bool × Bool :=
   let wastes (k : Nat) (g : Grasp names) : Bool := courses[k]?.any (·.wastes g.kind)
@@ -356,10 +360,10 @@ def Hands.wasted (hands : Hands names) (courses : Array Course) : Bool × Bool :
 
 def Hands.tags (hands : Hands names) (courses : Array Course) : List Tag :=
   let (first, second) := hands.wasted courses
-  let warning : List Tag := if first || second then [{ words := "投げると壊れる", size := 18, color := paper }] else []
+  let warning : List Tag := if first || second then [{ words := "投げると壊れる", size := 14, color := paper }] else []
   match hands with
   | .empty | .one _ => warning
-  | .two a b => { words := (Combo.of a.kind b.kind 0).called, size := 24, color := sun } :: warning
+  | .two a b => { words := (Combo.of a.kind b.kind 0).called, size := 18, color := sun } :: warning
 
 def drawHands (hands : Hands names) (hero : Hero) (clock : Nat) (courses : Array Course) (ceiling : Float) : Draw Unit := do
   let (first, second) := hands.wasted courses
