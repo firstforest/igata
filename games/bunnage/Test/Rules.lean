@@ -224,8 +224,16 @@ def scenarios : Array Scenario := #[
       for _ in [0:25] do
         wait 8
         let b ← battle
-        expect hordeOf b ≤ crowding b.hero (regionAt b.hero.pos) + 8
-      expect hordeOf (← battle) > 40 },
+        expect hordeOf b ≤ crowding b.hero.level b.toppled (regionAt b.hero.pos)
+      expect hordeOf (← battle) ≥ 8 },
+  { name := "群れは、倒した数とレベルが増えるほど大きくなる"
+    start := field
+    script := do
+      for region in [Region.field, .forest, .village, .waste, .nest] do
+        for level in Level.all do
+          expect crowding level 0 region < 20
+          if let some next := level.next? then expect crowding level 1000 region < crowding next 1000 region
+        expect crowding (levelOf 1) 30 region > crowding (levelOf 1) 0 region },
   { name := "クリックすると、掴んで、歩く向きと関係なくカーソルへ投げる"
     start := field #[thing .pebble 20 0, foe .slime (-60) 200]
     script := do
@@ -652,7 +660,7 @@ def scenarios : Array Scenario := #[
     script := do
       for _ in [0:24] do
         wait 8
-        expect hordeOf (← battle) ≤ horde.nat + 8 },
+        expect hordeOf (← battle) ≤ horde.nat },
   { name := "場所がすべて見えていても、群れは来て居続ける"
     start := seenWide { x := ⟨42, by decide⟩, y := ⟨11, by decide⟩ }
     script := do

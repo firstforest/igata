@@ -69,9 +69,9 @@ structure Surge where
   /-- 現れる敵 -/
   plants : Array Plant
 
-def crowding (hero : Hero) (region : Region) : Nat :=
-  let most := horde.nat * (hero.level.val + 1) / (topLevel + 1)
-  if region = .nest then most / 2 else most
+def crowding (level : Level) (toppled : Nat) (region : Region) : Nat :=
+  let most := min (horde.nat * (30 + toppled) / 720) (horde.nat * level.throngShare / 100)
+  min horde.nat (max 1 (if region = .nest then most / 2 else most))
 
 def Battle.burrows (b : Battle) (region : Region) : Array Vec2 :=
   let all := region.spots.map land.tiles.center
@@ -82,10 +82,11 @@ def Battle.burrows (b : Battle) (region : Region) : Array Vec2 :=
 stage surge (b : @& Battle) (s : @& Scene b.names) (toll : @& Toll b.names) : Surge :=
   let region := regionAt s.hero.pos
   let hordeAt := toll.bodies.kept.filterMap fun | .prowling p => if p.origin.isHorde then some (regionAt p.pos) else none | _ => none
-  if b.tide matches .still || b.clock % 8 ≠ 0 || hordeAt.size ≥ horde.nat || hordeAt.count region ≥ crowding s.hero region then { plants := #[] } else
+  let room := min (horde.nat - hordeAt.size) (crowding s.hero.level b.toppled region - hordeAt.count region)
+  if b.tide matches .still || b.clock % 8 ≠ 0 || room = 0 then { plants := #[] } else
     let burrows := b.burrows region
     let burrow := burrows[b.clock / 8 * 977 % burrows.size]?
-    { plants := burrow.toArray.flatMap fun center => (Array.range 8).filterMap fun k =>
+    { plants := burrow.toArray.flatMap fun center => (Array.range (min 8 room)).filterMap fun k =>
         let species := region.throng (b.nextName + k)
         let spot := center + Vec2.polar (26 * k.fastFloat.sqrt) (k.fastFloat * 2.4)
         let pos := stayingOut species.radius spot spot

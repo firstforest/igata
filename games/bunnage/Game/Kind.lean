@@ -13,6 +13,7 @@ def next? (l : Level) : Option Level := if h : l.val < topLevel then some ⟨l.v
 def toNext (l : Level) : Nat := match l.val with | 1 => 150 | 2 => 900 | 3 => 2800 | _ => 6000
 def radius (l : Level) : Float := match l.val with | 1 => 13 | 2 => 16 | 3 => 20 | 4 => 25 | _ => 31
 def outskirts (l : Level) : Float := 500 + 40 * l.val.fastFloat
+def throngShare (l : Level) : Nat := match l.val with | 1 => 17 | 2 => 40 | 3 => 65 | 4 => 85 | _ => 100
 def health (l : Level) : Pos := match l.val with | 1 => 20 | 2 => 26 | 3 => 34 | 4 => 44 | _ => 56
 end Level
 
