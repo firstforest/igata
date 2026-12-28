@@ -170,17 +170,17 @@ machine Body (bodies : Array Nat) where
     | some p => .prowling { p with mind := if hit.power > 0 then p.mind.startled else p.mind }
     | none => .broken { wreck := { pos := p.pos, kind := .foe p.species, seed := p.seed } }
   /-- 敵が掴まれる -/
-  transition seize (p : Prowling) (grip : Level) (light : p.species.heft p.health ≤ grip.val) : Held :=
+  transition seize (p : Prowling) (grip : Level) (light : p.species.heft p.health ≤ grip.val) : Held drops pos, drift, mind :=
     { cargo := .foe p.species (.add 1 (p.species.patience + 60 * (grip.val - p.species.heft p.health)))
       health := p.health, seed := p.seed, load := ⟨p.species.heft p.health, grip, light⟩ }
   /-- 物が持ち上がる -/
-  transition lift (l : Lying) (grip : Level) (light : l.thing.weight ≤ grip.val) : Held :=
+  transition lift (l : Lying) (grip : Level) (light : l.thing.weight ≤ grip.val) : Held drops pos :=
     { cargo := .thing l.thing, health := l.health, seed := l.seed, load := ⟨l.thing.weight, grip, light⟩ }
   /-- 蹴られる -/
   transition kick (l : Lying) (speed : Vec2) : Flying :=
     { pos := l.pos, kind := .thing l.thing, health := l.health, seed := l.seed, flight := .kicked, speed, weight := l.thing.weight, struck := #[], left := 60 }
   /-- 誘爆する -/
-  transition shatter (l : Lying) : Broken := { wreck := { pos := l.pos, kind := .thing l.thing, seed := l.seed } }
+  transition shatter (l : Lying) : Broken drops health := { wreck := { pos := l.pos, kind := .thing l.thing, seed := l.seed } }
   transition struggle (h : Held) (hero : Vec2) : /-- 持たれ続ける -/ Held | /-- 抜け出す -/ Prowling :=
     match h.cargo with
     | .thing _ => .held h

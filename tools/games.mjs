@@ -15,6 +15,11 @@ export function chooseGame(name) {
 
 export const gameHolding = file => file && games().find(g => path.resolve(file).startsWith(inGame(g) + path.sep));
 
+export function tests(game) {
+  const dir = inGame(game, 'Test'); if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir, { recursive: true }).filter(f => f.endsWith('.lean')).sort().map(f => fs.readFileSync(path.join(dir, f), 'utf8'));
+}
+
 const engine = () => ['igata.mjs', 'Igata.lean', ...['Igata', 'host', 'tools'].flatMap(d => fs.readdirSync(path.join(root, d)).map(f => `${d}/${f}`))]
   .filter(f => /\.(lean|m?js|html|css)$/.test(f) && !f.endsWith('.min.js'));
 

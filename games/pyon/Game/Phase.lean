@@ -102,7 +102,7 @@ machine Phase where
   /-- 次の道のりか、もう一度 -/
   transition begin (_c : Cleared) (course : CourseId) : Playing := { trip := .start course }
   /-- 道のりを選びに戻る -/
-  transition leave (c : Cleared) : Choosing := { focus := c.course }
+  transition leave (c : Cleared) : Choosing drops score := { focus := c.course }
 
 def Phase.trip? : Phase → Option Trip
   | .playing p => some p.trip

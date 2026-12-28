@@ -29,7 +29,7 @@ machine Hopper where
   /-- 飛ぶ -/
   transition fly (l : Leaping) (pos : Vec2) (speed : Float) : Leaping := { l with pos, speed }
   /-- 着地して向き直る -/
-  transition land (l : Leaping) (pos : Vec2) (left : Pos) : Crouching := { pos, left, facing := l.facing.opposite }
+  transition land (l : Leaping) (pos : Vec2) (left : Pos) : Crouching drops speed := { pos, left, facing := l.facing.opposite }
 
 /-- 虫 -/
 inductive Bug

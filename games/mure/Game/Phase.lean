@@ -154,7 +154,7 @@ machine Phase where
   /-- 見方を変える -/
   transition regard (c : Choosing) (view : ViewState) : Choosing := { c with view }
   /-- 強化を選んだ -/
-  transition choose (c : Choosing) (pick : Pick) : Playing :=
+  transition choose (c : Choosing) (pick : Pick) : Playing drops view :=
     { battle := { c.battle with hero := c.battle.hero.improve (c.offers.get pick) } }
   /-- もう一度 -/
   transition retry (_o : Over) : Title := {}

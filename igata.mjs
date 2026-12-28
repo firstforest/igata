@@ -5,11 +5,12 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { root, buildEngine } from './tools/build.mjs';
 import { Project, dev, serve } from './tools/dev.mjs';
-import { chooseGame, gameHolding, games, inGame, inRoot, crossings } from './tools/games.mjs';
+import { chooseGame, gameHolding, games, inGame, inRoot, crossings, tests } from './tools/games.mjs';
 import { drive, verbs } from './tools/page.mjs';
-import { forkPoint, modelAt, nameOfCommit, gamesAt } from './tools/before.mjs';
+import { forkPoint, modelAt, nameOfCommit, gamesAt, testsAt } from './tools/before.mjs';
 import { changesMarkdown } from './tools/model.mjs';
 import { compare } from './host/compare.js';
+import { rewritten, rewrittenMarkdown } from './tools/scenarios.mjs';
 import { emptyModel, sheetOf } from './host/shape.js';
 import { reload } from './tools/reload.mjs';
 import { test } from './tools/test.mjs';
@@ -19,7 +20,7 @@ const help = `使い方: mise igata <命令>
 
   dev                       手元で動かす。出てくるアドレスをブラウザで開く。ゲームのコードを保存するとすぐ反映される
   check                     型と境目を検査し、図(model.md)を作り直す
-  diff [--since main]       モデルの図の、変更前との差分をMarkdownで出す
+  diff [--since main]       モデルの図と筋書きの、変更前との差分をMarkdownで出す
   test [記録] [--plays 回数] [--tick N]  筋書きと、いつでも成り立つことを確かめる(記録を渡すと、その記録だけ)
   run  [記録] [--tick N]     画面なしで進め、状態を文字で出す
   shot [記録] [--tick N] [--out 絵.png]  その時点の画面を画像にする
@@ -96,7 +97,7 @@ const commands = {
     for (const game of wanted) {
       const now = !games().includes(game) ? emptyModel : project({ level: 'none', game }).then(p => { p.compiler.stop(); return p.model; }), read = await Promise.allSettled([modelAt(game, commit), now]);
       const failed = read.find(r => r.status === 'rejected'); if (failed) process.exitCode = 1;
-      parts.push(`### ${game}`, failed ? String(failed.reason.message ?? failed.reason) : changesMarkdown(compare(...read.map(r => sheetOf(r.value)))));
+      parts.push(`### ${game}`, failed ? String(failed.reason.message ?? failed.reason) : changesMarkdown(compare(...read.map(r => sheetOf(r.value)))), rewrittenMarkdown(rewritten(testsAt(game, commit), games().includes(game) ? tests(game) : [])));
     }
     console.log(parts.join('\n\n'));
   },

@@ -20,7 +20,9 @@ export function forkPoint(since) {
 export const nameOfCommit = commit => git('log', '-1', '--format=%h %s', commit).trim();
 
 export const gamesAt = commit => git('ls-tree', '-d', '--name-only', '-z', commit, '--', 'games/').split('\0').filter(Boolean).map(d => path.posix.basename(d)).filter(g => sourcesAt(g, commit).length);
-const sourcesAt = (game, commit) => git('ls-tree', '-r', '--name-only', '-z', commit, '--', `games/${game}/Game`).split('\0').filter(f => f.endsWith('.lean'));
+const leanAt = (commit, dir) => git('ls-tree', '-r', '--name-only', '-z', commit, '--', dir).split('\0').filter(f => f.endsWith('.lean'));
+const sourcesAt = (game, commit) => leanAt(commit, `games/${game}/Game`);
+export const testsAt = (game, commit) => leanAt(commit, `games/${game}/Test`).map(f => git('show', `${commit}:${f}`));
 
 const oneNameForAllGoals = /^ *(\/--[^\n]*?-\/)\n( *(?:transition|entry) [^\n]* : )(\w+(?: \| \w+)+)(?= :=)/gm;
 const nameEachGoal = text => text.replace(oneNameForAllGoals, (_, name, head, goals) => head + goals.split(' | ').map(goal => `${name} ${goal}`).join(' | '));

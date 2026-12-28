@@ -50,13 +50,16 @@ GUIエディタ、他人向けの汎用機能、通信対戦。
 
 ```
 mise igata check                       # 型と、図の作り直し
-mise igata test                        # 筋書きと、いつでも成り立つこと
+mise igata test --game 名前            # 筋書きと、いつでも成り立つこと
 mise igata same --game 名前 --hold walk.left --tick 2600   # 再生が一致するか
 ```
 
 - 規則を変えない整理では、`same` の指紋が前後で同じことを確かめる。
 - 規則を足したり直したりしたら、筋書きも足す。型で防げることは書かない。書き方は[docs/test.md](docs/test.md)。
 - モデルを変えたら、`model.md` の差分も見て、一緒にコミットする。PRの本文には `mise igata diff` の結果を貼る。
+- 消したり緩めたりした筋書きには、PRの本文で理由を添える。
+- レビューは、1周目に `high` でPR全体を見る。2周目以降は `medium` で、前に見たコミットから後の差分だけを見る。
+- PRでは、変えたゲームだけを `--game` で確かめる。全ゲームの確認は、1時間ごとの定期実行(`.github/workflows/all-tests.yml`)に任せる。
 - 見た目は `shot`、動きと音は `video`、`host/` と操作は `page`(出てきた絵を必ず見る)、速さは `bench --game mure --set maxFoes=10000,spawnCount=200,spawnEvery=1` で確かめる。
 - 反映の仕組み(`tools/Serve.lean`、`tools/Inside.lean`、`tools/patch.mjs`、`host/core.js` の読み込み)を変えたら、`node igata.mjs reload` を通す。
 - `tools/Serve.lean` を触る前に[docs/reload.md](docs/reload.md)、Leanの版を上げる前に[docs/lean-upgrade.md](docs/lean-upgrade.md)を読む。
