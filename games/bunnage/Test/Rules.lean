@@ -117,8 +117,15 @@ def scenarios : Array Scenario := #[
       for (level, species) in [(1, Species.slime), (2, .goblin), (3, .orc), (4, .golem), (5, .dragon)] do
         let homes := land.seeds.filter (·.kind = .foe species)
         expect homes.any (within level)
-        if species ≠ .goblin && level > 1 then expect !homes.any (within (level - 1))
+        if species ≠ .goblin && level > 1 then expect (homes.filter (within (level - 1))).size ≤ 1
       for s in land.seeds do expect s.gate || within 5 s },
+  { name := "オークとゴーレムは、初めに行ける場所にも1体ずつ、気づかれない遠さにいる"
+    start := field
+    script := do
+      for species in [Species.orc, .golem] do
+        let near := land.seeds.filter fun s => s.kind = .foe species && (reachable 1)[s.spot]
+        expect near.size = 1
+        expect near.all fun s => Vec2.dist (land.tiles.center s.spot) home > species.sight + 60 },
   { name := "小石を掴んで投げると、スライムに当たる"
     start := field #[thing .pebble 20 0, foe .slime 200 0]
     script := do
