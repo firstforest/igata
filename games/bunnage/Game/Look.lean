@@ -342,7 +342,7 @@ structure Tag where
   color : Color
 
 def drawTags (tags : List Tag) (x bottom ceiling : Float) : Draw Unit := do
-  let top := max (ceiling + 14) (bottom - 26 * tags.length.fastFloat + 13)
+  let top := max (ceiling + 28) (bottom - 26 * tags.length.fastFloat + 13)
   for (tag, k) in tags.zipIdx do
     let p : Vec2 := ⟨x, top + 26 * k.fastFloat⟩
     box p ⟨tag.size * (tag.words.length.fastFloat + 1.2), tag.size + 9⟩ (ink.fade 0.7) (tag.size / 2 + 4)
