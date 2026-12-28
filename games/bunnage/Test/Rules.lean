@@ -264,6 +264,31 @@ def scenarios : Array Scenario := #[
       waitFor "落ちる" 80 fun _ cues => cues.any (· matches .thud _)
       let some spot := (← get).lastCues.findSome? (fun | .thud places => places[0]? | _ => none) | throw "落ちた所が無い"
       expect Vec2.dist spot course.goal < 0.01 },
+  { name := "枝は遠くまで飛んで、手元へ戻る"
+    start := field #[thing .branch 20 0]
+    script := do
+      hold [.walk .right] 1
+      grip
+      release
+      waitFor "遠くへ行く" 40 fun w _ => w.phase.battle?.any fun b => b.bodies.any fun | .flying f => Vec2.dist f.pos b.hero.pos > 250 | _ => false
+      waitFor "落ちる" 80 fun _ cues => cues.any (· matches .thud _)
+      expect (← battle).bodies.any fun | .lying l => Vec2.dist l.pos home < 40 | _ => false },
+  { name := "投げたスライムは、当たった敵から横の敵へ弾む"
+    start := field #[foe .slime 26 0, foe .orc 190 0, foe .orc 200 170]
+    script := do
+      hold [.walk .right] 1
+      grip
+      release
+      wait 45
+      let hurt := (← battle).bodies.filterMap fun | .prowling p => if p.species = .orc then some (decide (p.health.now ≠ p.health.max)) else none | _ => none
+      expect hurt = #[true, true] },
+  { name := "岩は、落ちたあとも転がって先の敵に当たる"
+    start := field #[thing .rock 34 0, foe .orc 470 0] (levelOf 2)
+    script := do
+      hold [.walk .right] 1
+      grip
+      release
+      waitFor "当たる" 76 fun _ cues => cues.any (· matches .hit _) },
   { name := "押している間は歩いても持ち続け、離すと投げる"
     start := field #[thing .pebble 20 0]
     script := do

@@ -18,6 +18,9 @@ theorem Hit.join_assoc (a b c : Hit) : (a.join b).join c = a.join (b.join c) := 
 theorem Hit.join_right_comm (a b c : Hit) : (a.join b).join c = (a.join c).join b := by
   rw [join_assoc, join_comm b c, ← join_assoc]
 
+def _root_.Igata.Vec2.turned (a : Vec2) (angle : Float) : Vec2 :=
+  ⟨a.x * angle.cos - a.y * angle.sin, a.x * angle.sin + a.y * angle.cos⟩
+
 /-- 体力 -/
 structure Health where
   /-- いまの体力 -/

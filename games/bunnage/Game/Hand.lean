@@ -34,7 +34,7 @@ def graspIn (bodies : @& Crowd names (Body names)) : Option (Grasp names) :=
 def paceWith : Nat → Float | 0 | 1 => 0.95 | 2 => 0.85 | 3 => 0.75 | 4 => 0.65 | _ => 0.55
 def launchSpeed : Nat → Float | 0 | 1 => 12 | 2 => 10 | 3 => 8.5 | 4 => 7 | _ => 6
 def airTime : Nat → Pos | 0 | 1 => 40 | 2 => 36 | 3 => 32 | 4 => 28 | _ => 26
-def rolling : Kind → Nat | .thing .boulder => 18 | _ => 0
+def Route.extraTime : Route → Nat | .straight => 0 | .rolls => 40 | .returns => 60 | .bounces => 40
 
 def Battle.camera (b : Battle) : Camera := { b.eye with zoom := b.eye.zoom * zoom.val }.within land.tiles.area
 
@@ -58,7 +58,7 @@ def Aiming.direction (aiming : Aiming) (camera : Camera) (ground : @& Ground nam
 def Body.Held.launch (h : Body.Held names) (hero : Hero) (dir : Vec2) : Body.Flying names :=
   let weight := h.load.weight
   let start := hero.pos + dir * hero.level.radius
-  h.throw (if isCliffAt start then hero.pos else start) (dir * (launchSpeed weight * throwSpeed.val)) (.add (airTime weight) (rolling h.cargo.kind))
+  h.throw (if isCliffAt start then hero.pos else start) (dir * (launchSpeed weight * throwSpeed.val)) (.add (airTime weight) h.cargo.kind.route.extraTime)
 
 def Body.tryHold (level : Level) (trigger : Trigger) : Body names → Option (Body.Held names)
   | .prowling p => if light : p.species.heft p.health ≤ level.val then some (p.seize trigger level light) else none

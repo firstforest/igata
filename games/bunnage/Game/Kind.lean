@@ -58,7 +58,19 @@ inductive Kind
   | thing (thing : Thing)
 deriving DecidableEq
 
+/-- 飛ぶ道すじ -/
+inductive Route
+  /-- まっすぐ -/
+  | straight
+  /-- 落ちてから転がる -/
+  | rolls
+  /-- 投げた人へ戻る -/
+  | returns
+  /-- 当たるたびに次へ弾む -/
+  | bounces
+
 namespace Species
+def route : Species → Route | .slime => .bounces | .goblin | .orc | .golem | .dragon => .straight
 def weight : Species → Nat | .slime => 1 | .goblin => 2 | .orc => 3 | .golem => 4 | .dragon => 6
 def health : Species → Pos | .slime => 6 | .goblin => 14 | .orc => 30 | .golem => 60 | .dragon => 960
 def worth : Species → Nat | .slime => 1 | .goblin => 3 | .orc => 8 | .golem => 20 | .dragon => 0
@@ -73,6 +85,7 @@ def regrowth : Species → Option Pos | .slime => some 900 | .goblin => some 150
 end Species
 
 namespace Thing
+def route : Thing → Route | .branch => .returns | .rock | .boulder => .rolls | .pebble | .barrel | .tree | .hut | .tower => .straight
 def weight : Thing → Nat | .pebble | .branch => 1 | .rock | .barrel => 2 | .tree => 3 | .boulder | .hut => 4 | .tower => 5
 def toughness : Thing → Pos | .barrel => 1 | .pebble => 4 | .branch => 6 | .rock => 12 | .hut => 14 | .tree => 20 | .tower => 30 | .boulder => 40
 def landingWear : Thing → Nat | .hut => 14 | .tower => 15 | t => t.weight
@@ -82,6 +95,7 @@ def blocks : Thing → Bool | .pebble | .branch => false | _ => true
 end Thing
 
 namespace Kind
+def route : Kind → Route | .foe s => s.route | .thing t => t.route
 def weight : Kind → Nat | .foe s => s.weight | .thing t => t.weight
 def health : Kind → Pos | .foe s => s.health | .thing t => t.toughness
 def radius : Kind → Float | .foe s => s.radius | .thing t => t.radius

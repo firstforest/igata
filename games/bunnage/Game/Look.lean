@@ -67,18 +67,19 @@ def drawSpecies (p : Vec2) (s : Species) (f : Face) : Draw Unit := do
     drawEyes (p + ⟨0, -10⟩) 14 8 f
     for side in [(-1 : Float), 1] do circle (p + f.toward * (18 : Float) + ⟨side * 6, 6⟩) 2.6 ink
 
-def drawThing (p : Vec2) (t : Thing) (tint : Color → Color := id) : Draw Unit := do
+def drawThing (p : Vec2) (t : Thing) (tint : Color → Color := id) (spin : Float := 0) : Draw Unit := do
+  let part (x y : Float) : Vec2 := p + Vec2.turned ⟨x, y⟩ spin
   match t with
   | .pebble =>
     circle p 8 (tint stone)
     circle (p + ⟨-2, -3⟩) 3 (tint stoneLight)
   | .branch =>
-    segment (p + ⟨-12, 5⟩) (p + ⟨12, -4⟩) 5 (tint wood)
-    segment (p + ⟨1, 0⟩) (p + ⟨5, -10⟩) 4 (tint wood)
-    circle (p + ⟨7, -11⟩) 4 (tint leaf)
+    segment (part (-12) 5) (part 12 (-4)) 5 (tint wood)
+    segment (part 1 0) (part 5 (-10)) 4 (tint wood)
+    circle (part 7 (-11)) 4 (tint leaf)
   | .rock =>
-    polygon 7 p 19 (tint stone) 0.3
-    polygon 6 (p + ⟨-3, -4⟩) 11 (tint stoneLight) 0.1
+    polygon 7 p 19 (tint stone) (0.3 + spin)
+    polygon 6 (part (-3) (-4)) 11 (tint stoneLight) (0.1 + spin)
   | .barrel =>
     box p ⟨28, 33⟩ (tint crimson) 8
     box (p + ⟨0, -8⟩) ⟨30, 4⟩ (tint (ink.fade 0.6)) 2
@@ -91,9 +92,9 @@ def drawThing (p : Vec2) (t : Thing) (tint : Color → Color := id) : Draw Unit 
     circle (p + ⟨0, -30⟩) 22 (tint leaf)
     circle (p + ⟨-6, -36⟩) 8 (tint leafLight)
   | .boulder =>
-    polygon 8 p 27 (tint stoneShade) 0.2
-    polygon 7 (p + ⟨-4, -6⟩) 18 (tint stone) 0.5
-    segment (p + ⟨6, 2⟩) (p + ⟨14, 14⟩) 3 (tint (ink.fade 0.5))
+    polygon 8 p 27 (tint stoneShade) (0.2 + spin)
+    polygon 7 (part (-4) (-6)) 18 (tint stone) (0.5 + spin)
+    segment (part 6 2) (part 14 14) 3 (tint (ink.fade 0.5))
   | .hut =>
     box (p + ⟨0, 10⟩) ⟨62, 42⟩ (tint straw) 4
     box (p + ⟨0, 18⟩) ⟨15, 26⟩ (tint bark) 3
@@ -104,8 +105,10 @@ def drawThing (p : Vec2) (t : Thing) (tint : Color → Color := id) : Draw Unit 
     box (p + ⟨0, -34⟩) ⟨10, 18⟩ (tint ink) 5
     for d in [((⟨-13, -8⟩ : Vec2)), ⟨11, 4⟩, ⟨-9, 14⟩, ⟨13, -50⟩] do box (p + d) ⟨12, 6⟩ (tint stone) 2
 
-def drawKind (p : Vec2) (k : Kind) (f : Face := {}) : Draw Unit :=
-  match k with | .foe s => drawSpecies p s f | .thing t => drawThing p t f.tint
+def drawKind (p : Vec2) (k : Kind) (f : Face := {}) (spin : Float := 0) : Draw Unit :=
+  match k with | .foe s => drawSpecies p s f | .thing t => drawThing p t f.tint spin
+
+def Route.spin : Route → Float | .straight | .bounces => 0 | .rolls => 0.22 | .returns => 0.5
 
 def Region.color : Region → Color
   | .field => grassland
@@ -203,11 +206,15 @@ def drawHeld (h : Body.Held names) (hero : Hero) (clock : Nat) : Draw Unit := do
 def drawFlying (f : Body.Flying names) (clock : Nat) : Draw Unit := do
   let arc := match f.flight with
     | .kicked => 8
-    | .thrown => min 26 (f.left.val.fastFloat * 1.3)
+    | .thrown => match f.kind.route with
+      | .straight => min 26 (f.left.val.fastFloat * 1.3)
+      | .rolls => min 26 ((f.left.val - Route.rolls.extraTime).fastFloat * 1.3)
+      | .returns => 20
+      | .bounces => 6 + 20 * (f.left.val.fastFloat * 0.3).sin.abs
     | .blown => 34 * (f.left.val.fastFloat * 0.224).sin.abs
   shadow f.pos (f.kind.radius * 0.9) 0.18
   for i in [1:4] do circle (f.pos + ⟨0, -arc⟩ - f.speed * (i.fastFloat * 1.6)) (f.kind.radius * (0.8 - 0.17 * i.fastFloat)) (paper.fade (0.4 - 0.1 * i.fastFloat))
-  drawKind (f.pos + ⟨0, -arc⟩ + ⟨0, 2 * (clock.fastFloat * 0.8).sin⟩) f.kind { toward := f.speed.unit, dizzy := true }
+  drawKind (f.pos + ⟨0, -arc⟩ + ⟨0, 2 * (clock.fastFloat * 0.8).sin⟩) f.kind { toward := f.speed.unit, dizzy := true } (clock.fastFloat * f.kind.route.spin)
 
 def drawHero (h : Hero) (clock : Nat) (carrying : Bool) (walking : Bool) (swing growing : Float) : Draw Unit := do
   let r := h.level.radius * (1 + 0.35 * growing * (clock.fastFloat * 0.7).sin.abs)
