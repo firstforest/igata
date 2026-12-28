@@ -224,7 +224,7 @@ def scenarios : Array Scenario := #[
       for _ in [0:25] do
         wait 8
         let b ← battle
-        expect hordeOf b ≤ crowding b.hero.level b.toppled (regionAt b.hero.pos) + 8
+        expect hordeOf b ≤ crowding b.hero.level b.toppled (regionAt b.hero.pos)
       expect hordeOf (← battle) ≥ 8 },
   { name := "群れは、倒した数とレベルが増えるほど大きくなる"
     start := field
@@ -649,7 +649,7 @@ def scenarios : Array Scenario := #[
     script := do
       for _ in [0:24] do
         wait 8
-        expect hordeOf (← battle) ≤ horde.nat + 8 },
+        expect hordeOf (← battle) ≤ horde.nat },
   { name := "場所がすべて見えていても、群れは来て居続ける"
     start := seenWide { x := ⟨42, by decide⟩, y := ⟨11, by decide⟩ }
     script := do
