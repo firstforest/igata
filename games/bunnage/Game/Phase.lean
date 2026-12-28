@@ -70,6 +70,8 @@ structure Battle where
   /-- 次の通し番号 -/
   nextName : Nat
 
+def Battle.felled (b : Battle) : Nat := b.toppled + (b.bodies.filterMap fun body => if body.isBlown then some () else none).size
+
 def Battle.with (hero : Hero) (plants : Array Plant) (tide : Tide := .still) : Battle :=
   { clock := 0, hero, names := .range plants.size, bodies := (Crowd.numbered plants).map (·.body), sprouts := #[], blasts := #[], eye := hero.watched, aiming := .ahead none, tide, toppled := 0, nextName := plants.size }
 

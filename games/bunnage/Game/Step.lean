@@ -9,7 +9,7 @@ variable [Tuning]
 /-- 決着を見る -/
 stage judge (toll : @& Toll names) (settled : @& Settled) : Outcome :=
   if toll.hero.isNone then .settled settled.battle .lost
-  else if toll.wrecks.any (·.kind = .foe .dragon) || toll.bodies.kept.any Body.isBlownDragon then .settled settled.battle .won
+  else if toll.wrecks.any (·.kind = .foe .dragon) then .settled settled.battle .won
   else .ongoing settled.battle
 
 /-- 知らせる -/

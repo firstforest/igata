@@ -352,7 +352,7 @@ def drawHud (b : Battle) (fx : Effects) (health : Nat) : Draw Unit := do
   drawPlaque ⟨908, 32⟩ ⟨80, 32⟩
   text (clockText b.clock) ⟨908, 32⟩ 22 paper
   drawPlaque ⟨876, 70⟩ ⟨144, 34⟩
-  text s!"{b.toppled} 体撃破" ⟨876, 70⟩ 20 sun
+  text s!"{b.felled} 体撃破" ⟨876, 70⟩ 20 sun
   if let some spree := fx.spree then
     if spree.count ≥ 5 then drawSpree spree (freshest fx.cheer)
   for body in b.bodies do

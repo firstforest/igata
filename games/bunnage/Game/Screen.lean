@@ -39,10 +39,10 @@ def Phase.Over.screen (o : Phase.Over) (best : Option Best) : Ui OverAct Unit :=
         | .won =>
           text "ドラゴンをぶん投げた！" 42 berry
           text (clockText o.battle.clock) 40 ink
-          text s!"{o.battle.toppled} 体撃破" 24 ink
+          text s!"{o.battle.felled} 体撃破" 24 ink
           if best.any (·.steps = o.battle.clock) then text "いちばん速い！" 22 sky
         | .lost =>
           text "のびてしまった…" 42 berry
-          text s!"レベル {o.battle.hero.level.val}　{o.battle.toppled} 体撃破　{clockText o.battle.clock}" 24 ink
+          text s!"レベル {o.battle.hero.level.val}　{o.battle.felled} 体撃破　{clockText o.battle.clock}" 24 ink
         text "Enterか、クリックでもどる" 18 (ink.fade 0.8)
 end Game

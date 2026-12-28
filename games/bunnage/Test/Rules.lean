@@ -36,8 +36,6 @@ def laws : Array Law := #[
       for p in positions b do
         expect p.x.isFinite && p.y.isFinite
         expect !isCliffAt p },
-  { name := "ドラゴンにとどめを刺した瞬間に、勝ちが決まる"
-    holds _ after _ := do if let .playing p := after.phase then expect !(p.battle.bodies.any Body.isBlownDragon) },
   { name := "同じ所から生えた体は、2つない"
     holds before after _ := during before after fun a b => do
       if b.clock % 30 = 0 && b.nextName > a.nextName || b.clock % 300 = 0 then
@@ -362,6 +360,17 @@ def scenarios : Array Scenario := #[
           | _ => all
         if !past.isEmpty then expect fresh.isEmpty
         before := b.names },
+  { name := "倒した数は、吹き飛んでいる間も数える"
+    start := field #[thing .pebble 20 0, foe .slime 120 0]
+    script := do
+      hold [.walk .right] 1
+      press
+      press
+      waitFor "吹き飛ぶ" 40 fun w _ => w.phase.battle?.any fun b => b.bodies.any Body.isBlown
+      expect (← battle).felled = 1
+      wait 20
+      expect !(← battle).bodies.any Body.isBlown
+      expect (← battle).felled = 1 },
   { name := "10体倒すごとに、体力が1戻る"
     start := fieldOf (wounded (levelOf 4) 5) (#[thing .boulder 50 0] ++ (Array.range 10).map fun i => foe .slime (170 + 14 * i.fastFloat) 0)
     script := do

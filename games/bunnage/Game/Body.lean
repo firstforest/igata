@@ -169,10 +169,10 @@ machine Body (bodies : Array Nat) where
     { pos, thing, origin, health := .full thing.throws }
   /-- 考えて歩く -/
   transition walk (p : Prowling) (mind : Mind bodies) (pos : Vec2) : Prowling := { p with mind, pos }
-  transition suffer (p : Prowling) (hit : Hit) : /-- 傷に耐える -/ Prowling | /-- 倒れて吹き飛ぶ -/ Flying :=
+  transition suffer (p : Prowling) (hit : Hit) : /-- 傷に耐える -/ Prowling | /-- 倒れて吹き飛ぶ -/ Flying | /-- その場で倒れる -/ Broken :=
     match withstand p hit with
     | some p => .prowling { p with mind := if hit.power > 0 then p.mind.startled else p.mind }
-    | none => .flying {
+    | none => if p.species = .dragon then .broken { wreck := { pos := p.pos, kind := .foe p.species, origin := p.origin } } else .flying {
         pos := p.pos, kind := .foe p.species, health := p.health, origin := p.origin, flight := .blown
         speed := hit.push.vec.unit * (min 13 (max 6 hit.push.vec.len)), weight := p.species.weight, struck := #[], left := 14 }
   /-- 敵が掴まれる -/
@@ -207,9 +207,7 @@ machine Body (bodies : Array Nat) where
       | .thing thing => .lying { pos := f.pos, thing, health := f.health, origin := f.origin }
 
 def Body.held? : Body bodies → Option (Body.Held bodies) | .held h => some h | _ => none
-def Body.isBlownDragon : Body bodies → Bool
-  | .flying f => (f.flight matches .blown) && f.kind = .foe .dragon
-  | _ => false
+def Body.isBlown : Body bodies → Bool | .flying f => (f.flight matches .blown) | _ => false
 def Body.origin : Body bodies → Origin
   | .prowling p => p.origin | .lying l => l.origin | .held h => h.origin | .flying f => f.origin | .broken b => b.wreck.origin
 def Body.seed (body : Body bodies) : Option SeedId := body.origin.seed?

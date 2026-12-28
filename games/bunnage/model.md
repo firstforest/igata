@@ -48,6 +48,7 @@ stateDiagram-v2
   Game_Body_Prowling --> Game_Body_Prowling : 考えて歩く
   Game_Body_Prowling --> Game_Body_Prowling : 傷に耐える
   Game_Body_Prowling --> Game_Body_Flying : 倒れて吹き飛ぶ
+  Game_Body_Prowling --> Game_Body_Broken : その場で倒れる
   Game_Body_Prowling --> Game_Body_Held : 敵が掴まれる
   Game_Body_Lying --> Game_Body_Held : 物が持ち上がる
   Game_Body_Lying --> Game_Body_Flying : 蹴られる
