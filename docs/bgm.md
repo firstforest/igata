@@ -35,23 +35,26 @@
 - 隣の音への動きを基本にし、大きく跳ぶのは聞かせたい所だけにする。
 - 同じリズムの形を繰り返し、音の高さか終わり方を変える。毎小節違う形にも、全小節同じ形にもしない(目安)。
 - 拍の頭で長く伸ばす音は、その小節の和音の音にする。
-- 旋律、和音、低音に役割を分け、主に使う音域をずらす。重なる所では、半音違いの音を同時に伸ばさない(目安)。
+- 旋律、和音、低音に役割を分け、主に使う音域をずらす。重なる所では、半音違いの音を同時に伸ばさない。
 - 和音は速い分散和音か、低音の大きな跳躍で感じさせる([松前真奈美](https://www.nintendolife.com/features/mega-man-shovel-knight-and-save-me-mr-tako-composers-on-getting-that-retro-sound))。
 - 薄い旋律は、少し遅らせて小さくした同じ旋律を重ねて厚くする(同上)。
 - 太鼓は1、2小節の形を繰り返し、4小節か8小節の終わりだけ変える。低音は、低い太鼓と同じ拍に置く([出典](https://qiita.com/tatmos/items/5e8a1dde70318e5f1c4c))。
 
 ## 速さ
 
-- 考える場面は遅く、反射で動く場面は速くする。80の曲は120の曲より、没入感と、操作できている感覚が高かった([60人の実験](https://www.uni-ulm.de/fileadmin/website_uni_ulm/iui.inst.100/institut/Papers/Prof_Rukzio/2019/p213-rogers.pdf))。
-- 速くすると、難しくなったと感じさせられる。成績の差は見つかっていない([32人の実験](https://www-live.dfki.de/fileadmin/user_upload/import/13472_Faster__harder__Investigating_the_Impact_of_Background_Music_Speed_on_Gameplay_Performance_and_Experience.pdf))。残り時間が少ないときなど、実際に状況が厳しくなる所だけで使う。
+- 考える場面は遅く、反射で動く場面は速くする(目安)。
+- 速いほど楽しくなるとは限らない。ジャンプアクションでも、80の曲は120の曲より、没入感と、操作できている感覚が高かった([60人の実験](https://www.uni-ulm.de/fileadmin/website_uni_ulm/iui.inst.100/institut/Papers/Prof_Rukzio/2019/p213-rogers.pdf))。
+- 遊んでいる途中で速さを変えると、速くしても遅くしても、難しくなっていくと感じさせる。速くするほうが、遅くするより楽しいと評価された。成績の差は見つかっていない([32人の実験](https://www-live.dfki.de/fileadmin/user_upload/import/13472_Faster__harder__Investigating_the_Impact_of_Background_Music_Speed_on_Gameplay_Performance_and_Experience.pdf))。
+- 途中で速くするのは、残り時間が少ないときなど、実際に状況が厳しくなる所だけにする(目安)。
 
 ## 状況に応じた変化
 
-- どのレイヤーの組み合わせで鳴っても、曲として成り立たせる([出典](https://www.gamedeveloper.com/game-platforms/pure-vertical-layering-for-game-music-composers-from-spyder-to-sackboy-gdc-2021-))。実際に起きる組み合わせを `music` から数える。
-- 1つのレイヤーは1つの出来事を表し、加わったと分かる音色か音域にする([出典](https://gamedeveloper.com/audio/adaptive-music-in-competitive-games))。
+- レイヤーは、全部が同時に鳴る前提にせず、いろいろな組み合わせで鳴らせるように書く([出典](https://www.gamedeveloper.com/game-platforms/pure-vertical-layering-for-game-music-composers-from-spyder-to-sackboy-gdc-2021-))。`music` が返しうる組み合わせは、すべて曲として成り立たせる。
+- 加わるレイヤーは、状況が変わったとはっきり分かる要素にする([出典](https://gamedeveloper.com/audio/adaptive-music-in-competitive-games))。
+- 1つのレイヤーは1つの出来事だけを表し、他と違う音色か音域にする(目安)。
 - 最初に鳴るレイヤーだけで、何の曲か分かるようにする。
 - 加わったレイヤーは、次に書かれた音から鳴る。急いで伝えるレイヤーは、短い間隔で音を置く。
-- 境目を行き来する条件では、入る条件と抜ける条件を分けるか、一定時間は続ける。戦いの曲を、発見から3〜4秒待って始め、倒した後も20秒続ける例がある([Avatar: Frontiers of Pandora](https://www.audiokinetic.com/blog/music-system-for-avatar-frontiers-of-pandora))。続いている時間は `Effects` に持つ。
+- 境目を行き来する条件では、入る条件と抜ける条件を分けるか、一定時間は続ける。戦いの曲を始めるまでの待ち時間を、見つかった敵の数と種類で0〜4秒に変え、敵が多ければすぐ始める例がある([Avatar: Frontiers of Pandora](https://www.audiokinetic.com/blog/music-system-for-avatar-frontiers-of-pandora))。続いている時間は `Effects` に持つ。
 - 別の曲に替えると先頭からになる。すぐ戻る場面では、同じ曲の音量だけを変える。
 
 ## 効果音との住み分け
