@@ -11,7 +11,7 @@ function withoutComments(text) {
   const code = nested => {
     for (let braces = 0; at < text.length;) {
       const t = take(tokenInCode);
-      if (t === '/-') { comment(); continue; }
+      if (t === '/-') { const topLevel = /(^|\n)$/.test(out); comment(); if (!topLevel) out += ' '; else while (/[ \t]/.test(text[at] ?? '')) at++; continue; }
       if (t.startsWith('--')) continue;
       out += t;
       if (/^[a-z]+!"$/.test(t)) interpolation(); else if (t === '{') braces++; else if (t === '}' && nested && !braces--) return;
