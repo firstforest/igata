@@ -332,12 +332,13 @@ def scenarios : Array Scenario := #[
     start := field #[thing .tower 42 42]
     script := do
       let b ← battle
-      let sight : Sight b.names := { clock := 0, hero := b.hero, bodies := b.bodies, ground := b.ground }
       let rock := Body.Lying.grow (nearHome (-20) 0) .rock .loose
       if light : Thing.rock.weight ≤ (levelOf 2).val then
         let flying := (rock.lift .button (levelOf 2) light).throw (some (.whirl 0)) home ⟨-10, 0⟩ ⟨120, by decide⟩
-        let path := (sight.course flying).path
-        expect ((path.zip (path.extract 1 path.size)).filter fun (a, b) => Vec2.dist a b < 0.5).size ≤ 2 },
+        for away in [(⟨0, 0⟩ : Vec2), ⟨50, 100⟩, ⟨84, 84⟩] do
+          let sight : Sight b.names := { clock := 0, hero := { b.hero with pos := home + away }, bodies := b.bodies, ground := b.ground }
+          let path := (sight.course flying).path
+          expect ((path.zip (path.extract 1 path.size)).filter fun (a, b) => Vec2.dist a b < 0.5).size ≤ 2 },
   { name := "二つとも、歩きながら投げても同じ向きに回る"
     start := field #[thing .rock 34 0, thing .branch (-24) 0] (levelOf 2)
     script := do

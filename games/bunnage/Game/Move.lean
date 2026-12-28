@@ -174,11 +174,12 @@ def bouncedOff (push speed : Vec2) : Vec2 :=
   let into := speed.x * out.x + speed.y * out.y
   if into < 0 then speed - out * (2 * into) else speed
 
+def Sight.standsClear (s : @& Sight names) (f : Body.Flying names) (p : Vec2) : Bool :=
+  !isCliffAt p && !(s.ground.around 6 p).any fun x => !x.isFoe && x.weight ≥ 3 && x.weight > f.weight
+
 def Sight.clearWay (s : @& Sight names) (f : Body.Flying names) (start goal : Vec2) : Bool :=
   let steps := (Vec2.dist start goal / 24).ceil.toUInt64.toNat
-  (List.range steps).all fun k =>
-    let p := Vec2.mix start goal (k.fastFloat / steps.fastFloat)
-    !isCliffAt p && !(s.ground.around 6 p).any fun x => !x.isFoe && x.weight ≥ 3 && x.weight > f.weight
+  (List.range steps).all fun k => s.standsClear f (Vec2.mix start goal (k.fastFloat / steps.fastFloat))
 
 def Sight.aroundHero (s : @& Sight names) (f : Body.Flying names) : Vec2 :=
   let last := match f.combo with | some (.whirl angle) => angle | some .bomb | some .bounce | some .twin | none => 0
@@ -204,12 +205,13 @@ def Sight.steer (s : @& Sight names) (f : Body.Flying names) (pos push : Vec2) (
       | none => onward
   | .circles =>
     let next := s.aroundHero f
-    let to := (if s.clearWay f pos next then next else s.hero.pos) - pos
-    to.unit * min 30 to.len
+    let to := next - pos
+    let glide := to.unit * min 30 to.len
+    if s.standsClear f (pos + glide) then glide else to
 
 def Sight.soar (s : @& Sight names) (f : Body.Flying names) : Moved names :=
   let ahead := f.pos + f.speed
-  let blocked := isCliffAt ahead || (s.ground.around 6 ahead).any (tooTallFor f ahead)
+  let blocked := isCliffAt ahead || !(f.route matches .circles) && (s.ground.around 6 ahead).any (tooTallFor f ahead)
   let pos := if blocked then f.pos else stayingOut (min f.kind.radius 20) f.pos ahead
   let onward (speed : Vec2) (clash : Clash names) (stops : Bool) : Moved names :=
     match f.soar (f.left.pred?.getD f.left) pos speed clash.struck clash.wear with
