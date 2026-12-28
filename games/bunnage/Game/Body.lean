@@ -53,8 +53,7 @@ machine Mind (bodies : Array Nat) where
   transition spot (_c : Chase) (stone : Ref bodies) : Fetch := { stone, left := 120 }
   /-- 蹴った -/
   transition kick (_f : Fetch) : Chase := { calm := 150 }
-  /-- 石へ急ぐ -/
-  transition hurry (f : Fetch) : Fetch | Chase :=
+  transition hurry (f : Fetch) : /-- 石へ急ぐ -/ Fetch | /-- 間に合わない -/ Chase :=
     match f.tick with
     | some f => .fetch f
     | none => .chase { calm := 60 }
@@ -62,18 +61,15 @@ machine Mind (bodies : Array Nat) where
   transition giveUp (_f : Fetch) : Chase := { calm := 60 }
   /-- 間合いに入った -/
   transition ready (_c : Chase) (blow : Blow) (aim : Vec2) (left : Pos) : Windup := { blow, aim, left }
-  /-- 力をためる -/
-  transition charge (w : Windup) (lasting : Pos) : Windup | Attack :=
+  transition charge (w : Windup) (lasting : Pos) : /-- 力をためる -/ Windup | /-- 攻めかかる -/ Attack :=
     match w.tick with
     | some w => .windup w
     | none => .attack { blow := w.blow, aim := w.aim, left := lasting }
-  /-- 攻め続ける -/
-  transition press (a : Attack) : Attack | Dazed :=
+  transition press (a : Attack) : /-- 攻め続ける -/ Attack | /-- 攻め終わる -/ Dazed :=
     match a.tick with
     | some a => .attack a
     | none => .dazed { left := 50 }
-  /-- 立ち直る -/
-  transition recover (d : Dazed) : Dazed | Chase :=
+  transition recover (d : Dazed) : /-- 目を回し続ける -/ Dazed | /-- 立ち直る -/ Chase :=
     match d.tick with
     | some d => .dazed d
     | none => .chase { calm := 50 }
@@ -169,8 +165,7 @@ machine Body (bodies : Array Nat) where
     { pos, thing, seed, health := .full thing.throws }
   /-- 考えて歩く -/
   transition walk (p : Prowling) (mind : Mind bodies) (pos : Vec2) : Prowling := { p with mind, pos }
-  /-- 傷を受ける -/
-  transition suffer (p : Prowling) (hit : Hit) : Prowling | Broken :=
+  transition suffer (p : Prowling) (hit : Hit) : /-- 傷に耐える -/ Prowling | /-- 倒れる -/ Broken :=
     match withstand p hit with
     | some p => .prowling { p with mind := if hit.power > 0 then p.mind.startled else p.mind }
     | none => .broken { wreck := { pos := p.pos, kind := .foe p.species, seed := p.seed } }
@@ -186,8 +181,7 @@ machine Body (bodies : Array Nat) where
     { pos := l.pos, kind := .thing l.thing, health := l.health, seed := l.seed, flight := .kicked, speed, weight := l.thing.weight, struck := #[], left := 60 }
   /-- 誘爆する -/
   transition shatter (l : Lying) : Broken := { wreck := { pos := l.pos, kind := .thing l.thing, seed := l.seed } }
-  /-- もがく -/
-  transition struggle (h : Held) (hero : Vec2) : Held | Prowling :=
+  transition struggle (h : Held) (hero : Vec2) : /-- 持たれ続ける -/ Held | /-- 抜け出す -/ Prowling :=
     match h.cargo with
     | .thing _ => .held h
     | .foe species patience => match patience.pred? with
@@ -199,8 +193,7 @@ machine Body (bodies : Array Nat) where
   /-- 飛び続ける -/
   transition soar (f : Flying) (left : Pos) (pos speed : Vec2) (struck : Array (Ref bodies)) : Flying :=
     { f with left, pos, speed, struck := f.struck ++ struck }
-  /-- 落ちる -/
-  transition land (f : Flying) (pain : Nat) : Prowling | Lying | Broken :=
+  transition land (f : Flying) (pain : Nat) : /-- 敵が落ちる -/ Prowling | /-- 物が落ちる -/ Lying | /-- 落ちて壊れる -/ Broken :=
     match f.endure pain with
     | none => .broken { wreck := { pos := f.pos, kind := f.kind, seed := f.seed } }
     | some f => match f.kind with

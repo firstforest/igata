@@ -16,11 +16,11 @@ stateDiagram-v2
   Game_Act_Approach --> Game_Act_Approach : 間合いを計る
   Game_Act_Approach --> Game_Act_Windup : 間合いに入った
   Game_Act_Windup --> Game_Act_Windup : 力をためる
-  Game_Act_Windup --> Game_Act_Dash : 力をためる
+  Game_Act_Windup --> Game_Act_Dash : 走り出す
   Game_Act_Dash --> Game_Act_Dash : 走り抜ける
-  Game_Act_Dash --> Game_Act_Rest : 走り抜ける
+  Game_Act_Dash --> Game_Act_Rest : 息が切れる
   Game_Act_Rest --> Game_Act_Rest : 息を整える
-  Game_Act_Rest --> Game_Act_Approach : 息を整える
+  Game_Act_Rest --> Game_Act_Approach : また追う
 ```
 
 ### 毒吐きの行動(Spit)
@@ -32,7 +32,7 @@ stateDiagram-v2
   [*] --> Game_Spit_Prowl : 現れる
   Game_Spit_Prowl --> Game_Spit_Prowl : 間合いを取る
   Game_Spit_Prowl --> Game_Spit_Swell : 狙いを定める
-  Game_Spit_Swell --> Game_Spit_Swell : 吐く
+  Game_Spit_Swell --> Game_Spit_Swell : ふくらみ続ける
   Game_Spit_Swell --> Game_Spit_Prowl : 吐く
 ```
 
@@ -44,8 +44,8 @@ stateDiagram-v2
   Game_Enemy_Fallen : 倒れた
   [*] --> Game_Enemy_Alive : 現れる
   Game_Enemy_Alive --> Game_Enemy_Alive : 考える
-  Game_Enemy_Alive --> Game_Enemy_Alive : 傷と毒を受ける
-  Game_Enemy_Alive --> Game_Enemy_Fallen : 傷と毒を受ける
+  Game_Enemy_Alive --> Game_Enemy_Alive : 傷と毒に耐える
+  Game_Enemy_Alive --> Game_Enemy_Fallen : 倒れる
 ```
 
 ### 場面(Phase)
@@ -59,11 +59,11 @@ stateDiagram-v2
   Game_Phase_Over : 負け
   [*] --> Game_Phase_Title : 起動
   Game_Phase_Title --> Game_Phase_Playing : はじめる
-  Game_Phase_Playing --> Game_Phase_Playing : 1ステップ戦う
-  Game_Phase_Playing --> Game_Phase_Dealing : 1ステップ戦う
-  Game_Phase_Playing --> Game_Phase_Over : 1ステップ戦う
+  Game_Phase_Playing --> Game_Phase_Playing : 戦い続ける
+  Game_Phase_Playing --> Game_Phase_Dealing : レベルが上がる
+  Game_Phase_Playing --> Game_Phase_Over : 力尽きる
   Game_Phase_Dealing --> Game_Phase_Dealing : 配る
-  Game_Phase_Dealing --> Game_Phase_Choosing : 配る
+  Game_Phase_Dealing --> Game_Phase_Choosing : 配り終わる
   Game_Phase_Choosing --> Game_Phase_Choosing : 見方を変える
   Game_Phase_Choosing --> Game_Phase_Playing : 強化を選んだ
   Game_Phase_Over --> Game_Phase_Title : もう一度

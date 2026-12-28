@@ -22,8 +22,7 @@ machine Hopper where
     speed : Float
   /-- 現れる -/
   entry appear (pos : Vec2) (left : Pos) : Crouching := { pos, left, facing := .left }
-  /-- 溜める -/
-  transition crouch (c : Crouching) (hop : Float) : Crouching | Leaping :=
+  transition crouch (c : Crouching) (hop : Float) : /-- 溜める -/ Crouching | /-- 跳び出す -/ Leaping :=
     match c.tick with
     | some c => .crouching c
     | none => .leaping { pos := c.pos, facing := c.facing, speed := -hop }

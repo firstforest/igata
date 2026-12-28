@@ -11,11 +11,19 @@ inductive Origin
   | anyState
 deriving Inhabited, Repr, BEq
 
+private def lower (n : Name) : Name :=
+  .mkSimple (n.getString!.decapitalize)
+
+def arrival (transition : Name) (target : Option Name) : Name := transition ++ `Next ++ (target.map lower).getD `gone
+
 structure Transition where
   name : Name
   source : Origin
   targets : Array (Option Name)
 deriving Inhabited, Repr
+
+def Transition.arrivals (t : Transition) : Array (Option Name × Name) :=
+  if t.targets.size = 1 then t.targets.map (·, t.name) else t.targets.map fun target => (target, arrival t.name target)
 
 structure Machine where
   name : Name
@@ -35,11 +43,9 @@ syntax stateField := modelField (lostClause)?
 declare_syntax_cat machineItem (behavior := both)
 syntax (docComment)? &"state " ident (hasTraits)? (&" where" manyIndent(ppLine stateField))? : machineItem
 syntax transitionKind := &"transition " <|> &"entry "
-syntax (docComment)? transitionKind ident (ppSpace bracketedBinder)* " : " sepBy1(ident, " | ") Lean.Parser.Command.declValSimple : machineItem
+syntax destination := (docComment ppSpace)? ident
+syntax (docComment)? transitionKind ident (ppSpace bracketedBinder)* " : " sepBy1(destination, " | ") Lean.Parser.Command.declValSimple : machineItem
 syntax (docComment)? "machine " ident (ppSpace bracketedBinder)* &" where" manyIndent(ppLine machineItem) : command
-
-private def lower (n : Name) : Name :=
-  .mkSimple (n.getString!.decapitalize)
 
 private def rostersOf (bs : Array (TSyntax ``bracketedBinder)) : CommandElabM (Array Ident) := do
   let mut out := #[]
@@ -216,10 +222,17 @@ elab_rules : command
     elabCommand (← `(command| $[$mdoc:docComment]? inductive $m $ps:bracketedBinder* where $ctors*))
     let mut transitions : Array Transition := #[]
     for item in items do
-      let `(machineItem| $[$doc:docComment]? $k:transitionKind $t:ident $bs:bracketedBinder* : $ds:ident|* $body:declValSimple) := item | continue
+      let `(machineItem| $[$doc:docComment]? $k:transitionKind $t:ident $bs:bracketedBinder* : $goals:destination|* $body:declValSimple) := item | continue
+      let ds : Array Ident := goals.getElems.map fun g => ⟨g.raw[1]⟩
+      let names : Array (Option (TSyntax ``docComment)) := goals.getElems.map fun g => g.raw[0].getArgs[0]?.map (⟨·⟩)
+      if ds.size == 1 then
+        if let #[some name] := names then throwErrorAt name "行き先が1つの時は、表示名を `{t.getId}` の前に書く"
+      else
+        if let some doc := doc then throwErrorAt doc "行き先が2つ以上ある時は、表示名を行き先ごとに書く"
+        for (d, name) in ds.zip names do if name.isNone then throwErrorAt d "`{d.getId}` へ行く時の表示名 `/-- … -/` が無い"
       let isEntry := ((k.raw.reprint.getD "").trimAscii == "entry")
       let mut targets : Array (Option Name) := #[]
-      for d in ds.getElems do
+      for d in ds do
         if d.getId == `gone then targets := targets.push none
         else if states.contains d.getId then targets := targets.push (some (full ++ d.getId))
         else throwErrorAt d "`{d.getId}` は {m.getId} の状態ではない。状態: {states.toList}"
@@ -237,7 +250,7 @@ elab_rules : command
       let t : Ident := match source with
         | .state s => mkIdentFrom t (s ++ t.getId)
         | .anyState => t
-        | .nowhere => match ds.getElems with
+        | .nowhere => match ds with
           | #[d] => mkIdentFrom t (d.getId ++ t.getId)
           | _ => t
       let declName := full ++ t.getId
@@ -245,9 +258,9 @@ elab_rules : command
       if let #[some only] := targets then ret ← applied (mkIdent only)
       else
         let next := mkIdent (t.getId ++ `Next)
-        let cs ← targets.mapM fun
-          | none => `(Command.ctor| | $(mkIdent `gone):ident)
-          | some s => do `(Command.ctor| | $(mkIdent (lower s)):ident (state : $(← applied (mkIdent s))))
+        let cs ← (targets.zip names).mapM fun
+          | (none, name) => `(Command.ctor| $[$name:docComment]? | $(mkIdent `gone):ident)
+          | (some s, name) => do `(Command.ctor| $[$name:docComment]? | $(mkIdent (lower s)):ident (state : $(← applied (mkIdent s))))
         within do elabCommand (← `(command| inductive $next $ps:bracketedBinder* where $cs*))
         ret ← applied next
         unless targets.contains none do
@@ -263,9 +276,8 @@ elab_rules : command
       if !errs && (← get).messages.hasErrors then continue
       if targets.size > 1 then
         let used := (info.value?.map (·.getUsedConstants)).getD #[]
-        for (tg, d) in targets.zip ds.getElems do
-          let c := declName ++ `Next ++ (match tg with | none => `gone | some s => lower s)
-          unless used.contains c do throwErrorAt d "`{d.getId}` へ行くと宣言しているが、本体では一度も行かない"
+        for (tg, d) in targets.zip ds do
+          unless used.contains (arrival declName tg) do throwErrorAt d "`{d.getId}` へ行くと宣言しているが、本体では一度も行かない"
       transitions := transitions.push { name := declName, source := (match source with | .state s => .state (full ++ s) | other => other), targets }
     if !rosters.isEmpty && !(← get).messages.hasErrors then
       transitions := transitions ++ (← defineFollow { owner := m, names := rosters, canVanish := losses.any (·.goal.getId == `gone) } stateFields losses)

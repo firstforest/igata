@@ -84,21 +84,18 @@ machine Phase where
   transition regard (_c : Choosing) (focus : CourseId) : Choosing := { focus }
   /-- 出発する -/
   transition begin (_c : Choosing) (course : CourseId) : Playing := { trip := .start course }
-  /-- 1ステップ進む -/
-  transition advance (_p : Playing) (o : Outcome) : Playing | Fainted | Arrived :=
+  transition advance (_p : Playing) (o : Outcome) : /-- 進み続ける -/ Playing | /-- 気を失う -/ Fainted | /-- 着く -/ Arrived :=
     match o with
     | .ongoing trip => .playing { trip }
     | .fainted trip left => .fainted { trip, left }
     | .arrived trip left => .arrived { trip, left }
   /-- 道のりを選びに戻る -/
   transition leave (p : Playing) : Choosing := { focus := p.trip.course }
-  /-- 起き上がる -/
-  transition revive (f : Fainted) : Fainted | Playing :=
+  transition revive (f : Fainted) : /-- 気を失い続ける -/ Fainted | /-- 起き上がる -/ Playing :=
     match f.tick with
     | some f => .fainted f
     | none => .playing { trip := f.trip.revive }
-  /-- 喜び終わる -/
-  transition settle (a : Arrived) : Arrived | Cleared :=
+  transition settle (a : Arrived) : /-- 喜ぶ -/ Arrived | /-- 喜び終わる -/ Cleared :=
     match a.tick with
     | some a => .arrived a
     | none => .cleared { course := a.trip.course, score := a.trip.score }

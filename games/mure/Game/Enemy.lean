@@ -25,18 +25,15 @@ machine Act where
   transition wait (a : Approach) : Approach := { calm := a.calm - 1 }
   /-- 間合いに入った -/
   transition notice (_a : Approach) (aim : Vec2) : Windup := { left := 36, aim }
-  /-- 力をためる -/
-  transition charge (w : Windup) : Windup | Dash :=
+  transition charge (w : Windup) : /-- 力をためる -/ Windup | /-- 走り出す -/ Dash :=
     match w.tick with
     | some w => .windup w
     | none => .dash { left := 26, dir := w.aim }
-  /-- 走り抜ける -/
-  transition run (d : Dash) : Dash | Rest :=
+  transition run (d : Dash) : /-- 走り抜ける -/ Dash | /-- 息が切れる -/ Rest :=
     match d.tick with
     | some d => .dash d
     | none => .rest { left := 50 }
-  /-- 息を整える -/
-  transition recover (r : Rest) : Rest | Approach :=
+  transition recover (r : Rest) : /-- 息を整える -/ Rest | /-- また追う -/ Approach :=
     match r.tick with
     | some r => .rest r
     | none => .approach { calm := 40 }
@@ -57,8 +54,7 @@ machine Spit where
   transition wait (p : Prowl) : Prowl := { calm := p.calm - 1 }
   /-- 狙いを定める -/
   transition target (_p : Prowl) (aim : Vec2) : Swell := { left := 30, aim }
-  /-- 吐く -/
-  transition spew (s : Swell) : Swell | Prowl :=
+  transition spew (s : Swell) : /-- ふくらみ続ける -/ Swell | /-- 吐く -/ Prowl :=
     match s.tick with
     | some s => .swell s
     | none => .prowl { calm := 120 }
@@ -109,8 +105,7 @@ machine Enemy where
         | .swell s => s.spew.any
       { e with body := .spitter spit }
     | _ => e
-  /-- 傷と毒を受ける -/
-  transition suffer (e : Alive) (hit : Hit) (clock : Nat) : Alive | Fallen :=
+  transition suffer (e : Alive) (hit : Hit) (clock : Nat) : /-- 傷と毒に耐える -/ Alive | /-- 倒れる -/ Fallen :=
     match withstand e hit clock with
     | none => .fallen { pos := e.pos, was := e.body }
     | some e => .alive e

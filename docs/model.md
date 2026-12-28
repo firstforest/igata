@@ -15,14 +15,13 @@ machine Door where
   entry place : Closed := {}
   /-- 開ける -/
   transition push (_d : Closed) : Open := { left := 60 }
-  /-- 時がたつ -/
-  transition tick (d : Open) : Open | Closed :=
+  transition tick (d : Open) : /-- 開いている -/ Open | /-- ひとりでに閉まる -/ Closed :=
     match d.left.pred? with
     | some left => .open { left }
     | none => .closed {}
 ```
 
-- `/-- … -/` は、図に出る名前です。無いとエラーになります。
+- `/-- … -/` は、図に出る名前です。無いとエラーになります。行き先が2つ以上ある遷移は、行き先ごとに、そこへ行く時の名前を書きます。
 - 状態ごとに別の型になります。開いている間だけ残り時間があり、閉じた扉を時間で閉じることはできません。
 - 状態の値は、同じファイルの中でも、書いた `entry` と `transition` からしか作れません。書いた行き先へ行かない遷移もエラーです。
 - どの状態からでも行ける遷移は、`transition halt (_d : Door) : Closed := {}` のように、出発する状態の代わりに `machine` の型を受け取ります。呼ぶ時は `door.halt` です。

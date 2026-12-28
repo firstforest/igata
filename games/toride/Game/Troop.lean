@@ -78,8 +78,7 @@ machine Job where
   transition arrive (_w : Walking) : Idle := {}
   /-- 着いた -/
   transition arrive (h : Heading) (steps : Pos) : Digging := { ore := h.ore, left := steps }
-  /-- 掘り進める -/
-  transition dig (d : Digging) (load : Pos) : Digging | Hauling :=
+  transition dig (d : Digging) (load : Pos) : /-- 掘り進める -/ Digging | /-- 掘り終わる -/ Hauling :=
     match d.tick with
     | some d => .digging d
     | none => .hauling { ore := d.ore, load }

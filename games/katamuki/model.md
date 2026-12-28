@@ -17,13 +17,13 @@ stateDiagram-v2
   Game_Phase_Choosing --> Game_Phase_Choosing : 選択中を動かす
   Game_Phase_Choosing --> Game_Phase_Playing : 面を始める
   Game_Phase_Playing --> Game_Phase_Playing : かたむける
-  Game_Phase_Playing --> Game_Phase_Settling : かたむける
+  Game_Phase_Playing --> Game_Phase_Settling : 決着がつく
   Game_Phase_Playing --> Game_Phase_Playing : 一手もどす
   Game_Phase_Playing --> Game_Phase_Playing : やりなおす
   Game_Phase_Playing --> Game_Phase_Choosing : 面を選びに戻る
-  Game_Phase_Settling --> Game_Phase_Settling : 落ち着く
-  Game_Phase_Settling --> Game_Phase_Cleared : 落ち着く
-  Game_Phase_Settling --> Game_Phase_Lost : 落ち着く
+  Game_Phase_Settling --> Game_Phase_Settling : 転がる
+  Game_Phase_Settling --> Game_Phase_Cleared : 解ける
+  Game_Phase_Settling --> Game_Phase_Lost : 玉が落ちる
   Game_Phase_Cleared --> Game_Phase_Playing : 次の面か、もう一度
   Game_Phase_Cleared --> Game_Phase_Choosing : 面を選びに戻る
   Game_Phase_Lost --> Game_Phase_Playing : 落とす前にもどす
