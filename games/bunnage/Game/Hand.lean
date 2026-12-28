@@ -71,7 +71,7 @@ def Ground.pointedAt (ground : @& Ground bodies) (hero : Hero) (place : Vec2) : 
 def Ground.graspable (ground : @& Ground bodies) (hero : Hero) : Array (Stander bodies) := (ground.inReach hero).filter (·.weight ≤ hero.level.val)
 def Ground.handiest (ground : @& Ground bodies) (hero : Hero) : Option (Stander bodies) := Ground.nearestBy (ground.graspable hero) hero.pos
 
-/-- 掴む、投げる -/
+/-- 掴む、離して投げる -/
 stage handle (action : Action) (b : Battle) (ground : @& Ground b.names) : Handled b.names :=
   let hero := if action.walk.len2 > 0 then { b.hero with facing := action.walk } else b.hero
   let grasp := graspIn b.bodies
@@ -79,13 +79,14 @@ stage handle (action : Action) (b : Battle) (ground : @& Ground b.names) : Handl
   let step := action.walk * (heroSpeed.val * pace)
   let aiming := b.aiming.follow action
   let still (said : Array Cue) : Handled b.names := { hero, bodies := b.bodies, step, aiming, said }
-  if !action.reaches then still #[] else match grasp with
-    | some g =>
-      let dir := aiming.direction b.camera ground hero
+  match grasp with
+    | some g => if action.grips then still #[] else
+      let last := if action.mouse.isSome then aiming else b.aiming
+      let dir := last.direction b.camera ground hero
       let weight := g.held.load.weight
       let gust : Blast := { pos := hero.pos, reach := hero.level.radius + 50 + 14 * weight.fastFloat, power := powerOf weight / 4 }
       { hero := { hero with facing := dir }, gust := some gust, bodies := b.bodies.set g.body (.flying (g.held.launch hero dir)), step, aiming, said := #[.throw weight gust] }
-    | none =>
+    | none => if !action.reaches then still #[] else
       let aiming := if action.clicked.isSome then aiming else aiming.byKey
       let pointed := action.clicked.bind fun place => ground.pointedAt hero (b.camera.toWorld place)
       match pointed <|> ground.handiest hero <|> Ground.nearestBy (ground.inReach hero) hero.pos with

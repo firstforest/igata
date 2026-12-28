@@ -85,8 +85,8 @@ stateDiagram-v2
 | 操作 | 受け取る値 | 入力 |
 |---|---|---|
 | 歩く(walk) | `Vec2` | 矢印<br>WASD<br>指でずらす |
-| 掴む、投げる(grab) | `Bool` | Space<br>Z<br>K<br>右側にふれる |
-| 掴む、カーソルへ投げる(click) | `Option Aimed` | 左クリック |
+| 掴んでいる、離して投げる(grab) | `Option Holding` | Space<br>Z<br>K<br>右側にふれる |
+| 掴んでいる、離してカーソルへ投げる(click) | `Option Aimed` | 左クリック |
 | 狙う(mouse) | `Option OnScreen` | マウス |
 | 配色を変える(repaint) | `Bool` | C |
 
@@ -106,12 +106,12 @@ stateDiagram-v2
 ```mermaid
 flowchart TD
   start([始まり]) -- "Battle" --> Game_survey["見回す"]
-  start([始まり]) -- "Action" --> Game_handle["掴む、投げる"]
-  start([始まり]) -- "Battle" --> Game_handle["掴む、投げる"]
-  Game_survey["見回す"] -- "Ground" --> Game_handle["掴む、投げる"]
+  start([始まり]) -- "Action" --> Game_handle["掴む、離して投げる"]
+  start([始まり]) -- "Battle" --> Game_handle["掴む、離して投げる"]
+  Game_survey["見回す"] -- "Ground" --> Game_handle["掴む、離して投げる"]
   start([始まり]) -- "Battle" --> Game_move["動く"]
   Game_survey["見回す"] -- "Ground" --> Game_move["動く"]
-  Game_handle["掴む、投げる"] -- "Handled" --> Game_move["動く"]
+  Game_handle["掴む、離して投げる"] -- "Handled" --> Game_move["動く"]
   Game_move["動く"] -- "Scene" --> Game_strike["当てる"]
   start([始まり]) -- "Battle" --> Game_suffer["受ける"]
   Game_move["動く"] -- "Scene" --> Game_suffer["受ける"]
@@ -120,13 +120,13 @@ flowchart TD
   Game_move["動く"] -- "Scene" --> Game_surge["押し寄せる"]
   Game_suffer["受ける"] -- "Toll" --> Game_surge["押し寄せる"]
   start([始まり]) -- "Battle" --> Game_turnOver["入れ替わる"]
-  Game_handle["掴む、投げる"] -- "Handled" --> Game_turnOver["入れ替わる"]
+  Game_handle["掴む、離して投げる"] -- "Handled" --> Game_turnOver["入れ替わる"]
   Game_move["動く"] -- "Scene" --> Game_turnOver["入れ替わる"]
   Game_suffer["受ける"] -- "Toll" --> Game_turnOver["入れ替わる"]
   Game_surge["押し寄せる"] -- "Surge" --> Game_turnOver["入れ替わる"]
   Game_suffer["受ける"] -- "Toll" --> Game_judge["決着を見る"]
   Game_turnOver["入れ替わる"] -- "Settled" --> Game_judge["決着を見る"]
-  Game_handle["掴む、投げる"] -- "Handled" --> Game_signal["知らせる"]
+  Game_handle["掴む、離して投げる"] -- "Handled" --> Game_signal["知らせる"]
   Game_move["動く"] -- "Scene" --> Game_signal["知らせる"]
   Game_suffer["受ける"] -- "Toll" --> Game_signal["知らせる"]
   Game_turnOver["入れ替わる"] -- "Settled" --> Game_signal["知らせる"]

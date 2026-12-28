@@ -76,15 +76,14 @@ def healthOf (species : Species) : Script World Cue (Option Nat) := do
   return all[0]?
 def broke (kind : Kind) (cues : Array Cue) : Bool := (cues.flatMap Cue.wrecks).any (·.kind = kind)
 
-def clickAt (x y : Float) : Script World Cue Unit := do
-  aim .click [(← battle).camera.toScreen (nearHome x y)]
+def pointAt (x y : Float) : Script World Cue Unit := do
+  hold [.click] 1 (pointing := (← battle).camera.toScreen (nearHome x y))
 
 def foeWithin (reach : Float) (w : World) : Bool :=
   w.phase.battle?.any fun b => b.bodies.any fun | .prowling p => Vec2.dist p.pos b.hero.pos < reach | _ => false
 
-def press : Script World Cue Unit := do
-  hold [.grab] 1
-  wait 1
+def grip (steps : Nat := 2) : Script World Cue Unit := hold [.grab] steps
+def release : Script World Cue Unit := wait 1
 
 def faceDragon : Script World Cue Unit := do
   let b ← battle
@@ -94,7 +93,7 @@ def faceDragon : Script World Cue Unit := do
   let some to := to | return
   let across : List Action.Held := if to.x > 0.4 then [.walk .right] else if to.x < -0.4 then [.walk .left] else []
   let down : List Action.Held := if to.y > 0.4 then [.walk .down] else if to.y < -0.4 then [.walk .up] else []
-  hold (across ++ down) 1
+  hold (across ++ down ++ [.grab]) 1
 
 def reachable (level : Nat) : Tiles cols rows Bool := Id.run do
   let gates := land.seeds.filter fun s => s.gate && s.kind.weight > level
@@ -139,54 +138,53 @@ def scenarios : Array Scenario := #[
     start := field #[thing .pebble 20 0, foe .slime 200 0]
     script := do
       hold [.walk .right] 1
-      press
+      grip
       expect (← holding)
-      press
+      release
       expect !(← holding)
       waitFor "当たる" 40 fun _ cues => cues.any (· matches .hit _)
       expect (← healthOf .slime).isNone },
   { name := "重すぎる物は、掴もうとしても持てない"
     start := field #[thing .rock 30 0]
     script := do
-      press
+      grip
       expect !(← holding)
       expect (← lying) = #[Thing.rock] },
   { name := "レベルが足りると、同じ岩を持てる"
     start := field #[thing .rock 30 0] (levelOf 2)
     script := do
-      press
+      grip
       expect (← holding) },
   { name := "弱らせたゴブリンは、レベル1でも掴める"
     start := field #[thing .pebble 24 0, thing .pebble (-24) 0, foe .goblin 200 0]
     script := do
       hold [.walk .right] 1
-      press
-      press
+      grip
+      release
       waitFor "当たる" 60 fun _ cues => cues.any (· matches .hit _)
       expect (← healthOf .goblin) = some 6
       waitFor "寄ってくる" 300 fun w _ => foeWithin 32 w
-      press
+      grip
       expect (← holding) },
   { name := "持っている敵は、やがて抜け出す"
     start := field #[foe .slime 30 0]
     script := do
-      press
+      grip 200
       expect (← holding)
-      waitFor "抜け出す" 260 fun _ cues => cues.any (· matches .slip)
+      grip 60
       expect !(← holding)
       expect (← healthOf .slime) = some 6 },
   { name := "レベルに余裕があると、長く持てる"
     start := field #[foe .slime 30 0] (levelOf 3)
     script := do
-      press
-      wait 320
+      grip 320
       expect (← holding) },
   { name := "敵を投げると、投げた敵にも当たった敵にも傷が入る"
     start := field #[foe .goblin 30 0, foe .orc 220 0] (levelOf 2)
     script := do
       hold [.walk .right] 1
-      press
-      press
+      grip
+      release
       wait 60
       expect (← healthOf .orc).any (· < 30)
       expect (← healthOf .goblin).any (· < 14) },
@@ -194,8 +192,8 @@ def scenarios : Array Scenario := #[
     start := field #[thing .barrel 36 0, foe .slime 200 0, foe .orc 330 0] (levelOf 2)
     script := do
       hold [.walk .right] 1
-      press
-      press
+      grip
+      release
       waitFor "吹き飛ぶ" 60 fun w _ => w.phase.battle?.any fun b => b.bodies.any fun | .flying f => (f.flight matches .blown) | _ => false
       expect (← healthOf .orc) = some 30
       wait 20
@@ -204,11 +202,10 @@ def scenarios : Array Scenario := #[
     start := field #[thing .rock 34 0, foe .orc (-50) 0] (levelOf 2)
     script := do
       hold [.walk .right] 1
-      clickAt 34 0
+      pointAt 34 0
       expect (← holding)
       let before := (← battle).bodies.filterMap fun | .prowling p => some p.pos.x | _ => none
-      hold [.grab] 1
-      wait 4
+      wait 5
       let after := (← battle).bodies.filterMap fun | .prowling p => some p.pos.x | _ => none
       expect (after[0]?.getD 0) < (before[0]?.getD 0) - 15 },
   { name := "静かな野原には群れが来ず、始めた戦いには押し寄せる"
@@ -228,9 +225,12 @@ def scenarios : Array Scenario := #[
     start := field #[thing .pebble 20 0, foe .slime (-60) 200]
     script := do
       hold [.walk .right] 1
-      clickAt 300 0
+      pointAt 300 0
       expect (← holding)
-      clickAt (-60) 200
+      pointAt 0 (-300)
+      pointAt (-60) 200
+      expect (← holding)
+      release
       expect !(← holding)
       waitFor "当たる" 40 fun _ cues => cues.any (· matches .hit _)
       expect (← healthOf .slime).isNone },
@@ -243,94 +243,107 @@ def scenarios : Array Scenario := #[
       hold [.mouse, .grab] 1 (pointing := away)
       expect (← holding)
       expect ((← battle).aiming matches .ahead _)
-      hold [.mouse] 1 (pointing := spot)
       hold [.mouse, .grab] 1 (pointing := spot)
+      hold [.mouse] 1 (pointing := spot)
       expect !(← holding)
       expect (← battle).hero.facing.x < -0.9 },
   { name := "カーソルを動かさなければ、向いている方へ投げる"
     start := field #[thing .pebble 20 0]
     script := do
       let spot := (← battle).camera.toScreen (nearHome (-200) 0)
+      hold [.mouse, .grab] 2 (pointing := spot)
       hold [.mouse] 1 (pointing := spot)
-      for _ in [0:2] do
-        hold [.mouse, .grab] 1 (pointing := spot)
-        hold [.mouse] 1 (pointing := spot)
       expect !(← holding)
       expect (← battle).hero.facing.x > 0.9 },
   { name := "予測線の終わりに、投げた物が落ちる"
     start := field #[thing .rock 30 0, thing .tree 230 6] (levelOf 2)
     script := do
-      press
+      grip
       let some course := (← battle).foresee | throw "予測線が無い"
       expect course.path.size > 5
-      hold [.grab] 1
       waitFor "落ちる" 80 fun _ cues => cues.any (· matches .thud _)
       let some spot := (← get).lastCues.findSome? (fun | .thud places => places[0]? | _ => none) | throw "落ちた所が無い"
       expect Vec2.dist spot course.goal < 0.01 },
+  { name := "押している間は歩いても持ち続け、離すと投げる"
+    start := field #[thing .pebble 20 0]
+    script := do
+      grip
+      hold [.walk .right, .grab] 60
+      expect (← holding)
+      hold [.walk .right] 1
+      expect !(← holding) },
+  { name := "手が空いたまま押し続けても、近づいた物を勝手に掴まない"
+    start := field #[thing .pebble 90 0]
+    script := do
+      hold [.walk .right, .grab] 30
+      expect !(← holding)
+      hold [.walk .right] 1
+      grip
+      expect (← holding) },
   { name := "手の届く物をクリックすると、いちばん近くなくてもそれを掴む"
     start := field #[thing .pebble 20 0, thing .branch (-26) 0]
     script := do
-      clickAt (-26) 0
+      pointAt (-26) 0
       expect (← lying) = #[Thing.pebble] },
   { name := "重すぎる物をクリックしても、近くの別の物は掴まない"
     start := field #[thing .rock 30 0, thing .pebble (-22) 0]
     script := do
-      clickAt 30 0
+      pointAt 30 0
       expect !(← holding)
       expect (← lying).size = 2 },
   { name := "重い物は、何体もなぎ倒す"
     start := field #[thing .boulder 50 0, foe .slime 160 0, foe .slime 190 5, foe .slime 215 (-5)] (levelOf 4)
     script := do
       hold [.walk .right] 1
-      press
-      press
+      grip
+      release
       wait 60
       expect (← healthOf .slime).isNone },
   { name := "樽は当たると爆発し、まわりも巻き込む"
     start := field #[thing .barrel 36 0, foe .slime 200 0, foe .slime 200 70] (levelOf 2)
     script := do
       hold [.walk .right] 1
-      press
-      press
+      grip
+      release
       waitFor "爆発する" 60 fun _ cues => cues.any (· matches .blast _)
       wait 2
       expect (← healthOf .slime).isNone },
   { name := "小屋は壊れて、岩が3つ残る"
     start := field #[thing .hut 60 0] (levelOf 4)
     script := do
-      press
-      press
+      grip
+      release
       wait 40
       expect (← lying) = #[Thing.rock, .rock, .rock] },
   { name := "当たるほど耐久が減り、尽きると飛んでいる途中で砕ける"
     start := field (#[thing .pebble 20 0] ++ twoOrcs)
     script := do
       hold [.walk .right] 1
-      press
-      hold [.grab] 1
+      grip
+      release
       waitFor "砕ける" 30 fun _ cues => broke (.thing .pebble) cues
       expect (← lying).isEmpty },
   { name := "塔は、敵に当たらなくても2回投げると崩れる"
     start := field #[thing .tower 70 0] (levelOf 5)
     script := do
       hold [.walk .right] 1
-      press
-      press
+      grip
+      release
       waitFor "落ちる" 60 fun _ cues => cues.any (· matches .thud _)
       expect (← lying) = #[Thing.tower]
       for _ in [0:120] do
         unless ← holding do
           hold [.walk .right] 1
-          press
+          grip
       expect (← holding)
-      press
+      release
       waitFor "崩れる" 60 fun _ cues => broke (.thing .tower) cues },
   { name := "減った耐久は、落ちても戻らない"
     start := field #[thing .pebble 20 0, foe .slime 120 0]
     script := do
       hold [.walk .right] 1
-      press
-      hold [.grab] 1
+      grip
+      release
       waitFor "落ちる" 60 fun _ cues => cues.any (· matches .thud _)
       let left := (← battle).bodies.filterMap fun | .lying l => some l.health.now.val | _ => none
       expect left = #[2] },
@@ -338,8 +351,8 @@ def scenarios : Array Scenario := #[
     start := field (branchAt 24 ++ twoOrcs)
     script := do
       hold [.walk .right] 1
-      press
-      press
+      grip
+      release
       waitFor "折れる" 60 fun _ cues => broke (.thing .branch) cues
       wait 450
       expect (← lying).isEmpty
@@ -349,8 +362,8 @@ def scenarios : Array Scenario := #[
     start := field (#[thing .boulder 50 0] ++ (Array.range 4).map fun i => foe .goblin (150 + 22 * i.fastFloat) 0) (levelOf 4)
     script := do
       hold [.walk .right] 1
-      press
-      press
+      grip
+      release
       wait 60
       expect (← battle).hero.xp = 12 },
   { name := "ゴブリンは、小石を蹴ってくる"
@@ -366,7 +379,7 @@ def scenarios : Array Scenario := #[
   { name := "持てた敵には、かまれない"
     start := field #[foe .slime 27 0]
     script := do
-      press
+      grip
       expect (← holding)
       expect (← battle).hero.health.now.val = (← battle).hero.health.max.val },
   { name := "壁ぎわで抜け出すドラゴンは、壁の向こうへ出ない"
@@ -375,14 +388,14 @@ def scenarios : Array Scenario := #[
   { name := "狙われた小石を先に掴むと、ゴブリンはあきらめる"
     start := field #[foe .goblin 200 0, thing .pebble 25 0]
     script := do
-      press
+      grip
       expect (← holding)
-      wait 60
+      grip 60
       expect !((← battle).bodies.any fun | .prowling p => (p.mind matches .fetch _) | _ => false) },
   { name := "元気なドラゴンは、レベル5でも掴めない"
     start := field #[foe .dragon 70 0] (levelOf 5)
     script := do
-      press
+      grip
       expect !(← holding) },
   { name := "群れは、見えている所には現れも消えもしない"
     start := { field with phase := .playing (Phase.Title.boot.begin (.with (.atLevel (levelOf 2) (land.tiles.center { land.start with x := ⟨2, by decide⟩ })) #[] .surging)) }
@@ -422,8 +435,8 @@ def scenarios : Array Scenario := #[
     start := field #[thing .pebble 20 0, foe .slime 120 0]
     script := do
       hold [.walk .right] 1
-      press
-      press
+      grip
+      release
       waitFor "吹き飛ぶ" 40 fun w _ => w.phase.battle?.any fun b => b.bodies.any Body.isBlown
       expect (← battle).felled = 1
       wait 20
@@ -434,8 +447,8 @@ def scenarios : Array Scenario := #[
     script := do
       hold [.walk .right] 1
       let before := (← battle).hero.health.now.val
-      press
-      press
+      grip
+      release
       wait 60
       expect (← battle).toppled = 10
       expect (← battle).hero.health.now.val = before + 1 },
@@ -444,9 +457,8 @@ def scenarios : Array Scenario := #[
     script := do
       for _ in [0:200] do
         if (← world).phase matches .playing _ then
-          press
+          grip
           faceDragon
-          press
           wait 6
       wait 60
       expect (← world).phase matches .over _

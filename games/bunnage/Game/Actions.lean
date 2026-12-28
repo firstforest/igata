@@ -6,9 +6,9 @@ open Igata
 actions Action where
   /-- 歩く -/
   walk : Move := arrows, wasd, drag
-  /-- 掴む、投げる -/
-  grab : Press := space, keyZ, keyK, rightSide
-  /-- 掴む、カーソルへ投げる -/
+  /-- 掴んでいる、離して投げる -/
+  grab : Hold := space, keyZ, keyK, rightSide
+  /-- 掴んでいる、離してカーソルへ投げる -/
   click : Aim := leftButton
   /-- 狙う -/
   mouse : Hover := mouse
@@ -16,7 +16,9 @@ actions Action where
   repaint : Press := keyC
 
 def Action.clicked (action : Action) : Option OnScreen := match action.click with | some (.began place) => some place | _ => none
-def Action.reaches (action : Action) : Bool := action.grab || action.clicked.isSome
+def Action.pressed (action : Action) : Option OnScreen := action.click.map fun | .began place | .going place => place
+def Action.reaches (action : Action) : Bool := (action.grab matches some .began) || action.clicked.isSome
+def Action.grips (action : Action) : Bool := action.grab.isSome || action.click.isSome
 
 /-- 投げる狙い -/
 inductive Aiming
@@ -28,7 +30,7 @@ inductive Aiming
 namespace Aiming
 def mouse : Aiming → Option OnScreen | .ahead mouse => mouse | .cursor place => some place
 def follow (was : Aiming) (action : Action) : Aiming :=
-  match action.clicked, action.mouse, was with
+  match action.pressed, action.mouse, was with
   | some place, _, _ => .cursor place
   | none, none, _ => .ahead none
   | none, some place, .cursor _ => .cursor place
