@@ -345,8 +345,9 @@ def Hands.tall (hands : Hands names) (hero : Hero) : Float :=
   let above (g : Grasp names) : Float := liftHeight g.kind hero + g.kind.tall + 22
   match hands with | .empty => 0 | .one g => above g | .two a b => max (above a) (above b)
 
-def drawTags (tags : List Tag) (crown : OnScreen) : Draw Unit := do
-  let top : Float := if crown.y < 84 then 400 else 32
+def drawTags (tags : List Tag) (camera : Camera) (crown : Vec2) : Draw Unit := do
+  let atMapTop := (camera.toWorld ⟨0, 0⟩).y < 1
+  let top : Float := if atMapTop && (camera.toScreen crown).y < 84 then 400 else 32
   for (tag, k) in tags.zipIdx do
     let p : Vec2 := ⟨480, top + 34 * k.fastFloat⟩
     box p ⟨tag.size * (tag.words.length.fastFloat + 1.2), tag.size + 9⟩ (ink.fade 0.7) (tag.size / 2 + 4)
@@ -378,7 +379,7 @@ def drawHands (hands : Hands names) (hero : Hero) (clock : Nat) (courses : Array
 def drawAim (b : Battle) (fx : Effects) (courses : Array Course) : Draw Unit := do
   through (b.shaken fx) do for course in courses do drawCourse course
   let hands := Hands.within b.bodies
-  drawTags (hands.tags courses) (b.camera.toScreen (b.hero.pos - ⟨0, hands.tall b.hero⟩))
+  drawTags (hands.tags courses) b.camera (b.hero.pos - ⟨0, hands.tall b.hero⟩)
   if let some place := b.aiming.mouse then
     edged place.vec 12 3
     edged place.vec 2.5
