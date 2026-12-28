@@ -10,6 +10,10 @@ actions Action where
   grab : Hold := space, keyZ, keyK, rightSide
   /-- 掴んでいる、離してカーソルへ投げる -/
   click : Aim := leftButton
+  /-- 二つ目を掴む -/
+  pair : Press := keyX, keyL
+  /-- 指した二つ目を掴む -/
+  pairAt : Aim := rightButton
   /-- 狙う -/
   mouse : Hover := mouse
   /-- 配色を変える -/
@@ -40,6 +44,18 @@ def keeps (action : Action) : Trigger → Bool | .button => action.grab.isSome |
 def pointed (action : Action) (holding : Option Trigger) : Option OnScreen :=
   if holding = some .mouse then action.click.map fun | .began place | .going place => place else action.clicked
 end Action
+
+/-- 二つ目の選び方 -/
+inductive Second
+  /-- 近い物 -/
+  | nearest
+  /-- 指した物 -/
+  | at (spot : Vec2)
+
+def Action.second (action : Action) (camera : Camera) : Option Second :=
+  match action.pairAt with
+  | some (.began place) => some (.at (camera.toWorld place))
+  | some (.going _) | none => if action.pair then some .nearest else none
 
 /-- 投げる狙い -/
 inductive Aiming

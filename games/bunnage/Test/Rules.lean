@@ -22,8 +22,8 @@ def during (before after : World) (check : Battle → Battle → Except String U
   | _, _ => return
 
 def laws : Array Law := #[
-  { name := "手に持つのは、多くて1つ"
-    holds before after _ := during before after fun _ b => do expect (Battle.held b).size ≤ 1 },
+  { name := "手に持つのは、多くて2つで、同じ操作で投げる"
+    holds before after _ := during before after fun _ b => do expect (Battle.held b).size ≤ 2 && (Battle.held b).all fun h => (Battle.held b).all (·.trigger = h.trigger) },
   { name := "持っている物は、いまのレベル以下の重さ"
     holds before after _ := during before after fun _ b => do
       for h in Battle.held b do
@@ -83,6 +83,10 @@ def foeWithin (reach : Float) (w : World) : Bool :=
   w.phase.battle?.any fun b => b.bodies.any fun | .prowling p => Vec2.dist p.pos b.hero.pos < reach | _ => false
 
 def grip (steps : Nat := 2) : Script World Cue Unit := hold [.grab] steps
+def gripTwo : Script World Cue Unit := do
+  grip
+  hold [.grab, .pair] 1
+  grip
 def release : Script World Cue Unit := wait 1
 
 def faceDragon : Script World Cue Unit := do
@@ -259,11 +263,59 @@ def scenarios : Array Scenario := #[
     start := field #[thing .rock 30 0, thing .tree 230 6] (levelOf 2)
     script := do
       grip
-      let some course := (← battle).foresee | throw "予測線が無い"
+      let some course := (← battle).foresee[0]? | throw "予測線が無い"
       expect course.path.size > 5
       waitFor "落ちる" 80 fun _ cues => cues.any (· matches .thud _)
       let some spot := (← get).lastCues.findSome? (fun | .thud places => places[0]? | _ => none) | throw "落ちた所が無い"
       expect Vec2.dist spot course.goal < 0.01 },
+  { name := "掴んだまま二つ目を掴み、離すと二つとも並んで飛ぶ"
+    start := field #[thing .pebble 20 0, thing .pebble (-22) 0, thing .pebble 0 26]
+    script := do
+      gripTwo
+      expect (Battle.held (← battle)).size = 2
+      gripTwo
+      expect (← lying).size = 1
+      release
+      let flying := (← battle).bodies.filterMap fun | .flying f => some f.speed | _ => none
+      expect flying.size = 2
+      expect flying.all fun v => Vec2.dist v (flying[0]?.getD .zero) < 0.01 },
+  { name := "右クリックでは、指した物を二つ目に掴む"
+    start := field #[thing .pebble 20 0, thing .pebble (-18) 0, thing .branch 0 28]
+    script := do
+      hold [.walk .right] 1
+      grip
+      hold [.grab, .pairAt] 1 (pointing := (← battle).camera.toScreen (nearHome 0 28))
+      expect (Battle.held (← battle)).any (·.cargo.kind = .thing .branch) },
+  { name := "樽と一緒に投げた物は、当たるたびに爆発する"
+    start := field #[thing .rock 34 0, thing .barrel (-34) 0, foe .orc 190 0, foe .orc 330 0] (levelOf 2)
+    script := do
+      hold [.walk .right] 1
+      gripTwo
+      release
+      let mut bursts := 0
+      for _ in [0:70] do
+        wait 1
+        bursts := bursts + ((← get).lastCues.filterMap fun | .blast blasts => some blasts.size | _ => none).foldl (· + ·) 0
+      expect bursts ≥ 3 },
+  { name := "枝と一緒に投げた物は、自分のまわりを回って、うしろの敵にも当たる"
+    start := field #[thing .rock 34 0, thing .branch (-24) 0, foe .orc (-100) 0] (levelOf 2)
+    script := do
+      hold [.walk .right] 1
+      gripTwo
+      release
+      waitFor "当たる" 60 fun _ cues => cues.any (· matches .hit _)
+      expect (← battle).bodies.any fun | .flying f => Vec2.dist f.pos home < 120 | _ => false },
+  { name := "スライムと一緒に投げた物も、横の敵へ弾む"
+    start := field #[thing .rock 34 0, foe .slime (-28) 0, foe .orc 190 0, foe .orc 200 170] (levelOf 2)
+    script := do
+      hold [.walk .right] 1
+      gripTwo
+      release
+      let mut turned := false
+      for _ in [0:50] do
+        wait 1
+        turned := turned || (← battle).bodies.any fun | .flying f => f.kind = .thing .rock && f.speed.y.abs > 5 | _ => false
+      expect turned },
   { name := "枝は遠くまで飛んで、手元へ戻る"
     start := field #[thing .branch 20 0]
     script := do
@@ -311,7 +363,7 @@ def scenarios : Array Scenario := #[
       let b ← battle
       let sight : Sight b.names := { clock := 0, hero := b.hero, bodies := b.bodies, ground := b.ground }
       let some g := b.bodies.foldRef none fun found _ body => found <|> (body.tryHold b.hero.level .button) | throw "掴めない"
-      let flying := g.launch b.hero ⟨1, 0⟩
+      let flying := g.throw none b.hero.pos ⟨12, 0⟩ ⟨40, by decide⟩
       expect sight.clearWay flying cornered.pos (cornered.pos - ⟨90, 0⟩)
       expect !sight.clearWay flying cornered.pos (cornered.pos + ⟨120, 0⟩) },
   { name := "岩は、落ちたあとも転がって先の敵に当たる"

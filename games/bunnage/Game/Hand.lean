@@ -28,13 +28,29 @@ structure Grasp (names : Array Nat) where
   body : Ref names
   held : Body.Held names
 
-def graspIn (bodies : @& Crowd names (Body names)) : Option (Grasp names) :=
-  bodies.foldRef none fun found r body => found <|> body.held?.map fun held => { body := r, held }
+def Grasp.kind (g : Grasp names) : Kind := g.held.cargo.kind
 
-def paceWith : Nat → Float | 0 | 1 => 0.95 | 2 => 0.85 | 3 => 0.75 | 4 => 0.65 | _ => 0.55
+/-- 手の様子 -/
+inductive Hands (names : Array Nat)
+  /-- 空 -/
+  | empty
+  /-- 一つ持つ -/
+  | one (only : Grasp names)
+  /-- 二つ持つ -/
+  | two (left right : Grasp names)
+
+namespace Hands
+def take : Hands names → Grasp names → Hands names | .empty, g => .one g | .one a, g => .two a g | .two a b, _ => .two a b
+def within (bodies : @& Crowd names (Body names)) : Hands names :=
+  bodies.foldRef .empty fun hands r body => match body.held? with | some held => hands.take { body := r, held } | none => hands
+def load : Hands names → Nat | .empty => 0 | .one g => g.held.load.weight | .two a b => a.held.load.weight + b.held.load.weight
+def trigger : Hands names → Option Trigger | .empty => none | .one g | .two g _ => some g.held.trigger
+end Hands
+
+def paceWith : Nat → Float | 0 => 1 | 1 => 0.95 | 2 => 0.85 | 3 => 0.75 | 4 => 0.65 | _ => 0.55
 def launchSpeed : Nat → Float | 0 | 1 => 12 | 2 => 10 | 3 => 8.5 | 4 => 7 | _ => 6
 def airTime : Nat → Pos | 0 | 1 => 40 | 2 => 36 | 3 => 32 | 4 => 28 | _ => 26
-def Route.extraTime : Route → Nat | .straight => 0 | .rolls => 40 | .returns => 60 | .bounces => 40
+def Route.extraTime : Route → Nat | .straight => 0 | .rolls => 40 | .returns => 60 | .bounces => 40 | .circles => 130
 
 def Battle.camera (b : Battle) : Camera := { b.eye with zoom := b.eye.zoom * zoom.val }.within land.tiles.area
 
@@ -55,10 +71,29 @@ def Aiming.direction (aiming : Aiming) (camera : Camera) (ground : @& Ground nam
   | .ahead _ => aimed ground hero
   | .cursor place => hero.toward (camera.toWorld place)
 
-def Body.Held.launch (h : Body.Held names) (hero : Hero) (dir : Vec2) : Body.Flying names :=
-  let weight := h.load.weight
-  let start := hero.pos + dir * hero.level.radius
-  h.throw (if isCliffAt start then hero.pos else start) (dir * (launchSpeed weight * throwSpeed.val)) (.add (airTime weight) h.cargo.kind.route.extraTime)
+def Grasp.launch (g : Grasp names) (combo : Option Combo) (weight : Nat) (hero : Hero) (dir : Vec2) (aside : Float) : Body.Flying names :=
+  let start := hero.pos + dir * hero.level.radius + Vec2.mk (-dir.y) dir.x * aside
+  let own := g.kind.route
+  let route := (combo.map (·.route own)).getD own
+  g.held.throw combo (if isCliffAt start then hero.pos else start) (dir * (launchSpeed weight * throwSpeed.val)) (.add (airTime weight) route.extraTime)
+
+/-- 投げ出す物 -/
+structure Launched (names : Array Nat) where
+  body : Ref names
+  flying : Body.Flying names
+
+def Hands.launch (hands : Hands names) (hero : Hero) (dir : Vec2) : Array (Launched names) :=
+  match hands with
+  | .empty => #[]
+  | .one g => #[{ body := g.body, flying := g.launch none g.held.load.weight hero dir 0 }]
+  | .two a b =>
+    let weight := max a.held.load.weight b.held.load.weight
+    let combo := Combo.of a.kind b.kind
+    let apart := (a.kind.radius + b.kind.radius) / 2
+    let (first, second) := match combo with
+      | .whirl => (a.launch (some combo) weight hero dir 0, b.launch (some combo) weight hero (dir * (-1 : Float)) 0)
+      | .bomb | .bounce | .twin => (a.launch (some combo) weight hero dir (-apart), b.launch (some combo) weight hero dir apart)
+    #[{ body := a.body, flying := first }, { body := b.body, flying := second }]
 
 def Body.tryHold (level : Level) (trigger : Trigger) : Body names → Option (Body.Held names)
   | .prowling p => if light : p.species.heft p.health ≤ level.val then some (p.seize trigger level light) else none
@@ -71,10 +106,11 @@ def Ground.pointedAt (ground : @& Ground bodies) (hero : Hero) (place : Vec2) : 
 def Ground.graspable (ground : @& Ground bodies) (hero : Hero) : Array (Stander bodies) := (ground.inReach hero).filter (·.weight ≤ hero.level.val)
 def Ground.handiest (ground : @& Ground bodies) (hero : Hero) : Option (Stander bodies) := Ground.nearestBy (ground.graspable hero) hero.pos
 
-def Handled.throw (h : Handled names) (g : Grasp names) (dir : Vec2) : Handled names :=
-  let weight := g.held.load.weight
-  let gust : Blast := { pos := h.hero.pos, reach := h.hero.level.radius + 50 + 14 * weight.fastFloat, power := powerOf weight / 4 }
-  { h with hero := { h.hero with facing := dir }, gust := some gust, bodies := h.bodies.set g.body (.flying (g.held.launch h.hero dir)), said := h.said.push (.throw weight gust) }
+def Handled.throw (h : Handled names) (hands : Hands names) (dir : Vec2) : Handled names :=
+  let weight := hands.load
+  let gust : Blast := { pos := h.hero.pos, reach := h.hero.level.radius + 50 + 14 * weight.fastFloat, power := powerOf (min topLevel weight) / 4 }
+  let bodies := (hands.launch h.hero dir).foldl (init := h.bodies) fun all l => all.set l.body (.flying l.flying)
+  { h with hero := { h.hero with facing := dir }, gust := some gust, bodies, said := h.said.push (.throw weight gust) }
 
 def Handled.reach (h : Handled names) (trigger : Trigger) (ground : @& Ground names) (pointed : Option Vec2) : Handled names :=
   match pointed.bind (ground.pointedAt h.hero) <|> ground.handiest h.hero <|> Ground.nearestBy (ground.inReach h.hero) h.hero.pos with
@@ -86,15 +122,19 @@ def Handled.reach (h : Handled names) (trigger : Trigger) (ground : @& Ground na
 /-- 掴む、離して投げる -/
 stage handle (action : Action) (b : Battle) (ground : @& Ground b.names) : Handled b.names :=
   let hero := if action.walk.len2 > 0 then { b.hero with facing := action.walk } else b.hero
-  let grasp := graspIn b.bodies
-  let pace := match grasp with | some g => paceWith g.held.load.weight | none => 1
-  let aiming := b.aiming.follow action (grasp.map (·.held.trigger) <|> b.awaiting.map (·.trigger))
+  let hands := Hands.within b.bodies
+  let aiming := b.aiming.follow action (hands.trigger <|> b.awaiting.map (·.trigger))
   let pulled := action.pulled b.camera
-  let kept : Handled b.names := { hero, bodies := b.bodies, step := action.walk * (heroSpeed.val * pace), aiming, said := #[] }
-  match grasp, pulled <|> b.awaiting with
-  | some g, _ => if action.keeps g.held.trigger then kept else
-    let aimed := if action.mouse.isSome && action.clicked.isNone then aiming else b.aiming
-    { kept.throw g (aimed.direction b.camera ground hero) with awaiting := pulled }
+  let kept : Handled b.names := { hero, bodies := b.bodies, step := action.walk * (heroSpeed.val * paceWith hands.load), aiming, said := #[] }
+  match hands.trigger, pulled <|> b.awaiting with
+  | some trigger, _ => if action.keeps trigger then
+      match hands, action.second b.camera with
+      | .one _, some .nearest => kept.reach trigger ground none
+      | .one _, some (.at spot) => kept.reach trigger ground (some spot)
+      | _, _ => kept
+    else
+      let aimed := if action.mouse.isSome && action.clicked.isNone then aiming else b.aiming
+      { kept.throw hands (aimed.direction b.camera ground hero) with awaiting := pulled }
   | none, some (.mouse spot) => kept.reach .mouse ground (some spot)
   | none, some .button => { kept with aiming := aiming.byKey }.reach .button ground none
   | none, none => kept

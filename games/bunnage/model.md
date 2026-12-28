@@ -87,6 +87,8 @@ stateDiagram-v2
 | 歩く(walk) | `Vec2` | 矢印<br>WASD<br>指でずらす |
 | 掴んでいる、離して投げる(grab) | `Option Holding` | Space<br>Z<br>K<br>右側にふれる |
 | 掴んでいる、離してカーソルへ投げる(click) | `Option Aimed` | 左クリック |
+| 二つ目を掴む(pair) | `Bool` | X<br>L |
+| 指した二つ目を掴む(pairAt) | `Option Aimed` | 右ボタン |
 | 狙う(mouse) | `Option OnScreen` | マウス |
 | 配色を変える(repaint) | `Bool` | C |
 
@@ -188,6 +190,7 @@ classDiagram
   class Game_Load["掴めた重さ"]
   class Game_Trigger["離すと投げる操作"]
   class Game_Flight["飛び方"]
+  class Game_Combo["二つを一緒に投げた時の技"]
   class Game_Mind_Idle["うろつく"]
   class Game_Mind_Chase["追う"]
   class Game_Mind_Fetch["石を蹴りに行く"]
@@ -248,6 +251,7 @@ classDiagram
   Game_Body_Flying *-- "1" Game_Health : 体力
   Game_Body_Flying *-- "1" Game_Kind : 種類
   Game_Body_Flying *-- "1" Game_Flight : 飛び方
+  Game_Body_Flying *-- "0..1" Game_Combo : 一緒に投げた技
   Game_Body_Flying ..> "指す" Game_Body : 当たった相手
   Game_Body_Flying *-- "1" Game_Origin : 出どころ
   Game_Body_Broken *-- "1" Game_Wreck : 跡
@@ -477,6 +481,7 @@ classDiagram
 - 飛び方: `Flight`
 - 勢い: `Vec2`
 - 重さ: `Nat`
+- 一緒に投げた技: `Option Combo`
 - 当たった相手: `Array (Ref bodies)`
 - 出どころ: `Origin`
 
@@ -514,6 +519,13 @@ classDiagram
 - 投げた
 - 蹴られた
 - 倒れて吹き飛んだ
+
+### 二つを一緒に投げた時の技(Combo)
+
+- ばくだん投げ
+- ぐるぐる投げ
+- はずみ投げ
+- ふたつ投げ
 
 ### うろつく(Idle)
 

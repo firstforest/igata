@@ -108,7 +108,7 @@ def drawThing (p : Vec2) (t : Thing) (tint : Color → Color := id) (spin : Floa
 def drawKind (p : Vec2) (k : Kind) (f : Face := {}) (spin : Float := 0) : Draw Unit :=
   match k with | .foe s => drawSpecies p s f | .thing t => drawThing p t f.tint spin
 
-def Route.spin : Route → Float | .straight | .bounces => 0 | .rolls => 0.22 | .returns => 0.5
+def Route.spin : Route → Float | .straight | .bounces => 0 | .rolls => 0.22 | .returns => 0.5 | .circles => 0.3
 
 def Region.color : Region → Color
   | .field => grassland
@@ -188,12 +188,12 @@ def drawProwler (p : Body.Prowling names) (name clock : Nat) (hero : Vec2) (lit 
 
 def liftHeight (kind : Kind) (hero : Hero) : Float := hero.level.radius + kind.radius * 0.9 + 6
 
-def drawHeld (h : Body.Held names) (hero : Hero) (clock : Nat) : Draw Unit := do
+def drawHeld (h : Body.Held names) (hero : Hero) (clock : Nat) (aside : Float) : Draw Unit := do
   let kind := h.cargo.kind
   let wriggle : Vec2 := match h.cargo with
     | .foe _ left => ⟨(if left.val < 60 then 5 else 2.5) * (clock.fastFloat * (if left.val < 60 then 1.3 else 0.6)).sin, 0⟩
     | .thing _ => ⟨0, (clock.fastFloat * 0.2).sin⟩
-  let p := hero.pos + ⟨0, -liftHeight kind hero⟩ + wriggle
+  let p := hero.pos + ⟨aside, -liftHeight kind hero⟩ + wriggle
   drawKind p kind { toward := ⟨0, -0.4⟩, dizzy := kind matches .foe _ }
   match h.cargo with
   | .foe species left =>
@@ -206,15 +206,16 @@ def drawHeld (h : Body.Held names) (hero : Hero) (clock : Nat) : Draw Unit := do
 def drawFlying (f : Body.Flying names) (clock : Nat) : Draw Unit := do
   let arc := match f.flight with
     | .kicked => 8
-    | .thrown => match f.kind.route with
+    | .thrown => match f.route with
       | .straight => min 26 (f.left.val.fastFloat * 1.3)
       | .rolls => min 26 ((f.left.val - Route.rolls.extraTime).fastFloat * 1.3)
       | .returns => 20
+      | .circles => 14
       | .bounces => 6 + 20 * (f.left.val.fastFloat * 0.3).sin.abs
     | .blown => 34 * (f.left.val.fastFloat * 0.224).sin.abs
   shadow f.pos (f.kind.radius * 0.9) 0.18
   for i in [1:4] do circle (f.pos + ⟨0, -arc⟩ - f.speed * (i.fastFloat * 1.6)) (f.kind.radius * (0.8 - 0.17 * i.fastFloat)) (paper.fade (0.4 - 0.1 * i.fastFloat))
-  drawKind (f.pos + ⟨0, -arc⟩ + ⟨0, 2 * (clock.fastFloat * 0.8).sin⟩) f.kind { toward := f.speed.unit, dizzy := true } (clock.fastFloat * f.kind.route.spin)
+  drawKind (f.pos + ⟨0, -arc⟩ + ⟨0, 2 * (clock.fastFloat * 0.8).sin⟩) f.kind { toward := f.speed.unit, dizzy := true } (clock.fastFloat * f.route.spin)
 
 def drawHero (h : Hero) (clock : Nat) (carrying : Bool) (walking : Bool) (swing growing : Float) : Draw Unit := do
   let r := h.level.radius * (1 + 0.35 * growing * (clock.fastFloat * 0.7).sin.abs)
@@ -297,8 +298,19 @@ def drawCourse (c : Course) : Draw Unit := do
     if k % 2 = 1 && Vec2.dist p c.goal > c.radius + 6 then edged p 3
   edged c.goal c.radius 3
 
+def drawHands (hands : Hands names) (hero : Hero) (clock : Nat) : Draw Unit :=
+  match hands with
+  | .empty => pure ()
+  | .one g => drawHeld g.held hero clock 0
+  | .two a b => do
+    drawHeld a.held hero clock (-a.kind.radius - 3)
+    drawHeld b.held hero clock (b.kind.radius + 3)
+    let top := hero.pos + ⟨0, -liftHeight a.kind hero - liftHeight b.kind hero + hero.level.radius - 14⟩
+    box top ⟨132, 28⟩ (ink.fade 0.7) 14
+    text (Combo.of a.kind b.kind).called top 18 sun
+
 def drawAim (b : Battle) (fx : Effects) : Draw Unit := do
-  if let some course := b.foresee then through (b.shaken fx) do drawCourse course
+  through (b.shaken fx) do for course in b.foresee do drawCourse course
   if let some place := b.aiming.mouse then
     edged place.vec 12 3
     edged place.vec 2.5
@@ -308,16 +320,16 @@ def drawBattle (b : Battle) (fx : Effects) : Draw Unit := do
   through eye do
     land.tiles.draw eye.shown fun s tile => tile.draw s
     for body in b.bodies do if let .prowling p := body then drawIntent p
-    let held := b.bodies.filterMap Body.held?
-    if held.isEmpty then
+    let hands := Hands.within b.bodies
+    unless hands matches .two .. do
       let ground := b.ground
-      for s in ground.graspable b.hero do circle s.pos (s.radius + 7) (paper.fade 0.35) 2
+      if hands matches .empty then for s in ground.graspable b.hero do circle s.pos (s.radius + 7) (paper.fade 0.35) 2
       if let some s := ground.handiest b.hero then circle s.pos (s.radius + 7) (paper.fade 0.75) 3
     let flash := fx.flash.lit b.names
     let stuck := fx.stuck.lit b.names
     let hero : Array Layer := #[{ depth := b.hero.pos.y, look := do
-      drawHero b.hero b.clock (!held.isEmpty) fx.walking (freshest fx.swing) (freshest fx.growth)
-      for h in held do drawHeld h b.hero b.clock }]
+      drawHero b.hero b.clock (!(hands matches .empty)) fx.walking (freshest fx.swing) (freshest fx.growth)
+      drawHands hands b.hero b.clock }]
     let layers := hero ++ b.bodies.foldRef #[] fun all r body => match body.layer b eye flash stuck r with | some l => all.push l | none => all
     for l in layers.qsort (fun x y => x.depth < y.depth) do l.look
     if b.bodies.any (·.hides b.hero) then

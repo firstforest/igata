@@ -156,6 +156,8 @@ machine Body (bodies : Array Nat) where
     speed : Vec2
     /-- 重さ -/
     weight : Nat
+    /-- 一緒に投げた技 -/
+    combo : Option Combo
     /-- 当たった相手 -/
     struck : Array (Ref bodies), lost => forget
     /-- 出どころ -/
@@ -177,7 +179,7 @@ machine Body (bodies : Array Nat) where
     | some p => .prowling { p with mind := if hit.power > 0 then p.mind.startled else p.mind }
     | none => if p.species = .dragon then .broken { wreck := { pos := p.pos, kind := .foe p.species, origin := p.origin } } else .flying {
         pos := p.pos, kind := .foe p.species, health := .full 3, origin := p.origin, flight := .blown
-        speed := hit.push.vec.unit * (min 13 (max 6 hit.push.vec.len)), weight := p.species.weight, struck := #[], left := 14 }
+        speed := hit.push.vec.unit * (min 13 (max 6 hit.push.vec.len)), weight := p.species.weight, combo := none, struck := #[], left := 14 }
   /-- 敵が掴まれる -/
   transition seize (p : Prowling) (trigger : Trigger) (grip : Level) (light : p.species.heft p.health ≤ grip.val) : Held drops pos, drift, mind :=
     { cargo := .foe p.species (.add 1 (p.species.patience + 60 * (grip.val - p.species.heft p.health)))
@@ -187,7 +189,7 @@ machine Body (bodies : Array Nat) where
     { cargo := .thing l.thing, health := l.health, origin := l.origin, load := ⟨l.thing.weight, grip, light⟩, trigger }
   /-- 蹴られる -/
   transition kick (l : Lying) (speed : Vec2) : Flying :=
-    { pos := l.pos, kind := .thing l.thing, health := l.health, origin := l.origin, flight := .kicked, speed, weight := l.thing.weight, struck := #[], left := 60 }
+    { pos := l.pos, kind := .thing l.thing, health := l.health, origin := l.origin, flight := .kicked, speed, weight := l.thing.weight, combo := none, struck := #[], left := 60 }
   /-- 誘爆する -/
   transition shatter (l : Lying) : Broken drops health := { wreck := { pos := l.pos, kind := .thing l.thing, origin := l.origin } }
   transition struggle (h : Held) (hero : Vec2) : /-- 持たれ続ける -/ Held | /-- 抜け出す -/ Prowling :=
@@ -197,8 +199,8 @@ machine Body (bodies : Array Nat) where
       | some patience => .held { h with cargo := .foe species patience }
       | none => .prowling { pos := hero, species, health := h.health, origin := h.origin, mind := .chase (Mind.Idle.notice .wake), drift := .zero }
   /-- 投げられる -/
-  transition throw (h : Held) (pos speed : Vec2) (left : Pos) : Flying drops trigger :=
-    { pos, kind := h.cargo.kind, health := h.health, origin := h.origin, flight := .thrown, speed, weight := h.load.weight, struck := #[], left }
+  transition throw (h : Held) (combo : Option Combo) (pos speed : Vec2) (left : Pos) : Flying drops trigger :=
+    { pos, kind := h.cargo.kind, health := h.health, origin := h.origin, flight := .thrown, speed, weight := h.load.weight, combo, struck := #[], left }
   transition soar (f : Flying) (left : Pos) (pos speed : Vec2) (struck : Array (Ref bodies)) (wear : Nat) : /-- 飛び続ける -/ Flying | /-- 当たって砕ける -/ Broken :=
     match f.endure wear with
     | some f => .flying { f with left, pos, speed, struck := f.struck ++ struck }
@@ -211,6 +213,7 @@ machine Body (bodies : Array Nat) where
       | .thing thing => .lying { pos := f.pos, thing, health := f.health, origin := f.origin }
 
 def Body.held? : Body bodies → Option (Body.Held bodies) | .held h => some h | _ => none
+def Body.Flying.route (f : Body.Flying bodies) : Route := (f.combo.map (·.route f.kind.route)).getD f.kind.route
 def Body.isBlown : Body bodies → Bool | .flying f => (f.flight matches .blown) | _ => false
 def Body.origin : Body bodies → Origin
   | .prowling p => p.origin | .lying l => l.origin | .held h => h.origin | .flying f => f.origin | .broken b => b.wreck.origin

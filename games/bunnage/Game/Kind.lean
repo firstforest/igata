@@ -68,6 +68,8 @@ inductive Route
   | returns
   /-- 当たるたびに次へ弾む -/
   | bounces
+  /-- 投げた人のまわりを回る -/
+  | circles
 
 namespace Species
 def route : Species → Route | .slime => .bounces | .goblin | .orc | .golem | .dragon => .straight
@@ -102,4 +104,26 @@ def radius : Kind → Float | .foe s => s.radius | .thing t => t.radius
 def regrowth : Kind → Option Pos | .foe s => s.regrowth | .thing t => t.regrowth
 def blocks : Kind → Bool | .foe _ => false | .thing t => t.blocks
 end Kind
+
+/-- 二つを一緒に投げた時の技 -/
+inductive Combo
+  /-- ばくだん投げ -/
+  | bomb
+  /-- ぐるぐる投げ -/
+  | whirl
+  /-- はずみ投げ -/
+  | bounce
+  /-- ふたつ投げ -/
+  | twin
+
+namespace Combo
+def of (a b : Kind) : Combo :=
+  let either (k : Kind) : Bool := a = k || b = k
+  if either (.thing .barrel) then .bomb
+  else if either (.thing .branch) then .whirl
+  else if either (.foe .slime) then .bounce
+  else .twin
+def called : Combo → String | .bomb => "ばくだん投げ" | .whirl => "ぐるぐる投げ" | .bounce => "はずみ投げ" | .twin => "ふたつ投げ"
+def route (own : Route) : Combo → Route | .whirl => .circles | .bounce => .bounces | .bomb | .twin => own
+end Combo
 end Game

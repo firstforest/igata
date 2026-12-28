@@ -114,7 +114,7 @@ def Sight.prowl (s : @& Sight names) (r : Ref names) (p : Body.Prowling names) :
 def Body.Flying.wearOn (f : Body.Flying names) (s : Stander names) : Nat :=
   match f.flight, f.kind with
   | .blown, _ => 1
-  | _, .foe species => match species.route with | .bounces => s.weight | .straight | .rolls | .returns => 2 * s.weight
+  | _, .foe species => match species.route with | .bounces => s.weight | .straight | .rolls | .returns | .circles => 2 * s.weight
   | _, .thing _ => s.weight
 
 def Kind.sweep : Kind → Float
@@ -155,7 +155,7 @@ structure Clash (names : Array Nat) where
 def Body.Flying.clash (f : Body.Flying names) (met : Array (Stander names)) : Clash names :=
   met.foldl (init := {}) fun c s => if c.wear < f.health.now.val then { struck := c.struck.push s.body, wear := c.wear + f.wearOn s } else c
 
-def Body.Flying.turning (f : Body.Flying names) : Bool := (f.kind.route matches .returns) && f.left.val ≤ 76
+def Body.Flying.turning (f : Body.Flying names) : Bool := (f.route matches .returns) && f.left.val ≤ 76
 
 def Body.Flying.caughtBy (f : Body.Flying names) (hero : Hero) : Bool :=
   f.turning && Vec2.dist f.pos hero.pos < hero.level.radius + f.kind.radius + 4
@@ -181,7 +181,7 @@ def Sight.clearWay (s : @& Sight names) (f : Body.Flying names) (start goal : Ve
     !isCliffAt p && !(s.ground.around 6 p).any fun x => !x.isFoe && x.weight ≥ 3 && x.weight > f.weight
 
 def Sight.steer (s : @& Sight names) (f : Body.Flying names) (pos push : Vec2) (struck : Array (Ref names)) : Vec2 :=
-  match f.kind.route with
+  match f.route with
   | .straight => f.speed
   | .rolls => if f.left.val ≤ Route.rolls.extraTime then f.speed * (0.97 : Float) else f.speed
   | .returns => if f.turning then homeward f.speed (s.hero.pos - pos) else f.speed
@@ -192,6 +192,10 @@ def Sight.steer (s : @& Sight names) (f : Body.Flying names) (pos push : Vec2) (
       match Ground.nearestBy fresh pos with
       | some next => (next.pos - pos).unit * f.speed.len
       | none => onward
+  | .circles =>
+    let out := pos - s.hero.pos
+    let wanted := s.hero.pos + Vec2.polar (s.hero.level.radius + 74) (Float.atan2 out.y out.x + 0.17)
+    (wanted - pos).unit * min 26 (Vec2.dist wanted pos)
 
 def Sight.soar (s : @& Sight names) (f : Body.Flying names) : Moved names :=
   let ahead := f.pos + f.speed
@@ -213,12 +217,15 @@ def Sight.soar (s : @& Sight names) (f : Body.Flying names) : Moved names :=
   | .thrown =>
     let push := if isCliffAt ahead then cliffPush f.pos f.speed else pos - ahead
     let stuck := blocked || Vec2.dist pos f.pos < f.speed.len * 0.5
-    let (clash, stops) := match f.kind.route with
+    let (clash, stops) := match f.route with
       | .straight => (f.clash met, blocked)
       | .rolls => (f.clash met, stuck)
       | .returns => (f.clash met, stuck || f.caughtBy s.hero)
       | .bounces => (f.clash (met.extract 0 1), false)
-    { onward (s.steer f pos push clash.struck) clash stops with landed := clash.struck.map fun r => (Target.body r, f.blow) }
+      | .circles => (f.clash met, false)
+    let moved := onward (s.steer f pos push clash.struck) clash stops
+    let burst : Option Blast := if (f.combo matches some .bomb) && !clash.struck.isEmpty then some { pos, reach := 80, power := 16 } else none
+    { moved with coming := moved.coming <|> burst, landed := clash.struck.map fun r => (Target.body r, f.blow) }
 
 /-- 投げた時の道すじ -/
 structure Course where
@@ -230,7 +237,7 @@ structure Course where
   radius : Float
 
 def Sight.course (s : @& Sight names) (f : Body.Flying names) : Course :=
-  go f.left.val f #[]
+  go (if f.route matches .circles then 37 else f.left.val) f #[]
 where
   go : Nat → Body.Flying names → Array Vec2 → Course
     | 0, f, path => { path, goal := f.pos, radius := f.kind.radius }
@@ -238,11 +245,10 @@ where
       | { body := .flying f, .. } => go n f (path.push f.pos)
       | { thud, .. } => { path, goal := thud.getD f.pos, radius := f.kind.radius }
 
-def Battle.foresee (b : @& Battle) : Option Course := do
-  let g ← graspIn b.bodies
+def Battle.foresee (b : @& Battle) : Array Course :=
   let ground := b.ground
   let sight : Sight b.names := { clock := b.clock, hero := b.hero, bodies := b.bodies, ground }
-  return sight.course (g.held.launch b.hero (b.aiming.direction b.camera ground b.hero))
+  ((Hands.within b.bodies).launch b.hero (b.aiming.direction b.camera ground b.hero)).map fun l => sight.course l.flying
 
 def besideHero (hero : Hero) (kind : Kind) : Vec2 :=
   let step : Vec2 := hero.facing * ((hero.level.radius + kind.radius + 14) / 8)
