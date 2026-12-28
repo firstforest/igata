@@ -11,7 +11,7 @@ def biteOf (p : Body.Prowling names) : Nat :=
 
 def Body.stander (r : Ref names) : Body names → Option (Stander names)
   | .prowling p => some { pos := p.pos, body := r, kind := .foe p.species, weight := p.species.heft p.health, bite := biteOf p, gate := false }
-  | .lying l => some { pos := l.pos, body := r, kind := .thing l.thing, weight := l.thing.weight, bite := 0, gate := l.seed.any (·.seed.gate) }
+  | .lying l => some { pos := l.pos, body := r, kind := .thing l.thing, weight := l.thing.weight, bite := 0, gate := l.origin.seed?.any (·.seed.gate) }
   | _ => none
 
 def Battle.ground (b : @& Battle) : Ground b.names :=
@@ -82,7 +82,9 @@ stage handle (action : Action) (b : Battle) (ground : @& Ground b.names) : Handl
   if !action.reaches then still #[] else match grasp with
     | some g =>
       let dir := aiming.direction b.camera ground hero
-      { hero := { hero with facing := dir }, bodies := b.bodies.set g.body (.flying (g.held.launch hero dir)), step, aiming, said := #[.throw g.held.load.weight] }
+      let weight := g.held.load.weight
+      let gust : Blast := { pos := hero.pos, reach := hero.level.radius + 50 + 14 * weight.fastFloat, power := powerOf weight / 4 }
+      { hero := { hero with facing := dir }, gust := some gust, bodies := b.bodies.set g.body (.flying (g.held.launch hero dir)), step, aiming, said := #[.throw weight gust] }
     | none =>
       let aiming := if action.clicked.isSome then aiming else aiming.byKey
       let pointed := action.clicked.bind fun place => ground.pointedAt hero (b.camera.toWorld place)

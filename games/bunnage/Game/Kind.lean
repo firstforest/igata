@@ -10,9 +10,10 @@ namespace Level
 def first : Level := ⟨1, by decide⟩
 def all : List Level := (List.finRange topLevel).map fun i => ⟨i.val + 1, by omega⟩
 def next? (l : Level) : Option Level := if h : l.val < topLevel then some ⟨l.val + 1, by omega⟩ else none
-def toNext (l : Level) : Nat := match l.val with | 1 => 10 | 2 => 30 | 3 => 80 | _ => 160
+def toNext (l : Level) : Nat := match l.val with | 1 => 150 | 2 => 900 | 3 => 2800 | _ => 6000
 def radius (l : Level) : Float := match l.val with | 1 => 13 | 2 => 16 | 3 => 20 | 4 => 25 | _ => 31
-def health (l : Level) : Pos := match l.val with | 1 => 10 | 2 => 14 | 3 => 18 | 4 => 24 | _ => 32
+def outskirts (l : Level) : Float := 500 + 40 * l.val.fastFloat
+def health (l : Level) : Pos := match l.val with | 1 => 20 | 2 => 26 | 3 => 34 | 4 => 44 | _ => 56
 end Level
 
 /-- 敵 -/
@@ -59,9 +60,8 @@ deriving DecidableEq
 
 namespace Species
 def weight : Species → Nat | .slime => 1 | .goblin => 2 | .orc => 3 | .golem => 4 | .dragon => 6
-def health : Species → Pos | .slime => 6 | .goblin => 14 | .orc => 30 | .golem => 60 | .dragon => 480
+def health : Species → Pos | .slime => 6 | .goblin => 14 | .orc => 30 | .golem => 60 | .dragon => 960
 def worth : Species → Nat | .slime => 1 | .goblin => 3 | .orc => 8 | .golem => 20 | .dragon => 0
-def relief : Species → Nat | .slime | .goblin => 1 | .orc => 2 | .golem => 3 | .dragon => 0
 def patience : Species → Nat | .slime => 240 | .goblin => 180 | .orc => 150 | .golem => 120 | .dragon => 72
 def radius : Species → Float | .slime => 13 | .goblin => 14 | .orc => 20 | .golem => 28 | .dragon => 42
 def stompReach (s : Species) : Float := s.radius + 70
@@ -74,7 +74,8 @@ end Species
 
 namespace Thing
 def weight : Thing → Nat | .pebble | .branch => 1 | .rock | .barrel => 2 | .tree => 3 | .boulder | .hut => 4 | .tower => 5
-def throws : Thing → Pos | .branch | .barrel | .hut => 1 | .pebble | .tree | .tower => 2 | .rock => 3 | .boulder => 4
+def toughness : Thing → Pos | .barrel => 1 | .pebble => 4 | .branch => 6 | .rock => 12 | .hut => 14 | .tree => 20 | .tower => 30 | .boulder => 40
+def landingWear : Thing → Nat | .hut => 14 | .tower => 15 | t => t.weight
 def radius : Thing → Float | .pebble => 8 | .branch => 10 | .rock => 18 | .barrel => 16 | .tree => 18 | .boulder => 24 | .hut => 34 | .tower => 27
 def regrowth : Thing → Option Pos | .pebble | .branch => some 480 | .rock => some 900 | .barrel => some 1200 | .tree => some 1800 | .boulder | .hut | .tower => none
 def blocks : Thing → Bool | .pebble | .branch => false | _ => true
@@ -82,7 +83,7 @@ end Thing
 
 namespace Kind
 def weight : Kind → Nat | .foe s => s.weight | .thing t => t.weight
-def health : Kind → Pos | .foe s => s.health | .thing t => t.throws
+def health : Kind → Pos | .foe s => s.health | .thing t => t.toughness
 def radius : Kind → Float | .foe s => s.radius | .thing t => t.radius
 def regrowth : Kind → Option Pos | .foe s => s.regrowth | .thing t => t.regrowth
 def blocks : Kind → Bool | .foe _ => false | .thing t => t.blocks
