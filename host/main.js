@@ -43,7 +43,7 @@ const lift = { Pointer(e) { touching.delete(e.pointerId); if (leading === e.poin
 const release = e => { lift.Pointer(e); if (e.pointerType === 'mouse') { pushed = 0; lift.RightButton(); } };
 let pushed = 0; function followButtons(e) { const turned = e.buttons ^ pushed; pushed = e.buttons; for (const [name, bit] of [['Pointer', 1], ['RightButton', 2]]) if (turned & bit) (e.buttons & bit ? press : lift)[name](e); }
 canvas.addEventListener('pointerleave', () => { mouseOver = false; });
-canvas.addEventListener('pointermove', e => { mouseOver = e.pointerType === 'mouse'; if (leading === null || leading === e.pointerId) aim(e); drag(e); if (e.pointerType === 'mouse' && canvas.hasPointerCapture(e.pointerId)) followButtons(e); });
+canvas.addEventListener('pointermove', e => { if (leading === null || leading === e.pointerId) { aim(e); mouseOver = e.pointerType === 'mouse'; } drag(e); if (e.pointerType === 'mouse' && canvas.hasPointerCapture(e.pointerId)) followButtons(e); });
 canvas.addEventListener('pointerdown', e => {
   mouseOver = e.pointerType === 'mouse';
   aim(e); canvas.setPointerCapture(e.pointerId); speaker.wakeOnUserGesture(); canvas.focus();
