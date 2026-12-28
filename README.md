@@ -1,15 +1,57 @@
 # Igata
 
-Lean 4で書く、2Dブラウザゲームエンジンです。試作のゲームは、群れと戦う「むれ」(`games/mure/`)、ターン制のパズル「かたむき」(`games/katamuki/`)、横スクロールアクション「ぴょん」(`games/pyon/`)、兵を作って攻める「とりで」(`games/toride/`)、何でも掴んで投げる「ぶんなげ」(`games/bunnage/`)です。
+**ありえない状態を型で防ぐ**、2Dブラウザゲームエンジンです。ゲームはLean 4で書きます。GUIエディタは無く、形、色、音もコードで書きます。
 
-- **ありえない状態を型で防ぎます。** 死亡中の敵に毒を与えるコードも、消えた敵を狙う弾も、コンパイルが通りません。
-- **図でレビューできます。** 状態と遷移、何が何を持つかの図を、コードから[自動で作ります](games/mure/model.md)。
-- **保存すると、遊んでいる状態のまま画面が変わります。**
-- **同じ操作なら、必ず同じ結果になります。** 巻き戻し、リプレイ、画面なしの実行ができます。
+## コンセプト
+
+### 1つのモデルが、動く処理にも図にもなる
+
+```lean
+/-- 宝箱 -/
+machine Chest where
+  /-- 閉じている -/
+  state Closed where
+    /-- 中の金貨 -/
+    gold : Pos
+  /-- 開いている -/
+  state Opened where
+    /-- 中の金貨 -/
+    gold : Pos
+  /-- 空 -/
+  state Empty
+  /-- 置く -/
+  entry place (gold : Pos) : Closed := { gold }
+  /-- 開ける -/
+  transition unlock (c : Closed) : Opened := { gold := c.gold }
+  /-- 金貨を取る -/
+  transition take (_o : Opened) : Empty := {}
+```
+
+- **処理:** `transition` は、ゲームが呼ぶ関数です。`chest.unlock` で宝箱が開きます。
+- **型:** 閉じた宝箱への `chest.take` は、コンパイルが通りません。空の宝箱は金貨の欄を持ちません。
+- **図:** 同じコードから、レビュー用の図ができます。[実際のゲームの図](games/mure/model.md)
+
+```mermaid
+stateDiagram-v2
+  Closed : 閉じている
+  Opened : 開いている
+  Empty : 空
+  [*] --> Closed : 置く
+  Closed --> Opened : 開ける
+  Opened --> Empty : 金貨を取る
+```
+
+### 保存すると、遊んでいる途中のまま変わる
+
+目標は、保存から画面まで約0.1秒です。直近3秒の操作を、新しいコードでくり返し再生することもできます。
+
+### 同じ操作なら、同じ結果になる
+
+ゲームは、入力と乱数の種だけで決まる純粋な計算です。巻き戻し、リプレイ、画面なしのテストができます。
 
 ## 始め方(Windows)
 
-PowerShellで、上から順に実行します。
+PowerShellで実行します。
 
 ### 最初の1回だけ
 
@@ -66,106 +108,55 @@ miseを使わずに入れたLeanで動かすなら、そのフォルダを環境
 
 ## 試す
 
-「むれ」を起動したまま、`games/mure/` の次の所を直して保存します。
+「むれ」を起動したまま、`games/mure/Game/` を直して保存します。
 
 | 直す所 | 起こること |
 |---|---|
-| 画面右のつまみ | その場で変わる |
-| `Game/Look.lean` の `"ちからつきた"` | 見た目だけ変わる |
-| `Game/Settle.lean` の `d < 18` を `d < 60` に | 石を遠くで拾える |
-| `Game/Settle.lean` の `.leave f` を `.stay f` に | 倒れた敵を群れに残せず、型エラーになる |
-
-「くり返す」は、直近3秒の操作を新しいコードで再生し続けます。
+| `Look.lean` の `"ちからつきた"` | 文字が変わる |
+| `Settle.lean` の `d < 18` を `d < 60` に | 石を遠くで拾える |
+| `Settle.lean` の `.leave f` を `.stay f` に | 倒れた敵は群れに残せず、型エラーになる |
 
 ## 構成
 
-```
-入力、乱数の種
-      ↓
-games/名前/Game/(純粋なLean)   モデル ← 進行、見た目、音
-      ↓ 図形と音の一覧
-host/(ブラウザ)                 描画、音、記録と巻き戻し
-```
-
-**エンジン**
-
 | 場所 | 役目 |
 |---|---|
+| `games/名前/` | ゲーム |
 | `Igata/` | ゲームが使うLeanの部品 |
-| `host/` | ブラウザ側 |
+| `host/` | ブラウザ側。描画、音、記録と巻き戻し |
 | `tools/`、`runtime/`、`igata.mjs` | コンパイル、wasm、命令 |
+
+エディタでは、エンジンは `igata` フォルダを、ゲームは `games/名前/` を開きます。
 
 ### ゲームの読み方
 
-まず `model.md` で全体をつかみます。どのゲームにも、次のファイルがあります。
+まず `model.md` の図を見ます。
 
 | 場所 | 役目 |
 |---|---|
 | `model.md` | モデルの図。画面では `/model.html` |
-| `Game/Phase.lean` | 場面が何を持つか。起きたことの一覧 |
-| `Game/Actions.lean` | 遊びの操作と、割り当てるキーと指の動き |
-| `Game/Tuning.lean`、`Game/Palette.lean` | つまみで動かす値、配色 |
-| `Game/Step.lean` | 世界を1ステップ進める |
-| `Game/Effects.lean`、`Game/World.lean` | 演出の状態、場面と演出を合わせた全体 |
+| `Game/Phase.lean` | 場面と、起きたことの一覧 |
+| `Game/Actions.lean` | 操作 |
+| `Game/Tuning.lean`、`Game/Palette.lean` | つまみ、配色 |
+| `Game/Step.lean` | 1ステップの進行 |
+| `Game/Effects.lean`、`Game/World.lean` | 演出、全体 |
 | `Game/Screen.lean`、`Game/Look.lean`、`Game/Hear.lean` | 押せる画面、見た目、音 |
 | `Test/Rules.lean` | 筋書きと、いつでも成り立つこと |
 
-ゲームごとのファイルは、[むれ](games/mure/README.md)、[かたむき](games/katamuki/README.md)、[ぴょん](games/pyon/README.md)、[とりで](games/toride/README.md)、[ぶんなげ](games/bunnage/README.md)にあります。
+ゲームごとのファイル: [むれ](games/mure/README.md)、[かたむき](games/katamuki/README.md)、[ぴょん](games/pyon/README.md)、[とりで](games/toride/README.md)、[ぶんなげ](games/bunnage/README.md)
 
-### エディタで開く
+## 文書
 
-エンジンは `igata` フォルダを、ゲームは `games/名前/` を開きます。`lakefile.toml` はエディタだけが使います。
-
-### ゲームを足す
-
-`games/名前/Game/` に `.lean` を置き、命令に `--game 名前` を付けます。エンジンとの約束は次だけです。
-
-| 名前 | 型 |
+| すること | 文書 |
 |---|---|
-| `Game.Tuning` | `tuning` で書く |
-| `Game.Action` | `actions` で書く |
-| `Game.World`、`Game.Cue` | 自由 |
-| `Game.init` | `UInt32 → World` |
-| `Game.step` | `[Tuning] → World → Input → World × Array Cue` |
-| `Game.look` | `[Tuning] → World → FloatArray` |
-| `Game.heard` | `Array Cue → FloatArray` |
-| `Game.dump` | `World → String` |
-
-ページを閉じても残す物は、`saves World.欄` で選びます。鳴らし続ける曲は、`plays 関数` で選びます。
-
-関数には、`games/mure/` と同じ `@[export …]` を付けます。`[Tuning]` は、つまみを使わなくても書きます。
-
-詳しくは、[モデルの書き方](docs/model.md)、[1ステップの書き方](docs/step.md)、[操作の書き方](docs/actions.md)、[ゲーム内の画面の書き方](docs/ui.md)、[色の書き方](docs/palette.md)、[動きの書き方](docs/motion.md)、[カメラの書き方](docs/camera.md)、[残す物の書き方](docs/save.md)、[曲の書き方](docs/music.md)、[地図の書き方](docs/chart.md)、[動きの確かめ方](docs/test.md)、[反映の仕組み](docs/reload.md)、[Leanの版の上げ方](docs/lean-upgrade.md)を見てください。
-
-## 命令
-
-`--game 名前` でゲームを選びます。`check`、`diff`、`test` は、省くとすべてのゲームを確かめます。ゲームの中の記録を渡す時も省けます。
-
-| 命令 | すること |
-|---|---|
-| `mise igata dev` | 手元で動かす |
-| `mise igata check` | 型と境目を検査し、図を作り直す |
-| `mise igata diff` | 図の、`main` から分かれた後の変更を、PRに貼れるMarkdownで出す。`--since` で相手を変える |
-| `mise igata test` | 筋書きと、いつでも成り立つことを、画面なしで確かめる |
-| `mise igata run 記録.json --tick 600` | 画面なしで進め、状態を文字で出す |
-| `mise igata shot 記録.json --tick 600 --out 絵.png` | その時点の画像を作る |
-| `mise igata page "tap enter; hold right 60; film 3 10"` | 実際の画面を裏で操作し、撮る |
-| `mise igata same 記録.json` | 再生が完全に一致するか確かめる |
-| `mise igata bench --game mure --set maxFoes=10000,spawnCount=200,spawnEvery=1` | 計算時間を測る |
-| `mise igata reload` | 反映が、変えた所だけの検査で済むか確かめる |
-| `mise igata dist` | 公開できる形を `dist/` に作る |
-
-記録は、画面の「記録を保存」で、ゲームの `replays/` に入ります。省くと、`--hold` の操作を押し続けます。
-
-`page` は、画面なしのEdgeかChromeで開発用の画面を開きます。つまみ、エラー表示、モデルの図(`open /model.html`、変更前との差分は `open /model.html?since=main`)も撮れます。書ける操作は `mise igata` で出ます。
-
-- 絵は `.igata/page/` に入り、次に動かすと消えます。残すなら `--out` で場所を変えます。
-- ブラウザのエラーと、コンソールへの出力も出します。エラーがあれば失敗で終わります。
-- 時計を止めて1ステップずつ進めるので、同じ操作なら同じ絵になり、画面の計算時間は0のままです。
+| ゲームを足す | [エンジンとの約束](docs/new-game.md) |
+| 規則を書く | [モデル](docs/model.md)、[1ステップ](docs/step.md)、[操作](docs/actions.md)、[地図](docs/chart.md)、[残す物](docs/save.md) |
+| 見た目と音を書く | [画面](docs/ui.md)、[色](docs/palette.md)、[動き](docs/motion.md)、[カメラ](docs/camera.md)、[曲](docs/music.md) |
+| 確かめる | [命令](docs/commands.md)、[テスト](docs/test.md) |
+| エンジンを直す | [反映の仕組み](docs/reload.md)、[Leanの版の上げ方](docs/lean-upgrade.md) |
 
 ## まだできないこと
 
-- 長いプレイの途中で状態の型を変えると、最初から再生します。新しい型へ移す変換はありません。
-- 記録に、途中で動かしたつまみの履歴は残りません。
+- 状態の型を変えると、最初から再生します。長いプレイでは時間がかかります。
+- 途中で動かしたつまみの履歴は、記録に残りません。
 
 図の配置に[dagre](https://github.com/dagrejs/dagre)(MIT)を使っています。
