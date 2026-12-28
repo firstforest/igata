@@ -236,7 +236,7 @@ def Sight.soar (s : @& Sight names) (f : Body.Flying names) : Moved names :=
     let steered := s.steer f pos push clash.struck
     let moved := onward (steered.getD f.speed) clash (stops || steered.isNone)
     let burst : Option Blast := if (f.combo matches some .bomb) && f.kind ≠ .thing .barrel && !clash.struck.isEmpty then some { pos, reach := 80, power := 16 } else none
-    { moved with coming := moved.coming <|> burst, landed := (met.filter fun x => clash.struck.contains x.body).map fun x => (Target.body x.body, f.blow (if f.route matches .circles then x.pos - s.hero.pos else f.speed)) }
+    { moved with coming := moved.coming <|> burst, landed := (met.filter fun x => clash.struck.contains x.body).map fun x => (Target.body x.body, f.blow (if f.route matches .circles then s.hero.toward x.pos else f.speed)) }
 
 /-- 投げた時の道すじ -/
 structure Course where

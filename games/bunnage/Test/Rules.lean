@@ -339,15 +339,15 @@ def scenarios : Array Scenario := #[
         let flying := (rock.lift .button (levelOf 2) light).throw (some (.whirl 0)) corner ⟨10, 0⟩ ⟨120, by decide⟩
         expect (sight.course flying).path.size ≥ 35 },
   { name := "回る物は、手元で止まっていても、敵を外へ押し飛ばす"
-    start := field #[foe .orc 30 0]
+    start := field #[foe .orc 30 0, foe .slime 0 0]
     script := do
       let b ← battle
-      let sight : Sight b.names := { clock := 0, hero := b.hero, bodies := b.bodies, ground := b.ground }
+      let sight : Sight b.names := { clock := 0, hero := { b.hero with facing := ⟨1, 0⟩ }, bodies := b.bodies, ground := b.ground }
       let rock := Body.Lying.grow home .rock .loose
       if light : Thing.rock.weight ≤ (levelOf 2).val then
         let flying := (rock.lift .button (levelOf 2) light).throw (some (.whirl 0)) home .zero ⟨120, by decide⟩
         let landed := (sight.soar flying).landed
-        expect (!landed.isEmpty)
+        expect landed.size = 2
         expect landed.all fun (_, hit) => hit.push.vec.x > 5 },
   { name := "回る物は、斜めにある塔のそばでも止まらない"
     start := field #[thing .tower 42 42]
