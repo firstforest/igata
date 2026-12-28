@@ -203,8 +203,9 @@ async function update(m) {
   const tuningSolved = trouble.tuning.notes.length > 0 && !m.tuningProblem;
   knobs = m.knobs; if (!session.values || tuningSolved) changed = { ...m.tuning }; dropOutOfRange();
   const at = session.log.length ? session.tick : 0, isFirst = !session.state;
+  const interrupted = m.edition !== edition && filming; if (interrupted) interrupted.abort();
   const kept = await session.load(m.code, bytes, m.fingerprint, tuningValues(knobs, changed));
-  crashed = false; if (m.edition !== edition || trouble.game.title !== stopped) report([]); reportTuning(m.tuningProblem); wardrobe.adopt(m.palette); showKnobs(); showActions();
+  crashed = false; if (m.edition !== edition || ![stopped, unfilmed].includes(trouble.game.title)) report([]); if (interrupted) report([{ text: '途中で、コードが変わりました' }], unfilmed); reportTuning(m.tuningProblem); wardrobe.adopt(m.palette); showKnobs(); showActions();
   if (isFirst) shelf.startFrom(session.seed);
   if (kept) guard(() => speaker.follow(session.music(), { rewritten: true }));
   if (!kept && at) await go(at);

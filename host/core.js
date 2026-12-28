@@ -155,7 +155,8 @@ export class Session {
   }
   back(m) { this.game.retain(m.state); const s = this.state; this.state = m.state; this.tick = m.tick; if (s) this.game.release(s); }
   leakBrokenState() { this.state = 0; }
-  recover() { this.rt.x.__stack_pointer.value = this.rt.stack; this.leakBrokenState(); this.goal = undefined; this.back(this.marks.at(-1)); }
+  resetStack() { this.rt.x.__stack_pointer.value = this.rt.stack; }
+  recover() { this.resetStack(); this.leakBrokenState(); this.goal = undefined; this.back(this.marks.at(-1)); }
   cut() { this.log.length = this.tick; this.dropMarks(this.tick); }
 
   draw(state = this.state) { const p = this.game.draw(state); return this.rt.floats(p, this.game.count()); }
@@ -180,21 +181,23 @@ export class Session {
 }
 
 export class Encore {
-  #session; #log; #marks; #state; #fingerprint; #values;
+  #session; #log; #marks; #state; #values;
   constructor(session, from, to) {
-    this.#session = session; this.#log = session.log.slice(0, to); this.#fingerprint = session.fingerprint; this.#values = session.values.join();
+    this.#session = session; this.#log = session.log.slice(0, to); this.#values = session.values.join();
     const past = session.marks.filter(m => m.tick <= to); this.#marks = past.slice(past.findLastIndex(m => m.tick <= from)); for (const m of this.#marks) session.game.retain(m.state);
     const first = this.#marks.shift(); this.#state = first.state; this.tick = first.tick;
   }
   step() {
-    const s = this.#session; if (s.fingerprint !== this.#fingerprint || s.values.join() !== this.#values) throw new Error('途中で、つまみの値か状態の型が変わりました');
-    this.#state = s.after(this.#state, this.#log, this.tick++);
+    const s = this.#session; if (s.values.join() !== this.#values) throw new Error('途中で、つまみの値が変わりました');
+    const given = this.#state; this.#leakBrokenState();
+    try { this.#state = s.after(given, this.#log, this.tick++); } catch (e) { s.resetStack(); throw e; }
     if (this.#marks[0]?.tick === this.tick) { s.game.release(this.#state); this.#state = this.#marks.shift().state; }
   }
+  #leakBrokenState() { this.#state = 0; }
   draw() { return this.#session.draw(this.#state); }
   sounds() { return this.#session.game.cueCount() ? this.#session.sounds() : null; }
   music() { return this.#session.music(this.#state); }
-  close() { for (const { state } of [{ state: this.#state }, ...this.#marks]) this.#session.game.release(state); this.#marks = []; }
+  close() { for (const { state } of [{ state: this.#state }, ...this.#marks]) if (state) this.#session.game.release(state); this.#marks = []; }
 }
 
 export const withinRange = ({ lo, hi }, v) => typeof v === 'number' && lo <= v && v <= hi;
