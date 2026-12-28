@@ -63,8 +63,8 @@ structure Battle where
   eye : Camera
   /-- 狙い -/
   aiming : Aiming
-  /-- 投げた次に掴む操作 -/
-  awaiting : Option Trigger
+  /-- 投げた次に掴む押し方 -/
+  awaiting : Option Pull
   /-- 群れ -/
   tide : Tide
   /-- 倒した数 -/

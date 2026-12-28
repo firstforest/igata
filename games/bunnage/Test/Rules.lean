@@ -291,6 +291,14 @@ def scenarios : Array Scenario := #[
       expect (← battle).hero.facing.x > 0.9
       hold [.click, .mouse] 1 (pointing := branch)
       expect (Battle.held (← battle)).map (·.cargo.kind) = #[Kind.thing .branch] },
+  { name := "投げると同時に素早くクリックしても、指した物を掴む"
+    start := field #[thing .pebble 20 0, thing .pebble (-18) 0, thing .branch 0 26]
+    script := do
+      hold [.walk .right] 1
+      grip
+      pointAt 0 26
+      wait 1
+      expect (Battle.held (← battle)).map (·.cargo.kind) = #[Kind.thing .branch] },
   { name := "手が空いたまま押し続けても、近づいた物を勝手に掴まない"
     start := field #[thing .pebble 90 0]
     script := do

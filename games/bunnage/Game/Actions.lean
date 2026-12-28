@@ -23,10 +23,17 @@ inductive Trigger
   | mouse
 deriving DecidableEq
 
+/-- 掴もうとした押し方 -/
+inductive Pull
+  /-- キーか指 -/
+  | button
+  /-- 指した場所 -/
+  | mouse (place : OnScreen)
+
 namespace Action
 def clicked (action : Action) : Option OnScreen := match action.click with | some (.began place) => some place | _ => none
-def pulled (action : Action) : Option Trigger :=
-  if action.clicked.isSome then some .mouse else if action.grab matches some .began then some .button else none
+def pulled (action : Action) : Option Pull :=
+  action.clicked.map .mouse <|> if action.grab matches some .began then some .button else none
 def keeps (action : Action) : Trigger → Bool | .button => action.grab.isSome | .mouse => action.click.isSome
 def pointed (action : Action) (holding : Option Trigger) : Option OnScreen :=
   if holding = some .mouse then action.click.map fun | .began place | .going place => place else action.clicked

@@ -94,7 +94,7 @@ stage handle (action : Action) (b : Battle) (ground : @& Ground b.names) : Handl
   | some g, _ => if action.keeps g.held.trigger then kept else
     let aimed := if action.mouse.isSome && action.clicked.isNone then aiming else b.aiming
     { kept.throw g (aimed.direction b.camera ground hero) with awaiting := action.pulled }
-  | none, some .mouse => kept.reach .mouse ground ((action.pointed (some .mouse)).map b.camera.toWorld)
+  | none, some (.mouse place) => { kept with aiming := .cursor place }.reach .mouse ground (some (b.camera.toWorld place))
   | none, some .button => { kept with aiming := aiming.byKey }.reach .button ground none
   | none, none => kept
 end Game

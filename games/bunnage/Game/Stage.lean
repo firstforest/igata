@@ -56,7 +56,7 @@ structure Handled (names : Array Nat) where
   step : Vec2
   aiming : Aiming
   gust : Option Blast := none
-  awaiting : Option Trigger := none
+  awaiting : Option Pull := none
   said : Array Cue
 
 inductive Target (names : Array Nat)

@@ -172,7 +172,7 @@ classDiagram
   class Game_Body["体"]
   class Game_Sprout["生え直しを待つ所"]
   class Game_Aiming["投げる狙い"]
-  class Game_Trigger["離すと投げる操作"]
+  class Game_Pull["掴もうとした押し方"]
   class Game_Tide["群れの様子"]
   class Game_Species["敵"]
   class Game_Thing["物"]
@@ -186,6 +186,7 @@ classDiagram
   class Game_Mind["敵の考え"]
   class Game_Cargo["手の中の物"]
   class Game_Load["掴めた重さ"]
+  class Game_Trigger["離すと投げる操作"]
   class Game_Flight["飛び方"]
   class Game_Mind_Idle["うろつく"]
   class Game_Mind_Chase["追う"]
@@ -219,7 +220,7 @@ classDiagram
   Game_Battle *-- "*" Game_Sprout : 生え直し
   Game_Battle *-- "*" Game_Blast : 起きる爆発
   Game_Battle *-- "1" Game_Aiming : 狙い
-  Game_Battle *-- "0..1" Game_Trigger : 投げた次に掴む操作
+  Game_Battle *-- "0..1" Game_Pull : 投げた次に掴む押し方
   Game_Battle *-- "1" Game_Tide : 群れ
   Game_Kind *-- "1" Game_Species
   Game_Kind *-- "1" Game_Thing
@@ -360,7 +361,7 @@ classDiagram
 - 起きる爆発: `Array Blast`
 - 見ている所: `Camera`
 - 狙い: `Aiming`
-- 投げた次に掴む操作: `Option Trigger`
+- 投げた次に掴む押し方: `Option Pull`
 - 群れ: `Tide`
 - 倒した数: `Nat`
 - 次の通し番号: `Nat`
@@ -407,10 +408,10 @@ classDiagram
 - 向いている方
 - カーソルの方
 
-### 離すと投げる操作(Trigger)
+### 掴もうとした押し方(Pull)
 
 - キーか指
-- マウス
+- 指した場所
 
 ### 群れの様子(Tide)
 
@@ -502,6 +503,11 @@ classDiagram
 - 重さ: `Nat`
 - 掴んだ時のレベル: `Level`
 - 条件: 重さがレベル以下: `weight ≤ grip.val`
+
+### 離すと投げる操作(Trigger)
+
+- キーか指
+- マウス
 
 ### 飛び方(Flight)
 
