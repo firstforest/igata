@@ -100,14 +100,15 @@ def hornsFrom : Nat := 6
 
 def Army.soldiers (a : @& Army names foes) : Nat := (a.refs (·.isSoldier)).size
 def Army.isRaiding (a : @& Army names foes) : Bool := a.units.any fun u => u.isSoldier && !u.isGuarding
-def Army.isStriking (a : @& Army names foes) : Bool := a.units.any fun u => match u.role with | .soldier s => !s.ready | .worker _ => false
+def assaultReach : Float := 320
+def Army.isAssaulting (a : @& Army names foes) (foe : Side) : Bool := a.units.any fun u => u.isSoldier && Vec2.dist u.pos (keepPlace foe) < assaultReach
 def Keep.crumbling (k : Keep) : Bool := k.health.now.val * 3 ≤ k.health.max.val
 
 def fighting (b : Battle) : List Playing :=
   [siege.play fun
     | .strings | .bass => 1
     | .horns => if b.armies.mine.soldiers ≥ hornsFrom then 1 else 0
-    | .drums => if b.armies.theirs.isRaiding || b.armies.mine.isStriking then 1 else 0
+    | .drums => if b.armies.theirs.isRaiding || b.armies.mine.isAssaulting .theirs then 1 else 0
     | .alarm => if b.armies.mine.keep.crumbling then 1 else 0]
 
 def music [Tuning] (w : World) : List Playing :=
