@@ -11,3 +11,4 @@
 | `Stage.lean` | 1ステップの処理の間で受け渡すデータ |
 | `Decide.lean` | 相手が塗りに行く場所の決定 |
 | `Walk.lean`、`Spray.lean` | 移動と潜水、インクの発射と飛び方、浴びたときの処理 |
+| `Music.lean` | 曲 |

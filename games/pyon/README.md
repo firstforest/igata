@@ -10,3 +10,4 @@
 | `Course.lean` | コース。地図の書き方を間違えたり、虫を空中に置いたりすると型エラーになる |
 | `Traits.lean`、`Frog.lean`、`Bug.lean` | 走るものに共通する性質、カエルと虫の状態と遷移 |
 | `Move.lean`、`Meet.lean` | 1ステップごとの移動と、触れたときの処理 |
+| `Music.lean` | 曲 |
