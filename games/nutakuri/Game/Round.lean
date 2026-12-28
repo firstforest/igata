@@ -33,6 +33,8 @@ machine Rival where
     match arrived, h.tick with
     | false, some h => .heading h
     | _, _ => .choosing {}
+  /-- 撃ち返す -/
+  transition retaliate (_h : Heading) (left : Pos) : Hunting := { left }
   /-- 狙い始める -/
   transition hunt (_c : Choosing) (left : Pos) : Hunting := { left }
   transition chase (h : Hunting) (sees : Bool) : /-- 狙い続ける -/ Hunting | /-- あきらめる -/ Choosing :=

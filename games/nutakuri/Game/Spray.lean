@@ -48,10 +48,21 @@ inductive Flight
 
 def bodyRadius : Float := 17
 
+def nearestOn (start goal p : Vec2) : Vec2 :=
+  let along := goal - start
+  let len2 := along.len2
+  if len2 = 0 then start else
+    let to := p - start
+    start + along * min 1 (max 0 ((to.x * along.x + to.y * along.y) / len2))
+
+def Drop.tail (d : Drop) : Vec2 := if d.left = d.flight then d.pos - d.stride.unit * muzzle else d.pos
+
 def Drop.fly (d : Drop) (canvas : @& Canvas) (foe : @& Painter) : Flight :=
   let next := d.pos + d.stride
-  let strikes : Bool := match foe with | .standing s => Vec2.dist s.pos next < bodyRadius | .submerged _ | .burst _ => false
-  if canvas.at next = .wall then .landed d.pos else if strikes then .struck next else match d.tick with
+  let struck : Option Vec2 := match foe with
+    | .standing s => if Vec2.dist s.pos (nearestOn d.tail next s.pos) < bodyRadius then some s.pos else none
+    | .submerged _ | .burst _ => none
+  if let some place := struck then .struck place else if canvas.at next = .wall then .landed d.pos else match d.tick with
     | some d => .going (d.moveTo next)
     | none => .landed next
 

@@ -165,6 +165,20 @@ def scenarios : Array Scenario := #[
       waitFor "戻る" 200 fun _ cues => cues.any (· matches .returned .mine)
       expect (← body).pos == (atelier.startOf .mine).center
       expect (← round).canvas.at (← body).pos = Cell.floor (some .mine) },
+  { name := "重なるほど近くても、インクは当たる"
+    start := playing (studio none)
+    script := do
+      let s := Painter.Standing.appear middle ⟨1, 0⟩
+      for near in [0, 4, 8, 20, 30] do
+        let (d, _) := (s.launch .mine ⟨700, 408⟩ : Rand Drop) ⟨7⟩
+        match d.fly (painted none) (.standing (.appear (middle + ⟨near, 0⟩) ⟨1, 0⟩)) with
+        | .struck _ => pure ()
+        | _ => throw s!"{near} だけ離れた塗り手に当たらない" },
+  { name := "はじけている間に押し始めた引き金は、戻ると効く"
+    start := playing { studio none with painters := { (Round.on atelier).painters with mine := ((Painter.Standing.appear middle ⟨1, 0⟩).smear stainLimit 20).any } }
+    script := do
+      hold [.look, .spray] 40 ⟨480, 450⟩
+      expect (← body).tank.val < Tank.full.val },
   { name := "潜っていれば、インクは当たらない"
     start := playing { showered 0 with canvas := painted (some .mine) }
     script := do

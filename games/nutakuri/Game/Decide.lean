@@ -63,6 +63,9 @@ def Round.prey (r : @& Round) (me : Body) : Option Vec2 :=
   | .standing s => if Vec2.dist me.pos s.pos < reach.val && r.canvas.clearBetween me.pos s.pos then some s.pos else none
   | .submerged _ | .burst _ => none
 
+def huntSteps : Pos := 100
+def temper : Float := 0.1
+
 def Order.still (dive : Bool) : Order := { walk := .zero, look := none, spray := none, dive }
 
 def Round.stalk (r : @& Round) (me : Body) (prey : Vec2) : Order :=
@@ -76,7 +79,7 @@ def Round.plotOf (r : @& Round) (me : Body) : Rand (Order × Rival) := do
   match r.rival with
   | .choosing c =>
     if me.weary && onOwn then return (.still true, .resting c.rest)
-    if (r.prey me).isSome && !me.weary && (← Rand.chance rivalAnger.val) then return (.still false, .hunting (c.hunt 100))
+    if (r.prey me).isSome && !me.weary && (← Rand.chance rivalAnger.val) then return (.still false, .hunting (c.hunt huntSteps))
     match ← r.pickGoal me with
     | some goal => return (.still onOwn, .heading (c.depart goal (.add 40 (Vec2.dist me.pos goal / 1.5).toUInt32.toNat)))
     | none => return (.still onOwn, .choosing c)
@@ -89,7 +92,8 @@ def Round.plotOf (r : @& Round) (me : Body) : Rand (Order × Rival) := do
     let order : Order := { walk := (h.goal - me.pos).unit * rivalPace.val, look := some (spray.getD h.goal), spray, dive := onOwn && spray.isNone }
     let shelter := onOwn && (me.tank.val < sprayCost.nat || me.stain.share > stainHeavy)
     let provoked := me.stain ≠ .clean && !me.weary && (r.prey me).isSome
-    return (order, (h.press (Vec2.dist me.pos h.goal < 12 || shelter || provoked)).any)
+    if provoked && (← Rand.chance (rivalAnger.val * temper)) then return (order, .hunting (h.retaliate huntSteps))
+    return (order, (h.press (Vec2.dist me.pos h.goal < 12 || shelter)).any)
 
 def Round.plot (r : @& Round) : Rand (Order × Rival) := do
   match r.painters.theirs.body? with

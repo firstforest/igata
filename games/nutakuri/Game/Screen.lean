@@ -60,7 +60,10 @@ def Phase.Playing.screen (p : Phase.Playing) : Pinned PlayAct Unit := do
   board p.round p.left.val
   if let .burst b := p.round.painters.mine then
     pinned .bottom (margin := 66) do
-      frame ⟨300, 48⟩ (fill := ink) (edge := theirsInk) (round := 16) do text s!"はじけた！ あと{(b.left.val + 59) / 60}秒で戻る" 18 paper
+      picture ⟨300, 48⟩ fun center => do
+        Draw.box center ⟨300, 48⟩ theirsInk 16
+        Draw.box center ⟨296, 44⟩ ink 14
+        Draw.text s!"はじけた！ あと{(b.left.val + 59) / 60}秒で戻る" center 18 paper
   pinned .topRight (margin := 12) do
     shortcut .again .again do
       frame ⟨150, 36⟩ (fill := wallSide) (edge := wallTop) (round := 10) do text s!"はじめから {Shortcuts.key Action.Press.again}" 15 paper

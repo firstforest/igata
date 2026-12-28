@@ -35,6 +35,7 @@ stateDiagram-v2
   Game_Rival_Choosing --> Game_Rival_Resting : 休む
   Game_Rival_Heading --> Game_Rival_Heading : 進み続ける
   Game_Rival_Heading --> Game_Rival_Choosing : 選び直す
+  Game_Rival_Heading --> Game_Rival_Hunting : 撃ち返す
   Game_Rival_Choosing --> Game_Rival_Hunting : 狙い始める
   Game_Rival_Hunting --> Game_Rival_Hunting : 狙い続ける
   Game_Rival_Hunting --> Game_Rival_Choosing : あきらめる
