@@ -22,8 +22,8 @@ def drawInk (canvas : @& Canvas) : Draw Unit := do
 def drawWalls (plan : Plan) : Draw Unit := do
   let walls := (Spot.all : List Block).filter (plan.blocks[·] = .wall)
   let middle (b : Block) : Vec2 := ⟨(b.x.val.fastFloat + 0.5) * blockSize, (b.y.val.fastFloat + 0.5) * blockSize⟩
-  for b in walls do box (middle b + ⟨0, 5⟩) ⟨blockSize, blockSize⟩ wallSide
-  for b in walls do box (middle b - ⟨0, 4⟩) ⟨blockSize, blockSize⟩ wallTop
+  for b in walls do box (middle b + ⟨0, 5⟩) ⟨blockSize + 1, blockSize + 1⟩ wallSide
+  for b in walls do box (middle b - ⟨0, 4⟩) ⟨blockSize + 1, blockSize + 1⟩ wallTop
 
 def splash : Change := .grow 0.5 1.25 ++ .fade 0.8 0
 def spread : Change := .grow 0.4 1.6 ++ .fade 0.8 0
