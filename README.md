@@ -100,6 +100,7 @@ PowerShellで実行します。
    | とりで | `toride` |
    | ぶんなげ | `bunnage` |
    | ぬたくり | `nutakuri` |
+   | つぎき | `tsugiki` |
 
 2. ブラウザで <http://localhost:5180> を開きます。
 
@@ -143,7 +144,7 @@ miseを使わずに入れたLeanで動かすなら、そのフォルダを環境
 | `Game/Screen.lean`、`Game/Look.lean`、`Game/Hear.lean` | 押せる画面、見た目、音 |
 | `Test/Rules.lean` | 筋書きと、いつでも成り立つこと |
 
-ゲームごとのファイル: [むれ](games/mure/README.md)、[かたむき](games/katamuki/README.md)、[ぴょん](games/pyon/README.md)、[とりで](games/toride/README.md)、[ぶんなげ](games/bunnage/README.md)、[ぬたくり](games/nutakuri/README.md)
+ゲームごとのファイル: [むれ](games/mure/README.md)、[かたむき](games/katamuki/README.md)、[ぴょん](games/pyon/README.md)、[とりで](games/toride/README.md)、[ぶんなげ](games/bunnage/README.md)、[ぬたくり](games/nutakuri/README.md)、[つぎき](games/tsugiki/README.md)
 
 ## 文書
 
