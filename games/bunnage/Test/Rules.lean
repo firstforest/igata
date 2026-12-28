@@ -50,7 +50,7 @@ def home : Vec2 := (land.tiles.center land.start)
 def nearHome (x y : Float) : Vec2 := home + ⟨x, y⟩
 
 def fieldOf (hero : Hero) (plants : Array Plant) : World :=
-  { phase := .playing (Phase.Title.boot.begin (.with hero plants)), records := .blank, effects := {} }
+  { phase := .playing (Phase.Title.boot.begin (.with hero plants)), kept := { records := .blank, theme := .endesga32 }, effects := {} }
 def field (plants : Array Plant := #[]) (level : Level := .first) : World := fieldOf (.atLevel level home) plants
 def wounded (level : Level) (pain : Nat) : Hero := let hero := Hero.atLevel level home; { hero with health := (hero.health.endure pain).getD hero.health }
 
@@ -289,7 +289,7 @@ def scenarios : Array Scenario := #[
           wait 6
       wait 60
       expect (← world).phase matches .over _
-      expect ((← world).records.of? land.mark).isSome },
+      expect ((← world).kept.records.of? land.mark).isSome },
   { name := "体力が無くなると負けて、題名へ戻る"
     start := field ((Array.range 6).map fun i => foe .golem (60 + i.fastFloat) 0)
     script := do
@@ -298,7 +298,15 @@ def scenarios : Array Scenario := #[
       expect !((← world).phase matches .title _)
       wait 50
       ui [.accept] 1
-      expect (← world).phase matches .title _ }]
+      expect (← world).phase matches .title _ },
+  { name := "配色は、戦いの途中でも変えられ、一回りすると戻る"
+    start := field
+    script := do
+      for theme in [Theme.resurrect64, .sweetie16, .endesga32] do
+        hold [.repaint] 1
+        wait 1
+        expect (← world).kept.theme = theme
+      expect (← world).phase matches .playing _ }]
 
 def suite : Suite World Cue := { step, laws, scenarios }
 

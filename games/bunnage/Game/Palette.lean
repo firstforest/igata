@@ -14,8 +14,6 @@ palette where
   wasteland
   /-- 竜の巣 -/
   nestGround
-  /-- 草の葉 -/
-  tuft
   /-- 崖 -/
   cliffTop
   /-- 崖の側面 -/
@@ -28,123 +26,116 @@ palette where
   sun
   /-- 体力と傷 -/
   berry
-  /-- 経験値と残り時間 -/
+  /-- スライムと経験値 -/
   sky
   /-- 炎 -/
   ember
-  /-- 主人公 -/
-  heroSkin
-  /-- スライム -/
-  slimeSkin
-  /-- ゴブリン -/
-  goblinSkin
-  /-- オーク -/
-  orcSkin
-  /-- オークの腕 -/
-  orcShade
-  /-- ゴーレム -/
-  golemSkin
-  /-- ゴーレムの腕 -/
-  golemShade
-  /-- ドラゴン -/
-  dragonSkin
+  /-- 主人公とドラゴンの腹 -/
+  amber
+  /-- ドラゴンとたると屋根 -/
+  crimson
   /-- ドラゴンの翼 -/
-  dragonShade
-  /-- ドラゴンの腹 -/
-  dragonBelly
-  /-- 小石 -/
-  pebble
-  /-- 小石の光 -/
-  pebbleLight
-  /-- 岩 -/
-  rock
-  /-- 岩の光 -/
-  rockLight
-  /-- 大岩 -/
-  boulder
-  /-- 大岩の光 -/
-  boulderLight
-  /-- 大岩のひび -/
-  boulderCrack
-  /-- 枝と木切れ -/
+  crimsonShade
+  /-- 石 -/
+  stone
+  /-- 石の光 -/
+  stoneLight
+  /-- 石の影 -/
+  stoneShade
+  /-- オークと木切れ -/
   wood
-  /-- 幹 -/
+  /-- 幹とオークの腕 -/
   bark
-  /-- 腰布 -/
-  cloth
-  /-- 枝の葉 -/
+  /-- 葉とゴブリン -/
   leaf
-  /-- 木の陰の葉 -/
-  treeShade
-  /-- 木の葉 -/
-  treeLeaf
-  /-- 木の光る葉 -/
-  treeLight
-  /-- たる -/
-  barrel
-  /-- たるの輪 -/
-  hoop
+  /-- 葉の光 -/
+  leafLight
+  /-- 葉の影 -/
+  leafShade
   /-- 小屋の壁 -/
-  wall
-  /-- 小屋の戸 -/
-  door
-  /-- 小屋の屋根 -/
-  roof
-  /-- 塔 -/
-  tower
-  /-- 塔のれんが -/
-  towerBrick
-  /-- 塔の窓 -/
-  towerWindow
+  straw
 
 /-- 配色 -/
 themes Theme where
   /-- 昼 -/
-  noon where
-    grassland := 0x8ecf6b
-    woodland := 0x6ab05e
-    villageGround := 0xbbd17b
-    wasteland := 0xc6b26c
-    nestGround := 0x7f6f75
-    tuft := 0x3f6f48
-    cliffTop := 0xb08a63
-    cliffSide := 0x8d6d52
-    ink := 0x3b2a2a
-    paper := 0xfffaf0
-    sun := 0xffd24a
-    berry := 0xe4536a
-    sky := 0x4aa3df
-    ember := 0xff8c2e
-    heroSkin := 0xffb347
-    slimeSkin := 0x5cc8e8
-    goblinSkin := 0x5fae4e
-    orcSkin := 0xa0785a
-    orcShade := 0x7d5d49
-    golemSkin := 0x8d99a6
-    golemShade := 0x70727b
-    dragonSkin := 0xd8483e
-    dragonShade := 0xa13e37
-    dragonBelly := 0xf2a65a
-    pebble := 0x9aa3ab
-    pebbleLight := 0xc9d0d6
-    rock := 0x88919a
-    rockLight := 0xa9b2ba
-    boulder := 0x6f7780
-    boulderLight := 0x8d969f
-    boulderCrack := 0x565d65
-    wood := 0x8a5a34
-    bark := 0x7a4e2d
-    cloth := 0x7a4a2b
-    leaf := 0x4f9e46
-    treeShade := 0x3f8f48
-    treeLeaf := 0x55a854
-    treeLight := 0x7cc46c
-    barrel := 0xb5402f
-    hoop := 0x5b4a42
-    wall := 0xe3c598
-    door := 0x6b4226
-    roof := 0xc0563f
-    tower := 0xb9b2a5
-    towerBrick := 0x9d968a
-    towerWindow := 0x4b4a52
+  endesga32 where
+    grassland := 0x63c74d
+    woodland := 0x3e8948
+    villageGround := 0xead4aa
+    wasteland := 0xe4a672
+    nestGround := 0x68386c
+    cliffTop := 0xc28569
+    cliffSide := 0x733e39
+    ink := 0x3e2731
+    paper := 0xffffff
+    sun := 0xfee761
+    berry := 0xff0044
+    sky := 0x0099db
+    ember := 0xf77622
+    amber := 0xfeae34
+    crimson := 0xe43b44
+    crimsonShade := 0xa22633
+    stone := 0x8b9bb4
+    stoneLight := 0xc0cbdc
+    stoneShade := 0x5a6988
+    wood := 0xb86f50
+    bark := 0x733e39
+    leaf := 0x265c42
+    leafLight := 0x3e8948
+    leafShade := 0x193c3e
+    straw := 0xe8b796
+  /-- 夕暮れ -/
+  resurrect64 where
+    grassland := 0xa2a947
+    woodland := 0x676633
+    villageGround := 0xe6904e
+    wasteland := 0xcd683d
+    nestGround := 0x6b3e75
+    cliffTop := 0x9e4539
+    cliffSide := 0x6e2727
+    ink := 0x2e222f
+    paper := 0xffffff
+    sun := 0xf9c22b
+    berry := 0xc32454
+    sky := 0x4d9be6
+    ember := 0xfb6b1d
+    amber := 0xfbb954
+    crimson := 0xe83b3b
+    crimsonShade := 0xae2334
+    stone := 0x9babb2
+    stoneLight := 0xc7dcd0
+    stoneShade := 0x625565
+    wood := 0x966c6c
+    bark := 0x4c3e24
+    leaf := 0x239063
+    leafLight := 0x1ebc73
+    leafShade := 0x165a4c
+    straw := 0xfca790
+  /-- 夜 -/
+  sweetie16 where
+    grassland := 0x257179
+    woodland := 0x29366f
+    villageGround := 0x333c57
+    wasteland := 0x5d275d
+    nestGround := 0x1a1c2c
+    cliffTop := 0x566c86
+    cliffSide := 0x1a1c2c
+    ink := 0x1a1c2c
+    paper := 0xf4f4f4
+    sun := 0xffcd75
+    berry := 0xb13e53
+    sky := 0x41a6f6
+    ember := 0xef7d57
+    amber := 0xffcd75
+    crimson := 0xb13e53
+    crimsonShade := 0x5d275d
+    stone := 0x94b0c2
+    stoneLight := 0xf4f4f4
+    stoneShade := 0x566c86
+    wood := 0xef7d57
+    bark := 0xb13e53
+    leaf := 0x38b764
+    leafLight := 0xa7f070
+    leafShade := 0x29366f
+    straw := 0xffcd75
 end Game

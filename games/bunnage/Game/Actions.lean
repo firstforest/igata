@@ -10,6 +10,8 @@ actions Action where
   grab : Press := space, keyZ, keyK, rightSide
   /-- 掴む、カーソルへ投げる -/
   click : Aim := leftButton
+  /-- 配色を変える -/
+  repaint : Press := keyC
 
 /-- 手を出す先 -/
 inductive Toward

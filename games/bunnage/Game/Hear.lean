@@ -3,6 +3,7 @@ namespace Game
 open Igata Sound
 
 def hear : Cue → Sound
+  | .repaint => arpeggio .sine [76, 83] 0.04 0.1 0.08
   | .start => arpeggio .square [60, 64, 67, 72, 76] 0.07 0.16 0.1
   | .grab => slide .triangle 300 620 0.09 0.16
   | .tooHeavy _ => slide .square 130 95 0.13 0.09

@@ -27,10 +27,12 @@ flow stepBattle : Action → Battle → Outcome × Array Cue :=
 
 def Battle.fresh : Battle := .with (.atLevel .first (land.tiles.center land.start)) ((List.finRange land.seeds.size).toArray.map SeedId.plant)
 
-def stepPhase (p : Phase) (records : Records Best) (i : Input) : Phase × Records Best × Array Cue :=
+def stepPhase (p : Phase) (kept : Kept) (i : Input) : Phase × Records Best × Array Cue :=
+  let records := kept.records
   match p with
-  | .title t => match (t.screen (records.of? land.mark)).pressed i with
+  | .title t => match (t.screen (records.of? land.mark) kept.theme).pressed i with
     | some .start => (.playing (t.begin .fresh), records, #[.start])
+    | some .repaint => (.title t, records, #[.repaint])
     | none => (.title t, records, #[])
   | .playing p =>
     let (outcome, cues) := stepBattle i.withoutScreen p.battle
@@ -43,9 +45,12 @@ def stepPhase (p : Phase) (records : Records Best) (i : Input) : Phase × Record
     | some .leave => (.title o.leave, records, #[])
     | none => (.over o, records, #[])
 
-@[export game_init] def init (_seed : UInt32) : World := { phase := .title .boot, records := .blank, effects := {} }
+def repainted (theme : Theme) (cues : Array Cue) : Theme := if cues.any (· matches .repaint) then theme.next else theme
+
+@[export game_init] def init (_seed : UInt32) : World := { phase := .title .boot, kept := { records := .blank, theme := .endesga32 }, effects := {} }
 
 @[export game_step] def step [Tuning] (w : World) (i : Input) : World × Array Cue :=
-  let (phase, records, cues) := stepPhase w.phase w.records i
-  ({ phase, records, effects := w.effects.next phase cues }, cues)
+  let (phase, records, cues) := stepPhase w.phase w.kept i
+  let cues := if (i.withoutScreen : Action).repaint then cues.push .repaint else cues
+  ({ phase, kept := { records, theme := repainted w.kept.theme cues }, effects := w.effects.next phase cues }, cues)
 end Game

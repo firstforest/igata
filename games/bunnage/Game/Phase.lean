@@ -126,7 +126,7 @@ structure Blowed where
 
 /-- 起きたこと -/
 inductive Cue
-  | start | grab | slip | kick | flame | hurt | won | lost
+  | start | grab | slip | kick | flame | hurt | won | lost | repaint
   | tooHeavy (name : Nat)
   | throw (weight : Nat)
   | thud (places : Array Vec2)
