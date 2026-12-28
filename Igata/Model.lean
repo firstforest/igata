@@ -194,16 +194,40 @@ private partial def fieldsReadIn (env : Environment) (state : Name) (x : FVarId)
   | .fvar _ => .whole
   | .mdata _ e => fieldsReadIn env state x e
   | .proj _ i s => if s.consumeMData == .fvar x then .fields (((getStructureFields env state)[i]?).elim {} ({} : NameSet).insert) else fieldsReadIn env state x s
-  | .lam _ t b _ | .forallE _ t b _ => all #[t, b]
-  | .letE _ t v b _ => all #[t, b.instantiate1 v]
+  | .lam _ _ b _ => fieldsReadIn env state x b
+  | .forallE _ t b _ => all #[t, b]
+  | .letE _ _ v b _ => fieldsReadIn env state x (b.instantiate1 v)
   | .app .. => e.withApp fun f args => match f.constName?.bind env.getProjectionFnInfo? with
     | some info =>
       let field := f.constName!
       if field.getPrefix == state && (args[info.numParams]?).any (·.consumeMData == .fvar x) then
         FieldsRead.fields (({} : NameSet).insert field.componentsRev.head!) |>.and (all (args.eraseIdx! info.numParams))
       else all (args.push f)
-    | none => all (args.push f)
+    | none => match args.findIdx? (·.consumeMData == .fvar x) with
+      | some major => if f.constName? != some (state ++ `casesOn) then .whole else match args[major + 1]? with
+        | some taken => (fieldsTaken env state taken).and (all (args.extract (major + 1) args.size))
+        | none => .whole
+      | none => all (args.push f)
   | _ => .fields {}
+where
+  fieldsTaken (env : Environment) (state : Name) (taken : Expr) : FieldsRead := Id.run do
+    let mut read : NameSet := {}
+    let mut rest := taken
+    for field in getStructureFields env state do
+      let .lam _ _ body _ := rest | return .whole
+      if body.hasLooseBVar 0 then read := read.insert field
+      rest := body
+    return .fields read
+
+private def openedMatches (e : Expr) : MetaM Expr := do
+  let opened ← Meta.transform e fun e => do
+    if ← Meta.isProof e then return .done (mkConst ``True.intro)
+    let .const n us := e.getAppFn | return .continue
+    unless Meta.isMatcherCore (← getEnv) n do return .continue
+    let some info := (← getEnv).find? n | return .continue
+    let some value := info.value? | return .continue
+    return .visit ((value.instantiateLevelParams info.levelParams us).beta e.getAppArgs)
+  Core.betaReduce opened
 
 private partial def fieldsWritten (s : Syntax) : Array Name :=
   if s.isOfKind ``Term.structInstField then #[s[0][0].getId] else s.getArgs.flatMap fieldsWritten
@@ -214,7 +238,7 @@ private def silentlyDropped (state transition binder : Name) (body : Syntax) : M
   Meta.lambdaTelescope value fun xs e => do
     let some x ← xs.findM? fun x => return (← x.fvarId!.getUserName) == binder | return #[]
     let types ← xs.mapM Meta.inferType
-    let .fields read := types.foldl (fun r t => r.and (fieldsReadIn env state x.fvarId! t)) (fieldsReadIn env state x.fvarId! e) | return #[]
+    let .fields read := types.foldl (fun r t => r.and (fieldsReadIn env state x.fvarId! t)) (fieldsReadIn env state x.fvarId! (← openedMatches e)) | return #[]
     let written := fieldsWritten body
     return (getStructureFields env state).filter fun f => !read.contains f && !written.contains f
 

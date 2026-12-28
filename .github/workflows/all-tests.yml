@@ -21,7 +21,7 @@ env:
 jobs:
   all:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - id: passed
@@ -33,10 +33,13 @@ jobs:
       - if: steps.passed.outputs.cache-hit != 'true'
         uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
       - if: steps.passed.outputs.cache-hit != 'true'
+        timeout-minutes: 20
         run: mise igata check && git diff --exit-code
       - if: steps.passed.outputs.cache-hit != 'true' && !cancelled()
+        timeout-minutes: 30
         run: mise igata test
       - if: steps.passed.outputs.cache-hit != 'true' && !cancelled()
+        timeout-minutes: 30
         run: mise igata reload
       - if: steps.passed.outputs.cache-hit != 'true'
         run: touch .passed
@@ -45,10 +48,10 @@ jobs:
         with:
           path: .passed
           key: passed-${{ github.sha }}
-      - if: failure() && github.event_name != 'pull_request'
+      - if: failure() && github.ref_name == github.event.repository.default_branch
         run: |
           open=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "in:title $ISSUE" --json number --jq '.[0].number // empty')
           [ -n "$open" ] || gh issue create --repo "$GITHUB_REPOSITORY" --title "$ISSUE" --assignee "$GITHUB_REPOSITORY_OWNER" --body "$GITHUB_SHA $RUN"
-      - if: success() && github.event_name != 'pull_request'
+      - if: success() && github.ref_name == github.event.repository.default_branch
         run: |
           for n in $(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "in:title $ISSUE" --json number --jq '.[].number'); do gh issue close "$n" --repo "$GITHUB_REPOSITORY" --comment "$GITHUB_SHA $RUN"; done

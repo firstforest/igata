@@ -149,8 +149,8 @@ machine Door where
   state Open
   /-- 止める -/
   ${halt} : Closed := {}`;
-const lamp = goal => `/-- 灯り -/
-machine Lamp where
+const torch = (goal, body = '{ wick := l.wick }') => `/-- 灯り -/
+machine Torch where
   /-- 点いている -/
   state On where
     /-- 油 -/
@@ -168,7 +168,7 @@ machine Lamp where
   /-- 点く -/
   entry light : On := { oil := 9, glow := 5, wick := 3 }
   /-- 消す -/
-  transition snuff (l : On) : ${goal} := { wick := l.wick }`;
+  transition snuff (l : On) : ${goal} := ${body}`;
 const ajar = (name, goals) => `/-- 扉 -/
 machine Door where
   /-- 閉 -/
@@ -403,10 +403,12 @@ def table`)) },
   { name: '行き先が2つある遷移に、前から名前を付ける', change: beforeTotal(ajar('/-- 揺れる -/', '/-- 開いたまま -/ Open | /-- 閉まる -/ Closed')), wrong: ['Use', '行き先ごとに書く'] },
   { name: '行き先が1つの遷移で、行き先に名前を付ける', change: beforeTotal(anyState('transition halt (_d : Door)').replace(': Closed :=', ': /-- 閉まる -/ Closed :=')), wrong: ['Use', '`halt` の前に書く'] },
   { name: 'どの状態からでも行ける遷移を、entryと書く', change: beforeTotal(anyState('entry halt (_d : Door)')), wrong: ['Use', 'transition と書く'] },
-  { name: '出発する状態の欄を、黙って捨てる', change: beforeTotal(lamp('Off')), wrong: ['Use', '`oil`, `glow` を、読まずに捨てている'] },
-  { name: '捨てる欄の一部だけに印を付ける', change: beforeTotal(lamp('Off drops oil')), wrong: ['Use', '`glow` を、読まずに捨てている'] },
-  { name: '捨てる欄に印を付ける', change: beforeTotal(lamp('Off drops oil, glow')) },
-  { name: '捨てていない欄に印を付ける', change: beforeTotal(lamp('Off drops oil, glow, wick')), wrong: ['Use', '`wick` は、黙って捨てていない'] },
+  { name: '出発する状態の欄を、黙って捨てる', change: beforeTotal(torch('Off')), wrong: ['Use', '`oil`, `glow` を、読まずに捨てている'] },
+  { name: '取り出した欄の残りを、黙って捨てる', change: beforeTotal(torch('Off', 'match l with | ⟨_, _, wick⟩ => { wick }')), wrong: ['Use', '`oil`, `glow` を、読まずに捨てている'] },
+  { name: '証明でだけ使った欄を、黙って捨てる', change: beforeTotal(torch('Off', 'have _same : l = l := rfl; { wick := l.wick }')), wrong: ['Use', '`oil`, `glow` を、読まずに捨てている'] },
+  { name: '捨てる欄の一部だけに印を付ける', change: beforeTotal(torch('Off drops oil')), wrong: ['Use', '`glow` を、読まずに捨てている'] },
+  { name: '捨てる欄に印を付ける', change: beforeTotal(torch('Off drops oil, glow')) },
+  { name: '捨てていない欄に印を付ける', change: beforeTotal(torch('Off drops oil, glow, wick')), wrong: ['Use', '`wick` は、黙って捨てていない'] },
   { name: '画面が使ったキーは、同じキーの操作に渡らない', change: swap('Look', '@[export game_hear]', `${received('Ui.onMove id (Ui.text "a" 9 default)', 'heard.act == some .left && heard.rest.walk == .zero && heard.rest.undo')}
 
 ${received('Ui.text "a" 9 default', 'heard.act.isNone && heard.rest.walk == Dir.left.vec && heard.rest.undo')}\n\n@[export game_hear]`) },
