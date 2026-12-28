@@ -5,12 +5,12 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { root, buildEngine } from './tools/build.mjs';
 import { Project, dev, serve } from './tools/dev.mjs';
-import { chooseGame, gameHolding, games, inGame, inRoot, crossings, tests } from './tools/games.mjs';
+import { chooseGame, gameHolding, games, inGame, inRoot, crossings } from './tools/games.mjs';
 import { drive, verbs } from './tools/page.mjs';
-import { forkPoint, modelAt, nameOfCommit, gamesAt, testsAt } from './tools/before.mjs';
+import { forkPoint, modelAt, nameOfCommit, gamesAt, testChanges } from './tools/before.mjs';
 import { changesMarkdown } from './tools/model.mjs';
 import { compare } from './host/compare.js';
-import { rewritten, rewrittenMarkdown } from './tools/scenarios.mjs';
+import { rewrittenMarkdown } from './tools/scenarios.mjs';
 import { emptyModel, sheetOf } from './host/shape.js';
 import { reload } from './tools/reload.mjs';
 import { test } from './tools/test.mjs';
@@ -97,7 +97,7 @@ const commands = {
     for (const game of wanted) {
       const now = !games().includes(game) ? emptyModel : project({ level: 'none', game }).then(p => { p.compiler.stop(); return p.model; }), read = await Promise.allSettled([modelAt(game, commit), now]);
       const failed = read.find(r => r.status === 'rejected'); if (failed) process.exitCode = 1;
-      parts.push(`### ${game}`, failed ? String(failed.reason.message ?? failed.reason) : changesMarkdown(compare(...read.map(r => sheetOf(r.value)))), rewrittenMarkdown(rewritten(testsAt(game, commit), games().includes(game) ? tests(game) : [])));
+      parts.push(`### ${game}`, failed ? String(failed.reason.message ?? failed.reason) : changesMarkdown(compare(...read.map(r => sheetOf(r.value)))), rewrittenMarkdown(testChanges(game, commit)));
     }
     console.log(parts.join('\n\n'));
   },
