@@ -109,6 +109,8 @@ def reachable (level : Nat) : Tiles cols rows Bool := Id.run do
           waiting := waiting ++ [next]
   return seen
 
+def shownEarly : Species → Nat | .orc | .golem => 1 | .slime | .goblin | .dragon => 0
+
 def scenarios : Array Scenario := #[
   { name := "行ける場所は、レベルが足りた時だけ広がる"
     start := field
@@ -117,7 +119,7 @@ def scenarios : Array Scenario := #[
       for (level, species) in [(1, Species.slime), (2, .goblin), (3, .orc), (4, .golem), (5, .dragon)] do
         let homes := land.seeds.filter (·.kind = .foe species)
         expect homes.any (within level)
-        if species ≠ .goblin && level > 1 then expect (homes.filter (within (level - 1))).size ≤ 1
+        if species ≠ .goblin && level > 1 then expect (homes.filter (within (level - 1))).size = shownEarly species
       for s in land.seeds do expect s.gate || within 5 s },
   { name := "オークとゴーレムは、初めに行ける場所にも1体ずつ、気づかれない遠さにいる"
     start := field
