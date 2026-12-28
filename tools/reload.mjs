@@ -320,7 +320,7 @@ def table`)) },
   { name: '起動時に動かす計算', before: both(swap('Use', 'def table', 'def mk : IO Nat := do return twice 7\n\ninitialize kept : Nat ← mk\n\ndef table'), swap('Look', '+ total', '+ total + kept')), change: swap('Base', 'n * 2', 'n * 3'), moves: true },
   { name: '残す物の型', before: saving, change: swap('Use', 'one : Nat := 1', 'one : Nat := 1\n  /-- 2 -/\n  two : Nat := 2'), moves: true },
   { name: '残す物にした状態', before: saving, change: swap('Use', 'def total', 'deriving instance Savable for Lamp.Lit\n\ndef total'), wrong: ['Use', '作り方を限っている'] },
-  { name: '残す物にした、世界に無い欄', before: saving, change: swap('World', 'saves World.kept', 'saves Plain.one'), wrong: ['World', 'World の欄'] },
+  { name: '残す物にした、世界に無いフィールド', before: saving, change: swap('World', 'saves World.kept', 'saves Plain.one'), wrong: ['World', 'World のフィールド'] },
   { name: '共有する値', change: swap('Base', 'step1 : Nat := 1', 'step1 : Nat := 2'), moves: true },
   { name: '引数', change: both(swap('Ward1', '(n : Nat) : Ward1', '(n m : Nat) : Ward1'), swap('Ward1', 'w.count + n)', 'w.count + n + m)'), swap('Step', 'grow step1', 'grow step1 1')), checked: 2 },
   { name: '宣言を足す', change: both(swap('Base', 'def spare', 'def added : Nat := 6\n\ndef spare'), swap('Step', 'grow step1', 'grow added')), checked: 2 },
@@ -337,7 +337,7 @@ def table`)) },
   { name: '名前の指す先', change: both(swap('Base', 'def spare', 'def Use.spare'), swap('Use', 'open Igata', 'open Igata Use')), },
   { name: 'variable', change: swap('Use', '(extra : Nat)', '(extra : String)'), wrong: ['Use', ''] },
   { name: '操作', change: swap('Actions', 'backspace', 'backspace\n  /-- 戻る -/\n  back : Press := escape') },
-  { name: 'つまみ', change: swap('Tuning', '広さ -/\n  width : 0 .. 9 := 3', '広さ -/\n  width : 0 .. 9 := 3\n  /-- 重さ -/\n  weight : 0 .. 9 := 1') },
+  { name: '調整値', change: swap('Tuning', '広さ -/\n  width : 0 .. 9 := 3', '広さ -/\n  width : 0 .. 9 := 3\n  /-- 重さ -/\n  weight : 0 .. 9 := 1') },
   { name: 'ファイルを足す', change: files => swap('Step', 'grow step1', 'grow more')(swap('Step', 'import Game.World', 'import Game.World\nimport Game.More')({ ...files, More: file(['Game.Base'], 'def more : Nat := 3') })) },
   { name: 'ほかのファイルで使う記法', change: both(swap('Base', 'macro "seven"', 'infixl:65 " +++ " => Nat.add\n\nmacro "seven"'), swap('Use', ':= seven', ':= seven +++ 1')) },
   { name: '記法の前にある型の間違い', change: both(swap('Base', 'spare : Nat := 4', 'spare : Nat := "x"'), swap('Use', 'def useSeven : Nat := seven', 'infixl:65 " +++ " => Nat.add\n\ndef useSeven : Nat := seven +++ 1')), wrong: ['Base', ''] },
@@ -352,8 +352,8 @@ def table`)) },
   { name: '後から付ける属性', before: swap('Use', 'section', 'theorem four : twice 2 = 4 := by rfl\n\nsection'), change: swap('Base', 'class Scored', 'attribute [irreducible] twice\n\nclass Scored'), wrong: ['Use', ''] },
   { name: '宣言を移す', change: both(swap('Base', 'def step1 : Nat := 1\n\n', ''), swap('Use', 'section', 'def step1 : Nat := 1\n\nsection')) },
   { name: '宣言の移動と、広く効く変更', change: both(swap('Base', 'def step1 : Nat := 1\n\n', ''), swap('Use', 'section', 'def step1 : Nat := 1\n\nsection'), swap('Base', '`(7)', '`(8)')) },
-  { name: '欄の初期値', change: swap('Ward1', 'count : Nat := 0', 'count : Nat := 5'), moves: true },
-  { name: '欄の初期値を消す', change: swap('Ward1', 'count : Nat := 0', 'count : Nat'), wrong: ['World', ''] },
+  { name: 'フィールドの初期値', change: swap('Ward1', 'count : Nat := 0', 'count : Nat := 5'), moves: true },
+  { name: 'フィールドの初期値を消す', change: swap('Ward1', 'count : Nat := 0', 'count : Nat'), wrong: ['World', ''] },
   { name: '例の、名前に現れない前提', before: swap('Use', 'section', '#guard Scored.score 1 == 1\n\nsection'), change: swap('Base', 'fun n => n⟩', 'fun n => n + 1⟩'), wrong: ['Use', ''] },
   { name: '途中で切れたimport', change: swap('Use', 'import Game.Base', 'import Game.Base\nimport'), wrong: ['Use', ''] },
   { name: 'importの無いファイルの名前を使う', before: files => swap('World', 'import Game.Use', 'import Game.Far\nimport Game.Use')({ ...files, Far: file(['Game.Base'], 'def far : Nat := 3') }), change: beforeTotal('def lone : Nat := far'), wrong: ['Use', '`Game.Far` を読み込んでいません'] },
@@ -386,7 +386,7 @@ def table`)) },
   { name: '状態を比べる', change: beforeTotal('deriving instance DecidableEq for Lamp.Lit, Lamp.Dark\n\ndef lone (l : Lamp.Lit) : Nat := match _h : l with | ⟨oil⟩ => oil') },
   { name: '型を継ぐ', change: both(beforeTotal('/-- 札 -/\nstructure Plain where\n  /-- 1 -/\n  one : Nat := 1\nderiving Repr\n\n/-- 厚い札 -/\nstructure Thick extends Plain where\n  /-- 2 -/\n  two : Nat := 2\nderiving Repr'), swap('World', 'where\n', 'where\n  /-- 札 -/\n  thick : Thick := {}\n')) },
   { name: 'モデルから見た目を使う', change: beforeTotal('def lone : Motion := Change.fade 0 1 |>.over 5'), wrong: ['Use', '見た目か音'] },
-  { name: '欄の表示名が無い', change: swap('Ward1', '  /-- 命 -/\n', ''), wrong: ['Ward1', 'Game.Ward1.life'] },
+  { name: 'フィールドの表示名が無い', change: swap('Ward1', '  /-- 命 -/\n', ''), wrong: ['Ward1', 'Game.Ward1.life'] },
   { name: '遷移の表示名が無い', change: swap('Use', '  /-- 点ける -/\n', ''), wrong: ['Use', 'Game.Lamp.Dark.light'] },
   { name: '操作の表示名が無い', change: swap('Actions', '  /-- もどす -/\n', ''), wrong: ['Actions', '表示名'] },
   { name: '無い入力を使う', change: swap('Actions', 'keyZ', 'keyZed'), wrong: ['Actions', '`keyZed` という入力は無い'] },
@@ -404,12 +404,12 @@ def table`)) },
   { name: '行き先が2つある遷移に、前から名前を付ける', change: beforeTotal(ajar('/-- 揺れる -/', '/-- 開いたまま -/ Open | /-- 閉まる -/ Closed')), wrong: ['Use', '行き先ごとに書く'] },
   { name: '行き先が1つの遷移で、行き先に名前を付ける', change: beforeTotal(anyState('transition halt (_d : Door)').replace(': Closed :=', ': /-- 閉まる -/ Closed :=')), wrong: ['Use', '`halt` の前に書く'] },
   { name: 'どの状態からでも行ける遷移を、entryと書く', change: beforeTotal(anyState('entry halt (_d : Door)')), wrong: ['Use', 'transition と書く'] },
-  { name: '出発する状態の欄を、黙って捨てる', change: beforeTotal(torch('Off')), wrong: ['Use', '`oil`, `glow` を、読まずに捨てている'] },
-  { name: '取り出した欄の残りを、黙って捨てる', change: beforeTotal(torch('Off', 'match l with | ⟨_, _, wick⟩ => { wick }')), wrong: ['Use', '`oil`, `glow` を、読まずに捨てている'] },
-  { name: '証明でだけ使った欄を、黙って捨てる', change: beforeTotal(torch('Off', 'have _same : l = l := rfl; { wick := l.wick }')), wrong: ['Use', '`oil`, `glow` を、読まずに捨てている'] },
-  { name: '捨てる欄の一部だけに印を付ける', change: beforeTotal(torch('Off drops oil')), wrong: ['Use', '`glow` を、読まずに捨てている'] },
-  { name: '捨てる欄に印を付ける', change: beforeTotal(torch('Off drops oil, glow')) },
-  { name: '捨てていない欄に印を付ける', change: beforeTotal(torch('Off drops oil, glow, wick')), wrong: ['Use', '`wick` は、黙って捨てていない'] },
+  { name: '出発する状態のフィールドを、黙って捨てる', change: beforeTotal(torch('Off')), wrong: ['Use', '`oil`, `glow` を、読まずに捨てている'] },
+  { name: '取り出したフィールドの残りを、黙って捨てる', change: beforeTotal(torch('Off', 'match l with | ⟨_, _, wick⟩ => { wick }')), wrong: ['Use', '`oil`, `glow` を、読まずに捨てている'] },
+  { name: '証明でだけ使ったフィールドを、黙って捨てる', change: beforeTotal(torch('Off', 'have _same : l = l := rfl; { wick := l.wick }')), wrong: ['Use', '`oil`, `glow` を、読まずに捨てている'] },
+  { name: '捨てるフィールドの一部だけに印を付ける', change: beforeTotal(torch('Off drops oil')), wrong: ['Use', '`glow` を、読まずに捨てている'] },
+  { name: '捨てるフィールドに印を付ける', change: beforeTotal(torch('Off drops oil, glow')) },
+  { name: '捨てていないフィールドに印を付ける', change: beforeTotal(torch('Off drops oil, glow, wick')), wrong: ['Use', '`wick` は、黙って捨てていない'] },
   { name: '画面が使ったキーは、同じキーの操作に渡らない', change: swap('Look', '@[export game_hear]', `${received('Ui.onMove id (Ui.text "a" 9 default)', 'heard.act == some .left && heard.rest.walk == .zero && heard.rest.undo')}
 
 ${received('Ui.text "a" 9 default', 'heard.act.isNone && heard.rest.walk == Dir.left.vec && heard.rest.undo')}\n\n@[export game_hear]`) },
@@ -420,7 +420,7 @@ ${received('Ui.text "a" 9 default', 'heard.act.isNone && heard.rest.walk == Dir.
   { name: '楽譜の無い音', change: humming('c4 - . h4'), wrong: ['Look', '1行目の8文字目'] },
   { name: '長さの違う小節', change: humming('c4 - .'), wrong: ['Look', '1小節は4個で書く'] },
   { name: '伸ばす音の無い楽譜', change: humming('c4 . - e4'), wrong: ['Look', '伸ばす音が無い'] },
-  { name: 'つまみの表示名が無い', change: swap('Tuning', '  /-- 広さ -/\n', ''), wrong: ['Tuning', 'Game.Tuning.width'] },
+  { name: '調整値の表示名が無い', change: swap('Tuning', '  /-- 広さ -/\n', ''), wrong: ['Tuning', 'Game.Tuning.width'] },
   { name: 'モデルに加えた型の表示名が無い', before: beforeTotal('structure Plain where\n  one : Nat := 1\nderiving Repr'), change: swap('World', 'where\n', 'where\n  /-- 札 -/\n  plain : Plain := {}\n'), wrong: ['Use', 'Game.Plain'] },
 ];
 
@@ -443,7 +443,7 @@ async function swapped(home) {
     write(dir, now); const r = await compiler.build(); if (!r.ok) throw new Error(found(r));
     code = r.wasm ? { whole: r.wasm, patches: [] } : r.patch ? { ...code, patches: [...code.patches, r.patch] } : code;
     if (live.state) {
-      const was = play(live); if (await live.load(code, read, r.fingerprint, r.model.knobs.map(k => k.hi + 1)).then(() => true, () => false)) throw new Error('つまみが範囲の外なのに読み込めた');
+      const was = play(live); if (await live.load(code, read, r.fingerprint, r.model.knobs.map(k => k.hi + 1)).then(() => true, () => false)) throw new Error('調整値が範囲の外なのに読み込めた');
       if (play(live) !== was) throw new Error('読み込みに失敗すると、元の動きに戻らない');
     }
     await take(live, code, r); return r;
@@ -520,12 +520,12 @@ async function started(home) {
 }
 
 async function named(home) {
-  const files = fixture(2), dir = path.join(home, 'named'), compiler = new Compiler(dir, { settlesLater: true }), label = '  /-- 足した欄 -/\n';
+  const files = fixture(2), dir = path.join(home, 'named'), compiler = new Compiler(dir, { settlesLater: true }), label = '  /-- 足したフィールド -/\n';
   const kinds = {
-    '構造体の欄': (now, label) => swap('Ward1', '  /-- 命 -/', `${label}  more : Nat := 0\n  /-- 命 -/`)(now),
-    '性質の欄': (now, label) => both(swap('Use', 'def useSeven', `/-- 濡れる -/\ntrait Wet where\n${label}  drops : Nat\n\n/-- 布 -/\nstructure Cloth has Wet\n\nderiving instance Repr for Cloth\n\ndef useSeven`),
+    '構造体のフィールド': (now, label) => swap('Ward1', '  /-- 命 -/', `${label}  more : Nat := 0\n  /-- 命 -/`)(now),
+    '性質のフィールド': (now, label) => both(swap('Use', 'def useSeven', `/-- 濡れる -/\ntrait Wet where\n${label}  drops : Nat\n\n/-- 布 -/\nstructure Cloth has Wet\n\nderiving instance Repr for Cloth\n\ndef useSeven`),
       swap('World', 'where\n', 'where\n  /-- 布 -/\n  cloth : Cloth := { drops := 1 }\n'))(now),
-    '2つの親から継ぐ欄': (now, label) => both(swap('Use', 'def useSeven', `/-- 甲 -/\nstructure A where\n  /-- 1 -/\n  one : Nat := 1\nderiving Repr\n\n/-- 乙 -/\nstructure B extends A\nderiving Repr\n\n/-- 丙 -/\nstructure C extends A where\n${label}  two : Nat := 2\nderiving Repr\n\n/-- 丁 -/\nstructure D extends B, C\nderiving Repr\n\ndef useSeven`),
+    '2つの親から継ぐフィールド': (now, label) => both(swap('Use', 'def useSeven', `/-- 甲 -/\nstructure A where\n  /-- 1 -/\n  one : Nat := 1\nderiving Repr\n\n/-- 乙 -/\nstructure B extends A\nderiving Repr\n\n/-- 丙 -/\nstructure C extends A where\n${label}  two : Nat := 2\nderiving Repr\n\n/-- 丁 -/\nstructure D extends B, C\nderiving Repr\n\ndef useSeven`),
       swap('World', 'where\n', 'where\n  /-- 丁 -/\n  d : D := {}\n'))(now),
   };
   try {

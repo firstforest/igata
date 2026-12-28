@@ -55,8 +55,8 @@ private partial def shapeOf (t : Term) : CommandElabM Shape := do
   | _ => throwErrorAt t "action の結果で Self を書けるのは、`Self`、`Option Self`、`Self × 型` の形だけ"
 
 elab "fieldOf% " f:ident : term => do
-  let .forallE _ _ t _ := (← getConstInfo (← resolveGlobalConstNoOverload f)).type | throwError "性質の欄ではない"
-  if t.hasLooseBVars then throwError "性質の欄の型は、ほかの欄の値で変わってはいけない"
+  let .forallE _ _ t _ := (← getConstInfo (← resolveGlobalConstNoOverload f)).type | throwError "性質のフィールドではない"
+  if t.hasLooseBVars then throwError "性質のフィールドの型は、ほかのフィールドの値で変わってはいけない"
   return t
 
 elab "actionOf% " f:ident α:term:max : term => do
@@ -70,7 +70,7 @@ def fieldBinder (f : TSyntax ``modelField) : CommandElabM (TSyntax ``structSimpl
   match f with
   | `(modelField| $[$d:docComment]? $n:ident : $t:term) => `(structSimpleBinder| $[$d:docComment]? $n:ident : $t)
   | `(modelField| $[$d:docComment]? $n:ident : $t:term := $v:term) => `(structSimpleBinder| $[$d:docComment]? $n:ident : $t := $v)
-  | _ => throwErrorAt f "欄は「名前 : 型」の形で書く"
+  | _ => throwErrorAt f "フィールドは「名前 : 型」の形で書く"
 
 elab_rules : command
   | `($[$doc:docComment]? trait $t:ident where $items:traitItem*) => do
@@ -85,7 +85,7 @@ elab_rules : command
     let binders ← fields.mapM fieldBinder
     elabCommand (← `(namespace $t))
     let mut members ← fields.mapM fun f => do
-      let `(modelField| $[$d:docComment]? $n:ident : $ty:term $[:= $_]?) := f | throwErrorAt f "欄は「名前 : 型」の形で書く"
+      let `(modelField| $[$d:docComment]? $n:ident : $ty:term $[:= $_]?) := f | throwErrorAt f "フィールドは「名前 : 型」の形で書く"
       `(structSimpleBinder| $[$d:docComment]? $n:ident : $α → $ty)
     let mut actions : Array Action := #[]
     try

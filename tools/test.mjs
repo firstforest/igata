@@ -37,13 +37,13 @@ export async function test(p, { replay, seed, plays, ticks, log = console.log })
 
   if (replay) {
     s.open(replay); while (!s.live) { const broken = stepAndFindBroken(); if (broken) { tell(broken, at); return false; } }
-    log(`✓ 記録の${s.tick}ステップで、決まりは破れませんでした`); return true;
+    log(`✓ 記録の${s.tick}ステップで、条件はすべて成り立ちました`); return true;
   }
 
   let count = 0;
   for (; !crashed; count++) {
     const r = attempt(() => rt.string(s.game.scenario(count))); if (!r) break;
-    if (crashed) { bad++; log(`✗ ${count + 1}番目の筋書き\n    ${r.replace('\t', ': ')}`); break; }
+    if (crashed) { bad++; log(`✗ ${count + 1}番目のテストシナリオ\n    ${r.replace('\t', ': ')}`); break; }
     const [mark, name, tick, ...how] = r.split('\t');
     if (mark === 'ok') log(`✓ ${name}`); else { bad++; log(`✗ ${name}\n    ${tick}ステップ目: ${how.join(' ')}`); }
   }
@@ -60,15 +60,15 @@ export async function test(p, { replay, seed, plays, ticks, log = console.log })
     }
     if (!crashed && s.saves) {
       const left = s.toSave(); s.fresh(seed + k, left);
-      if (s.toSave() !== left) { bad++; log(`✗ 残した物を読み直すと、同じ物になる\n    種 ${seed + k}: ${left} が ${s.toSave()} になった`); break; }
+      if (s.toSave() !== left) { bad++; log(`✗ セーブデータを読み直しても同じ値になる\n    シード ${seed + k}: ${left} が ${s.toSave()} になった`); break; }
     }
   }
   const dir = inGame(p.game, 'replays');
   for (const { broken, tick, record } of first.values()) {
     bad++; tell(broken, tick); fs.mkdirSync(dir, { recursive: true });
-    const file = path.join(dir, `broken-${record.seed}.json`); fs.writeFileSync(file, JSON.stringify(record)); log(`    直したら: mise igata test ${inRoot(file)}`);
+    const file = path.join(dir, `broken-${record.seed}.json`); fs.writeFileSync(file, JSON.stringify(record)); log(`    修正後の確認: mise igata test ${inRoot(file)}`);
   }
-  if (!first.size && total) log(`✓ でたらめな操作で${plays}回、計${total}ステップ遊んでも、決まりは破れませんでした`);
-  log(bad ? `${bad}個、破れました${crashed ? '。途中で失敗したので、残りは確かめていません' : ''}` : `筋書き${count}個と、決まりを確かめました`);
+  if (!first.size && total) log(`✓ ランダムな操作で${plays}回、計${total}ステップ遊んでも、条件はすべて成り立ちました`);
+  log(bad ? `${bad}個、失敗しました${crashed ? '。途中で失敗したので、残りは確認していません' : ''}` : `テストシナリオ${count}個と、常に成り立つべき条件を確認しました`);
   return !bad;
 }

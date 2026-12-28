@@ -105,11 +105,11 @@ export const verbs = `  wait N            Nステップ進める(60で1秒)
   rightclick 横,縦  右ボタンで押す
   move 横,縦        押さずにマウスを動かす
   drag 横,縦 横,縦   押したまま動かして離す
-  set 相手 値        つまみなどに値を入れる
+  set 相手 値        調整値などを入力する
   load 記録.json     記録を開く。続けて set #seek N で、その時点へ飛ぶ
   open 場所          ほかの画面を開く。/model.html はモデルの図、/model.html?since=main は変更前との差分
-  shot [名前]        いまの画面を撮る。--size より長いページは全部入る
-  film 枚数 間隔     間隔のステップごとに続けて撮る`;
+  shot [名前]        現在の画面を撮影する。--size より長いページは全体が入る
+  film 枚数 間隔     指定した間隔(ステップ数)で続けて撮影する`;
 
 export async function drive({ exe, url, script, out, size: [width, height], log = console.log }) {
   const steps = script.split(/[;\n]/).map(s => s.trim()).filter(Boolean);
