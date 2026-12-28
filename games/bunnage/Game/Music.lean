@@ -1,8 +1,11 @@
 import Game.World
+import Game.Tuning
 namespace Game
 open Igata Sound
 
-def shamisen (loud : Float) : Instrument := fun hz sec => slide .triangle (hz * 1.03) hz (sec + 0.12) loud ++ tone .square hz 0.05 (loud * 0.35)
+def plucked (hz sec loud : Float) : Sound :=
+  [{ wave := .triangle, pitch := [(0, hz * 1.03), (0.03, hz), (sec, hz)], volume := [(0, 0), (0.004, loud), (sec, 0)] }]
+def shamisen (loud : Float) : Instrument := fun hz sec => plucked hz (sec + 0.12) loud ++ tone .square hz 0.05 (loud * 0.35)
 def horn (loud : Float) : Instrument := fun hz sec => held .square hz sec loud ++ held .triangle (hz * 2) sec (loud * 0.6)
 def growl (loud : Float) : Instrument := fun hz sec => held .saw hz sec loud
 def flute (loud : Float) : Instrument := fun hz sec => held .sine hz sec loud ++ held .triangle (hz * 2) sec (loud * 0.25)
