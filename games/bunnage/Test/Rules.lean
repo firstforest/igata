@@ -625,7 +625,7 @@ def scenarios : Array Scenario := #[
         for combo in [none, some Combo.bomb, some (.whirl 0), some .bounce, some .twin] do
           let flying := (rock.lift .button (levelOf 2) light).throw combo home ⟨10, 0⟩ ⟨60, by decide⟩
           let left := match (sight.soar flying).body with | .flying f => some f.health.now.val | _ => none
-          expect left = some (Thing.rock.toughness.val - Species.orc.weight) },
+          expect left = some (Thing.rock.toughness.val - 2 * Species.orc.weight) },
   { name := "減った耐久は、落ちても戻らない"
     start := field #[thing .pebble 20 0, foe .slime 120 0]
     script := do
@@ -634,7 +634,17 @@ def scenarios : Array Scenario := #[
       release
       waitFor "落ちる" 60 fun _ cues => cues.any (· matches .thud _)
       let left := (← battle).bodies.filterMap fun | .lying l => some l.health.now.val | _ => none
-      expect left = #[2] },
+      expect left = #[1] },
+  { name := "自分のレベルより軽い敵に当てた物は、傷みが半分になる"
+    start := field #[foe .orc 40 0]
+    script := do
+      let b ← battle
+      let boulder := Body.Lying.grow home .boulder .loose
+      if light : Thing.boulder.weight ≤ (levelOf 4).val then
+        let flying := (boulder.lift .button (levelOf 4) light).throw none home ⟨10, 0⟩ ⟨60, by decide⟩
+        let wearBy (level : Level) := (b.ground.around 200 home).map (flying.wearOn level)
+        expect wearBy (levelOf 3) = #[2 * Species.orc.weight]
+        expect wearBy (levelOf 4) = #[Species.orc.weight] },
   { name := "投げて折れた枝は、元の所にまた生える"
     start := field (branchAt 24 ++ twoOrcs)
     script := do

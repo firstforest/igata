@@ -111,11 +111,11 @@ def Sight.prowl (s : @& Sight names) (r : Ref names) (p : Body.Prowling names) :
   let pos := if p.species.flies then stayingOut p.species.radius p.pos after else s.ground.clear p.species.radius p.pos after
   { body := .prowling (p.walk (s.think r p) pos), stomp, flame }
 
-def Body.Flying.wearOn (f : Body.Flying names) (s : Stander names) : Nat :=
+def Body.Flying.wearOn (f : Body.Flying names) (thrower : Level) (s : Stander names) : Nat :=
   match f.flight, f.kind with
   | .blown, _ => 1
   | _, .foe _ => match f.route with | .bounces => s.weight | .straight | .rolls | .returns | .circles => 2 * s.weight
-  | _, .thing _ => s.weight
+  | _, .thing _ => if s.weight < thrower.val then s.weight else 2 * s.weight
 
 def Kind.sweep : Kind → Float
   | .thing .tree => 64
@@ -152,8 +152,8 @@ structure Clash (names : Array Nat) where
   struck : Array (Ref names) := #[]
   wear : Nat := 0
 
-def Body.Flying.clash (f : Body.Flying names) (met : Array (Stander names)) : Clash names :=
-  met.foldl (init := {}) fun c s => if c.wear < f.health.now.val then { struck := c.struck.push s.body, wear := c.wear + f.wearOn s } else c
+def Body.Flying.clash (f : Body.Flying names) (thrower : Level) (met : Array (Stander names)) : Clash names :=
+  met.foldl (init := {}) fun c s => if c.wear < f.health.now.val then { struck := c.struck.push s.body, wear := c.wear + f.wearOn thrower s } else c
 
 def Hero.handOver (h : Hero) (kind : Kind) (p : Vec2) : Vec2 :=
   let room := h.level.radius + kind.radius + 1
@@ -228,17 +228,17 @@ def Sight.soar (s : @& Sight names) (f : Body.Flying names) : Moved names :=
     { onward f.speed {} (struck || blocked) with
       landed := if struck then #[(.hero, { power := f.weight, push := .of (f.speed.unit * (4 : Float)) })] else #[] }
   | .blown =>
-    let clash := f.clash met
+    let clash := f.clash s.hero.level met
     { onward f.speed clash blocked with landed := clash.struck.map fun r => (Target.body r, f.blow f.speed) }
   | .thrown =>
     let push := if isCliffAt ahead then cliffPush f.pos f.speed else pos - ahead
     let stuck := blocked || Vec2.dist pos f.pos < f.speed.len * 0.5
     let (clash, stops) := match f.route with
-      | .straight => (f.clash met, blocked)
-      | .rolls => (f.clash met, stuck)
-      | .returns => (f.clash met, stuck || f.caughtBy s.hero)
-      | .bounces => (f.clash (met.extract 0 1), false)
-      | .circles => (f.clash met, false)
+      | .straight => (f.clash s.hero.level met, blocked)
+      | .rolls => (f.clash s.hero.level met, stuck)
+      | .returns => (f.clash s.hero.level met, stuck || f.caughtBy s.hero)
+      | .bounces => (f.clash s.hero.level (met.extract 0 1), false)
+      | .circles => (f.clash s.hero.level met, false)
     let steered := s.steer f pos push clash.struck
     let moved := onward (steered.getD f.speed) clash (stops || steered.isNone)
     let burst : Option Blast := if (f.combo matches some .bomb) && f.kind ≠ .thing .barrel && !clash.struck.isEmpty then some { pos, reach := 80, power := 16 } else none
