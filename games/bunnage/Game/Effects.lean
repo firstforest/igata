@@ -57,6 +57,8 @@ def Cue.swing : Cue → Array Nat | .throw weight _ => #[weight] | _ => #[]
 def Cue.quake : Cue → Array Float | .blast _ => #[9] | .stomp _ => #[6] | .thud _ => #[1.5] | .wreck wrecks => #[min 6 (0.6 * wrecks.size.fastFloat)] | .hurt => #[3] | _ => #[]
 def Cue.growth : Cue → Array Level | .levelUp level => #[level] | _ => #[]
 
+def strongest (count : Nat) (blows : Array Blowed) : Array Blowed := (blows.qsort fun a b => a.power > b.power).extract 0 count
+
 def Effects.next (e : Effects) (after : @& Phase) (cues : @& Array Cue) : Effects :=
   match after.battle? with
   | none => {}
@@ -66,7 +68,7 @@ def Effects.next (e : Effects) (after : @& Phase) (cues : @& Array Cue) : Effect
       { stood := b.hero.pos, walking := Vec2.dist b.hero.pos e.stood > 0.5
         flash := e.flash.next (cues.flatMap Cue.blows |>.map (·.name))
         stuck := e.stuck.next (cues.flatMap Cue.stuck)
-        pops := e.pops.next (atMost := 40) (cues.flatMap Cue.blows)
+        pops := e.pops.next (strongest 6 (cues.flatMap Cue.blows))
         wrecks := e.wrecks.next (cues.flatMap Cue.wrecks)
         dust := e.dust.next (atMost := 24) (cues.flatMap Cue.dust)
         rings := e.rings.next (cues.flatMap Cue.rings)

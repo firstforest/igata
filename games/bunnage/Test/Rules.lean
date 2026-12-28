@@ -360,6 +360,14 @@ def scenarios : Array Scenario := #[
           | _ => all
         if !past.isEmpty then expect fresh.isEmpty
         before := b.names },
+  { name := "場所がすべて見えていても、群れは来る"
+    start :=
+      let hero := Hero.atLevel (levelOf 2) (land.tiles.center { x := ⟨42, by decide⟩, y := ⟨11, by decide⟩ })
+      let battle := Battle.with hero #[] .surging
+      { field with phase := .playing (Phase.Title.boot.begin { battle with eye := { battle.eye with zoom := 0.4 } }) }
+    script := do
+      wait 1
+      expect hordeOf (← battle) > 0 },
   { name := "倒した数は、吹き飛んでいる間も数える"
     start := field #[thing .pebble 20 0, foe .slime 120 0]
     script := do

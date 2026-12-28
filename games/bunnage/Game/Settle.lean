@@ -72,20 +72,24 @@ def crowding (hero : Hero) (region : Region) : Nat :=
   let most := horde.nat * (hero.level.val + 1) / (topLevel + 1)
   if region = .nest then most / 2 else most
 
-def outskirtsFrom (level : Level) : Array Float := #[0, 180, 360].map (level.outskirts + ·)
+def Battle.burrows (b : Battle) (region : Region) : Array Vec2 :=
+  let all := region.spots.map land.tiles.center
+  let hidden := all.filter b.unseen
+  let near := hidden.filter fun p => Vec2.dist p b.hero.pos < b.hero.level.outskirts + 400
+  if !near.isEmpty then near else if !hidden.isEmpty then hidden else all.filter fun p => Vec2.dist p b.hero.pos > 260
 
 /-- 押し寄せる -/
 stage surge (b : @& Battle) (s : @& Scene b.names) (toll : @& Toll b.names) : Surge :=
   let region := regionAt s.hero.pos
   let present := (toll.bodies.kept.filterMap fun | .prowling p => if p.origin.isHorde && regionAt p.pos = region then some () else none | _ => none).size
   if b.tide matches .still || b.clock % 8 ≠ 0 || present ≥ crowding s.hero region then { plants := #[] } else
-    let way := Vec2.polar 1 ((b.clock / 8).fastFloat * 2.4)
-    let center := s.hero.pos + way * ((outskirtsFrom s.hero.level).find? (fun far => b.unseen (s.hero.pos + way * far))).getD s.hero.level.outskirts
-    { plants := (Array.range 8).filterMap fun k =>
+    let burrows := b.burrows region
+    let burrow := burrows[b.clock / 8 * 977 % burrows.size]?
+    { plants := burrow.toArray.flatMap fun center => (Array.range 8).filterMap fun k =>
         let species := region.throng (b.nextName + k)
         let spot := center + Vec2.polar (26 * k.fastFloat.sqrt) (k.fastFloat * 2.4)
         let pos := stayingOut species.radius spot spot
-        if b.unseen pos && !isCliffAt pos && regionAt pos = region then some { pos, kind := .foe species, origin := .horde } else none }
+        if (b.unseen pos == b.unseen center) && !isCliffAt pos && regionAt pos = region then some { pos, kind := .foe species, origin := .horde } else none }
 
 /-- 入れ替わる -/
 stage turnOver (b : @& Battle) (h : @& Handled b.names) (s : @& Scene b.names) (toll : Toll b.names) (surge : Surge) : Settled :=

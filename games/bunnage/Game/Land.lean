@@ -151,6 +151,9 @@ def Spot.region (s : Spot) : Region :=
 
 def regionAt (p : Vec2) : Region := Spot.region (land.tiles.under p)
 
+def openSpots : Array Spot := Spot.all.toArray.filter fun (s : Spot) => !land.tiles[s].isCliff
+def Region.spots (r : Region) : Array Spot := openSpots.filter (Spot.region · = r)
+
 def Region.throng (r : Region) (n : Nat) : Species :=
   let k := n % 20
   match r with
