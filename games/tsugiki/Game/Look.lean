@@ -70,10 +70,11 @@ def drawFruit (p : Vec2) : Draw Unit := do
   segment (p + ⟨0, -8⟩) (p + ⟨4, -15⟩) 3 leaf
 
 /-- 画面の外にある物の向き -/
-def drawPointer (eye : Camera) (goal : Vec2) (color : Color) : Draw Unit := do
-  unless eye.sees goal (-10) do
-    let dir := (goal - eye.focus).unit
-    polygon 3 (⟨402, 270⟩ + ⟨dir.x * 370, dir.y * 240⟩) 12 color dir.angle
+def drawPointer (hero goal : Vec2) (color : Color) : Draw Unit := do
+  let place := (eyeOn hero).toScreen goal
+  unless 0 < place.x && place.x < canopyEdge && 0 < place.y && place.y < screenH do
+    let dir := (goal - hero).unit
+    polygon 3 (⟨canopyEdge / 2, 270⟩ + ⟨dir.x * 370, dir.y * 240⟩) 12 color dir.angle
 
 def drawBattle (b : Battle) (fx : Effects) : Draw Unit := do
   let hero := b.hero.pos
@@ -98,8 +99,8 @@ def drawBattle (b : Battle) (fx : Effects) : Draw Unit := do
       circle l.pos (24 + 4 * (b.clock.fastFloat * 0.12).sin) (bloomed.fade 0.4)
       drawPart l.part l.pos 15 panel paper
     for (p, age) in fx.pops do drawPop p age
-  for f in b.props.fruits do drawPointer eye f.pos fruitRed
-  for l in b.props.loots do drawPointer eye l.pos bloomed
+  for f in b.props.fruits do drawPointer hero f.pos fruitRed
+  for l in b.props.loots do drawPointer hero l.pos bloomed
 
 def bloomIn : Motion := Change.grow 1.7 1 ++ .fade 0 1 |>.over 10 .slowDown
 

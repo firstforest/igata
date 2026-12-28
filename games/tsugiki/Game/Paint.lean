@@ -55,8 +55,10 @@ def drawSprig (sap : Sap) (at_ stem : Vec2) (span : Float) : Sprig n → Draw Un
     drawSprig (sap.below p) (at_ + ⟨32, span / 4⟩) at_ (span / 2) r
     drawPart p at_ 10 bloomed ink
 
+def canopyEdge : Float := 804
+
 def drawCanopy (c : Canopy) : Draw Unit := do
-  rect ⟨804, 0⟩ ⟨156, 540⟩ (ink.fade 0.55)
+  rect ⟨canopyEdge, 0⟩ ⟨screenW - canopyEdge, screenH⟩ (ink.fade 0.55)
   let root : Vec2 := ⟨820, 270⟩
   let span := 170
   drawSprig .root (root + ⟨26, -span⟩) root span c.left

@@ -48,9 +48,9 @@ system blades in strike reads clock, hero, arsenal, foesBeforeMove := do
 
 /-- 体当たり -/
 system bump in strike reads hero, bumpPower, foes, foesBeforeMove := do
-  for foe in foesBeforeMove.within 40 hero.pos do
-    if Vec2.dist (foesBeforeMove.pos foe) hero.pos < (foes.get foe).body.radius + 9 then
-      hit .hero { power := bumpPower }
+  let touching := foesBeforeMove.foldNear hero.pos 40 false fun found foe place =>
+    found || Vec2.dist place hero.pos < (foes.get foe).body.radius + 9
+  if touching then hit .hero { power := bumpPower }
 
 /-- 雷 -/
 system thunder in strike reads thunderPath, arsenal := do

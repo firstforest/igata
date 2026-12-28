@@ -67,10 +67,24 @@ def scenarios : Array Scenario := #[
       expect (← battle).canopy.flowers = 1
       expect (← battle).canopy.arsenal.power = 1 },
   { name := "経験値は、待っている枝で山分けになる"
-    start := arena (treeOf (one .power .xp) (one .shot .xp)) (props := { gems := #[gemAt .zero 19] })
+    start := arena (treeOf (one .power .xp) (one .shot .xp)) (props := { gems := #[gemAt .zero 10, gemAt ⟨200, 0⟩ 10] })
     script := do
       wait 1
-      expect (← battle).canopy.flowers = 1 },
+      expect (← battle).canopy.flowers = 0
+      hold [.walk .right] 90
+      expect (← battle).canopy.flowers = 2 },
+  { name := "実りは、1粒ずつ拾っても効く"
+    start := arena (treeOf (.graft ⟨.harvest, .still⟩ (.graft ⟨.power, .xp⟩ .bud .bud) .bud))
+      (props := { gems := (Array.range 27).map fun i => gemAt ⟨200 + 60 * i.fastFloat, 0⟩ 1 })
+    script := do
+      waitFor "実りが咲く" 200 blooming
+      hold [.walk .right] 900
+      expect (← battle).canopy.arsenal.power = 1 },
+  { name := "何体に触れられても、傷は1体分"
+    start := arena (treeOf .bud) (.replicate 6 (.spawn ⟨5, 0⟩ .grunt 1000))
+    script := do
+      wait 2
+      expect (← battle).hero.health.now.val = 9 },
   { name := "親が咲くまで、子の条件は進まない"
     start := arena (treeOf (.graft ⟨.power, .fruit⟩ (.graft ⟨.shot, .still⟩ .bud .bud) .bud))
     script := do

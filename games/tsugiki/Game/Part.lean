@@ -86,7 +86,7 @@ def emblem : Need → String
   | .xp => "経" | .kills => "倒" | .unhurt => "無" | .fruit => "果" | .still => "止"
 
 def base : Need → (depth : Nat) → Nat
-  | .xp, 0 => 10 | .xp, 1 => 40 | .xp, 2 => 160 | .xp, _ => 600
+  | .xp, 0 => 20 | .xp, 1 => 80 | .xp, 2 => 320 | .xp, _ => 1200
   | .kills, 0 => 15 | .kills, 1 => 60 | .kills, 2 => 220 | .kills, _ => 700
   | .unhurt, 0 => 480 | .unhurt, 1 => 840 | .unhurt, 2 => 1320 | .unhurt, _ => 2100
   | .fruit, 0 => 1 | .fruit, 1 => 2 | .fruit, 2 => 4 | .fruit, _ => 6

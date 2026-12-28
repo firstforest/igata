@@ -36,7 +36,7 @@ stage glean (s : @& Scene names) (toll : @& Toll names) : Gleaned :=
   let hurt := toll.hero.all fun h => h.health.now.val < s.hero.health.now.val
   let raw := gained.foldl (init := 0) fun n g => n + g.worth.val
   { gems, fruits, loots, found := taken.map (·.part)
-    deeds := { xp := raw * (2 + s.arsenal.harvest) / 2, kills := fallen.size, fruits := eaten.size, hurt, still := s.still } }
+    deeds := { xp := raw * (2 + s.arsenal.harvest), kills := fallen.size, fruits := eaten.size, hurt, still := s.still } }
 
 /-- 育つ -/
 stage flourish (s : @& Scene names) (gleaned : @& Gleaned) : Growth :=
@@ -60,7 +60,7 @@ def randomFoe (clock : Nat) (hero : Vec2) : Rand Enemy.Alive := do
   return .spawn pos body (toughness clock body.stamina)
 
 def carrier (clock : Nat) (hero : Vec2) : Rand Enemy.Alive :=
-  return .carry (← around hero 480 520) (← Part.draw) (toughness clock 14)
+  return .carry (← around hero 480 520) (← Part.draw) (toughness (clock / 2) 12)
 
 def spawning (clock alive : Nat) : Nat :=
   if clock % (max 1 spawnEvery.nat) = 0 then min (maxFoes.nat - alive) (spawnCount.nat + clock / (max 1 swarmEvery.nat)) else 0
