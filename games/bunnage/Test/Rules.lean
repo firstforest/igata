@@ -310,6 +310,21 @@ def scenarios : Array Scenario := #[
       hold [.grab] 1
       waitFor "砕ける" 30 fun _ cues => broke (.thing .pebble) cues
       expect (← lying).isEmpty },
+  { name := "塔は、敵に当たらなくても2回投げると崩れる"
+    start := field #[thing .tower 70 0] (levelOf 5)
+    script := do
+      hold [.walk .right] 1
+      press
+      press
+      waitFor "落ちる" 60 fun _ cues => cues.any (· matches .thud _)
+      expect (← lying) = #[Thing.tower]
+      for _ in [0:120] do
+        unless ← holding do
+          hold [.walk .right] 1
+          press
+      expect (← holding)
+      press
+      waitFor "崩れる" 60 fun _ cues => broke (.thing .tower) cues },
   { name := "減った耐久は、落ちても戻らない"
     start := field #[thing .pebble 20 0, foe .slime 120 0]
     script := do

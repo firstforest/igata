@@ -144,8 +144,7 @@ def Body.Flying.settle (f : Body.Flying names) : Moved names :=
     | .kicked, _ => 0
     | .blown, _ => f.health.now.val
     | .thrown, .foe _ => powerOf f.weight / 4
-    | .thrown, .thing .hut => Thing.hut.toughness.val
-    | .thrown, .thing _ => 1
+    | .thrown, .thing t => t.landingWear
   f.crash f.pos (f.land pain).any
 
 /-- 当たった分 -/
