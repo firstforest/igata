@@ -11,3 +11,4 @@
 | `Hand.lean` | 掴むと投げる |
 | `Stage.lean` | 1ステップの中で受け渡す物 |
 | `Move.lean`、`Strike.lean`、`Settle.lean` | 動く、当てる、受けて、群れと入れ替わる |
+| `Music.lean` | 曲 |
