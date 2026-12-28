@@ -282,6 +282,31 @@ def scenarios : Array Scenario := #[
       wait 45
       let hurt := (← battle).bodies.filterMap fun | .prowling p => if p.species = .orc then some (decide (p.health.now ≠ p.health.max)) else none | _ => none
       expect hurt = #[true, true] },
+  { name := "投げたスライムは、崖で跳ね返る"
+    start := fieldOf { cornered with facing := ⟨1, 0⟩ } #[{ kind := .foe .slime, pos := cornered.pos - ⟨40, 0⟩ }]
+    script := do
+      grip
+      hold [.walk .right, .grab] 1
+      release
+      wait 24
+      expect (← battle).bodies.any fun | .flying f => f.speed.x < 0 | _ => false },
+  { name := "崖に当てた岩は、すぐ止まって拾える"
+    start := fieldOf cornered #[{ kind := .thing .rock, pos := cornered.pos - ⟨45, 0⟩ }]
+    script := do
+      grip
+      hold [.walk .right, .grab] 1
+      release
+      wait 12
+      expect (← lying) = #[Thing.rock] },
+  { name := "弾んだスライムは、崖の向こうの敵を狙わない"
+    start := fieldOf cornered #[{ kind := .foe .slime, pos := cornered.pos - ⟨45, 0⟩ }]
+    script := do
+      let b ← battle
+      let sight : Sight b.names := { clock := 0, hero := b.hero, bodies := b.bodies, ground := b.ground }
+      let some g := b.bodies.foldRef none fun found _ body => found <|> (body.tryHold b.hero.level .button) | throw "掴めない"
+      let flying := g.launch b.hero ⟨1, 0⟩
+      expect sight.clearWay flying cornered.pos (cornered.pos - ⟨90, 0⟩)
+      expect !sight.clearWay flying cornered.pos (cornered.pos + ⟨120, 0⟩) },
   { name := "岩は、落ちたあとも転がって先の敵に当たる"
     start := field #[thing .rock 34 0, foe .orc 470 0] (levelOf 2)
     script := do
