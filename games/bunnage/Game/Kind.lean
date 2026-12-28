@@ -95,6 +95,7 @@ def weight : Thing → Nat | .pebble | .branch => 1 | .rock | .barrel => 2 | .tr
 def toughness : Thing → Pos | .barrel => 1 | .pebble => 4 | .branch => 6 | .rock => 12 | .hut => 14 | .wall => 16 | .tree => 20 | .tower => 30 | .boulder => 40
 def landingWear : Thing → Nat | .hut => 14 | .tower => 15 | t => t.weight
 def radius : Thing → Float | .pebble => 8 | .branch => 10 | .rock => 18 | .barrel => 16 | .tree => 18 | .boulder => 24 | .hut => 34 | .tower => 27 | .wall => 30
+def tall : Thing → Float | .tree => 54 | .tower => 76 | .hut => 58 | t => t.radius
 def regrowth : Thing → Option Pos | .pebble | .branch => some 480 | .rock => some 900 | .barrel => some 1200 | .tree => some 1800 | .boulder | .hut | .tower | .wall => none
 def blocks : Thing → Bool | .pebble | .branch => false | _ => true
 end Thing
@@ -104,6 +105,7 @@ def route : Kind → Route | .foe s => s.route | .thing t => t.route
 def weight : Kind → Nat | .foe s => s.weight | .thing t => t.weight
 def health : Kind → Pos | .foe s => s.health | .thing t => t.toughness
 def radius : Kind → Float | .foe s => s.radius | .thing t => t.radius
+def tall : Kind → Float | .foe s => s.radius | .thing t => t.tall
 def regrowth : Kind → Option Pos | .foe s => s.regrowth | .thing t => t.regrowth
 def blocks : Kind → Bool | .foe _ => false | .thing t => t.blocks
 end Kind

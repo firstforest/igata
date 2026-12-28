@@ -114,8 +114,6 @@ def drawKind (p : Vec2) (k : Kind) (f : Face := {}) (spin : Float := 0) : Draw U
 
 def Thing.heart : Thing → Vec2 | .tree => ⟨0, -22⟩ | .tower => ⟨0, -20⟩ | _ => .zero
 
-def Thing.tall : Thing → Float | .tree => 54 | .tower => 76 | .hut => 58 | t => t.radius
-def Kind.tall : Kind → Float | .foe s => s.radius | .thing t => t.tall
 
 def Thing.tumbles (t : Thing) : Bool := t matches .branch | .rock | .boulder
 

@@ -110,7 +110,7 @@ def Body.tryHold (level : Level) (trigger : Trigger) : Body names → Option (Bo
 
 def Ground.inReach (ground : @& Ground bodies) (hero : Hero) : Array (Stander bodies) := ground.around (hero.level.radius + arm.val) hero.pos
 def Ground.pointedAt (ground : @& Ground bodies) (hero : Hero) (place : Vec2) : Option (Stander bodies) :=
-  Ground.nearestBy ((ground.inReach hero).filter fun s => Vec2.dist s.pos place < s.radius + 8) place
+  Ground.nearestBy ((ground.inReach hero).filter (·.covers place)) place
 def Ground.graspable (ground : @& Ground bodies) (hero : Hero) : Array (Stander bodies) := (ground.inReach hero).filter (·.weight ≤ hero.level.val)
 def Ground.handiest (ground : @& Ground bodies) (hero : Hero) : Option (Stander bodies) := Ground.nearestBy (ground.graspable hero) hero.pos
 
@@ -131,7 +131,7 @@ def Ground.choose (ground : @& Ground bodies) (hero : Hero) (trigger : Trigger) 
   (pointed.bind (ground.pointedAt hero)).map .body
     <|> (pointed.bind (ground.uprootable hero trigger)).map .wall
     <|> (ground.handiest hero).map .body
-    <|> (ground.uprootable hero trigger ahead).map .wall
+    <|> (if pointed.isNone then ground.uprootable hero trigger ahead else none).map .wall
     <|> (Ground.nearestBy (ground.inReach hero) hero.pos).map .body
 
 def Handled.throw (h : Handled names) (terrain : @& Terrain) (hands : Hands names) (dir : Vec2) : Handled names :=

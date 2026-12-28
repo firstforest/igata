@@ -20,6 +20,9 @@ namespace Stander
 def radius (s : Stander names) : Float := s.kind.radius
 def isFoe (s : Stander names) : Bool := s.kind matches .foe _
 def isBarrel (s : Stander names) : Bool := s.kind matches .thing .barrel
+def covers (s : Stander names) (place : Vec2) : Bool :=
+  let onBody := (place.x - s.pos.x).abs < s.radius && s.pos.y - s.kind.tall < place.y && place.y ≤ s.pos.y
+  Vec2.dist s.pos place < s.radius + 8 || onBody
 def feels (s : Stander names) : Bool := s.isFoe || s.isBarrel
 end Stander
 

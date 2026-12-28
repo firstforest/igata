@@ -652,6 +652,22 @@ def scenarios : Array Scenario := #[
     script := do
       hold [.click] 3 (pointing := (← battle).camera.toScreen ⟨30 * land.tiles.tileSize + 10, cornered.pos.y⟩)
       expect (Battle.held (← battle)).map (·.cargo.kind) = #[Kind.thing .wall] },
+  { name := "遠くをクリックしても、向いている壁は抜かない"
+    start := atWall (levelOf 5)
+    script := do
+      hold [.walk .right] 1
+      hold [.click] 3 (pointing := (← battle).camera.toScreen (cornered.pos + ⟨300, 0⟩))
+      expect !(← holding) },
+  { name := "壁の手前に立つ塔の、上の方をクリックすると、塔を掴む"
+    start :=
+      let below : Vec2 := land.tiles.center { x := ⟨20, by decide⟩, y := ⟨1, by decide⟩ } + ⟨0, 72⟩
+      { field with phase := .playing (Phase.Title.boot.begin (.with (.atLevel (levelOf 5) (below + ⟨60, 0⟩)) #[{ kind := .thing .tower, pos := below }])) }
+    script := do
+      let b ← battle
+      let top := (b.bodies.filterMap fun | .lying l => some (l.pos - ⟨0, 60⟩) | _ => none)[0]?.getD .zero
+      expect b.terrain.isCliffAt top
+      hold [.click] 3 (pointing := b.camera.toScreen top)
+      expect (Battle.held (← battle)).map (·.cargo.kind) = #[Kind.thing .tower] },
   { name := "地図の縁の壁は、抜けない"
     start := field
     script := do
