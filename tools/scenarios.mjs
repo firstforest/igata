@@ -7,11 +7,15 @@ function withoutComments(text) {
   let out = '', at = 0;
   const take = kind => { kind.lastIndex = at; const [token] = kind.exec(text); at += token.length; return token; };
   const comment = () => { for (let depth = 1; depth && at < text.length;) { const t = take(tokenInComment); if (t === '/-') depth++; else if (t === '-/') depth--; else if (t === '\n') out += t; } };
+  const afterComment = () => {
+    const [blank, rest] = text.slice(at).match(/^([ \t]*)([^\n]*)/).slice(1), startsLine = /(^|\n)[ \t]*$/;
+    if (startsLine.test(out) && (topLevel.test(rest) || setting.test(rest))) { out = out.replace(startsLine, '$1'); at += blank.length; } else out += ' ';
+  };
   const interpolation = () => { while (at < text.length) { const t = take(tokenInInterpolation); out += t; if (t === '"') return; if (t === '{') code(true); } };
   const code = nested => {
     for (let braces = 0; at < text.length;) {
       const t = take(tokenInCode);
-      if (t === '/-') { const topLevel = /(^|\n)$/.test(out); comment(); if (!topLevel) out += ' '; else while (/[ \t]/.test(text[at] ?? '')) at++; continue; }
+      if (t === '/-') { comment(); afterComment(); continue; }
       if (t.startsWith('--')) continue;
       out += t;
       if (/^[a-z]+!"$/.test(t)) interpolation(); else if (t === '{') braces++; else if (t === '}' && nested && !braces--) return;
