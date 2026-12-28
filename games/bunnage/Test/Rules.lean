@@ -306,6 +306,28 @@ def scenarios : Array Scenario := #[
         wait 1
         bursts := bursts + ((← get).lastCues.filterMap fun | .blast blasts => some blasts.size | _ => none).foldl (· + ·) 0
       expect bursts = 3 },
+  { name := "枝と一緒に投げた大岩は、遠くまで飛び、傷まずに手元へ戻る"
+    start := field #[thing .boulder 50 0, thing .branch (-34) 0] (levelOf 4)
+    script := do
+      hold [.walk .right] 1
+      gripTwo
+      release
+      waitFor "遠くへ行く" 40 fun w _ => w.phase.battle?.any fun b => b.bodies.any fun | .flying f => f.kind = .thing .boulder && Vec2.dist f.pos b.hero.pos > 250 | _ => false
+      waitFor "二つとも落ちる" 90 fun w _ => w.phase.battle?.any fun b => !b.bodies.any (· matches .flying _)
+      expect (← battle).bodies.any fun | .lying l => l.thing = .boulder && l.health.now = l.health.max && Vec2.dist l.pos home < 70 | _ => false },
+  { name := "小石と一緒に投げた塔は、小石の速さで飛ぶ"
+    start := field #[thing .tower 60 0, thing .pebble (-34) 0] (levelOf 5)
+    script := do
+      hold [.walk .right] 1
+      gripTwo
+      release
+      let speeds := (← battle).bodies.filterMap fun | .flying f => some f.speed.len | _ => none
+      expect speeds.size = 2
+      expect speeds.all fun v => (v - launchSpeed 1).abs < 0.01 },
+  { name := "軽い相方を足しても、歩みは遅くならない"
+    start := field
+    script := do
+      for heavy in [3, 4, 5] do expect paceWith (burdenOf heavy 1) = paceWith heavy },
   { name := "枝と一緒に投げた物は、自分のまわりを回って、うしろの敵にも当たる"
     start := field #[thing .rock 34 0, thing .branch (-24) 0, foe .orc (-100) 0] (levelOf 2)
     script := do

@@ -39,12 +39,14 @@ inductive Hands (names : Array Nat)
   /-- 二つ持つ -/
   | two (left right : Grasp names)
 
+def burdenOf (a b : Nat) : Nat := max a b + min a b / 2
+
 namespace Hands
 def take : Hands names → Grasp names → Hands names | .empty, g => .one g | .one a, g => .two a g | .two a b, _ => .two a b
 def within (bodies : @& Crowd names (Body names)) : Hands names :=
   bodies.foldRef .empty fun hands r body => match body.held? with | some held => hands.take { body := r, held } | none => hands
 def load : Hands names → Nat | .empty => 0 | .one g => g.held.load.weight | .two a b => a.held.load.weight + b.held.load.weight
-def burden : Hands names → Nat | .empty => 0 | .one g => g.held.load.weight | .two a b => max a.held.load.weight b.held.load.weight + min a.held.load.weight b.held.load.weight / 2
+def burden : Hands names → Nat | .empty => 0 | .one g => g.held.load.weight | .two a b => burdenOf a.held.load.weight b.held.load.weight
 def trigger : Hands names → Option Trigger | .empty => none | .one g | .two g _ => some g.held.trigger
 end Hands
 

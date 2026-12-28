@@ -110,6 +110,9 @@ def drawKind (p : Vec2) (k : Kind) (f : Face := {}) (spin : Float := 0) : Draw U
 
 def Thing.heart : Thing → Vec2 | .tree => ⟨0, -22⟩ | .tower => ⟨0, -20⟩ | _ => .zero
 
+def Thing.tall : Thing → Float | .tree => 54 | .tower => 76 | .hut => 58 | t => t.radius
+def Kind.tall : Kind → Float | .foe s => s.radius | .thing t => t.tall
+
 def Health.cracks (h : Health) : Nat := if h.now = h.max then 0 else if h.share > 0.7 then 1 else if h.share > 0.4 then 2 else 3
 
 def drawCracks (p : Vec2) (t : Thing) (h : Health) (spin : Float := 0) : Draw Unit := do
@@ -167,6 +170,11 @@ def shareOf (h : Health) (p : Vec2) (width : Float) : Draw Unit := if h.now ≠ 
 
 def Thing.lastThrow (t : Thing) (h : Health) : Bool := h.now.val ≤ t.landingWear
 
+def Body.Held.lastThrow (h : Body.Held names) (route : Route) : Bool :=
+  match h.cargo with
+  | .thing t => t.lastThrow h.health && !(route matches .returns)
+  | .foe .. => false
+
 def alarmed (clock : Nat) (c : Color) : Color := if clock / 6 % 2 = 0 then omen else c
 
 def Species.moving (s : Species) (clock seed : Nat) : Vec2 :=
@@ -223,13 +231,13 @@ def drawHeld (h : Body.Held names) (hero : Hero) (clock : Nat) (route : Route) (
     rect (p + ⟨-width / 2, -kind.radius - 16⟩) ⟨width, 6⟩ (ink.fade 0.5) 3
     rect (p + ⟨-width / 2, -kind.radius - 16⟩) ⟨max 6 (width * left.val.fastFloat / most.fastFloat), 6⟩ sky 3
   | .thing thing =>
-    let last := thing.lastThrow h.health && !(route matches .returns)
+    let last := h.lastThrow route
     drawWorn p thing h.health (if last then alarmed clock else id)
-    let top := p + ⟨0, -kind.radius - 16⟩
+    let top := p + ⟨0, -kind.tall - 16⟩
     drawShare h.health top 44
     if last then
       box (top + ⟨0, -16⟩) ⟨84, 22⟩ (ink.fade 0.7) 11
-      text "次で壊れる" (top + ⟨0, -16⟩) 14 omen
+      text "次で壊れる" (top + ⟨0, -16⟩) 14 paper
 
 def drawFlying (f : Body.Flying names) (clock : Nat) : Draw Unit := do
   let arc := match f.flight with
@@ -248,7 +256,7 @@ def drawFlying (f : Body.Flying names) (clock : Nat) : Draw Unit := do
   | .foe s => drawSpecies p s { toward := f.speed.unit, dizzy := true }
   | .thing t =>
     drawWorn p t f.health id (clock.fastFloat * f.route.spin)
-    shareOf f.health (p + ⟨0, -t.radius - 16⟩) 34
+    shareOf f.health (p + ⟨0, -t.tall - 16⟩) 34
 
 def drawHero (h : Hero) (clock : Nat) (carrying : Bool) (walking : Bool) (swing growing : Float) : Draw Unit := do
   let r := h.level.radius * (1 + 0.35 * growing * (clock.fastFloat * 0.7).sin.abs)
@@ -290,7 +298,7 @@ def drawWreck (w : Wreck) (age : Fin steps) : Draw Unit := do
       box w.pos ⟨t.radius * 0.7, t.radius * 0.5⟩ (if i % 3 = 2 then ink else shard) 3 i.fastFloat
     unless t matches .barrel do posed (popUp.during age .slowDown) w.pos do
       box (w.pos + ⟨0, -34⟩) ⟨92, 28⟩ (ink.fade 0.75) 14
-      text "壊れた！" (w.pos + ⟨0, -34⟩) 18 omen
+      text "壊れた！" (w.pos + ⟨0, -34⟩) 18 paper
 
 def quakeOf (fx : Effects) (clock : Nat) : Vec2 := Id.run do
   let mut size := 0
@@ -320,7 +328,7 @@ def Body.layer (b : Battle) (eye : Camera) (flash : Crowd names (Option (Fin 7))
       let shaking : Vec2 := match stuck.get r with
         | some age => ⟨4 * (age.val.fastFloat * 1.5).sin * (1 - age.val.fastFloat / 34), 0⟩
         | none => .zero
-      some { depth := l.pos.y, look := do shadow l.pos l.thing.radius; drawWorn (l.pos + shaking) l.thing l.health; shareOf l.health (l.pos + ⟨0, -l.thing.radius - 16⟩) 34 } else none
+      some { depth := l.pos.y, look := do shadow l.pos l.thing.radius; drawWorn (l.pos + shaking) l.thing l.health; shareOf l.health (l.pos + ⟨0, -l.thing.tall - 16⟩) 34 } else none
   | .flying f => if eye.sees f.pos 90 then some { depth := f.pos.y + 1, look := drawFlying f b.clock } else none
   | .held _ | .broken _ => none
 
@@ -343,8 +351,8 @@ def drawHands (hands : Hands names) (hero : Hero) (clock : Nat) : Draw Unit :=
     let combo := Combo.of a.kind b.kind 0
     drawHeld a.held hero clock (combo.route a.kind.route) (-a.kind.radius - 3)
     drawHeld b.held hero clock (combo.route b.kind.route) (b.kind.radius + 3)
-    let above (k : Kind) : Float := liftHeight k hero + k.radius + 16
-    let top := hero.pos + ⟨0, -(max (above a.kind) (above b.kind)) - 20⟩
+    let above (g : Grasp names) : Float := liftHeight g.kind hero + g.kind.tall + (if g.held.lastThrow (combo.route g.kind.route) then 46 else 20)
+    let top := hero.pos + ⟨0, -(max (above a) (above b)) - 16⟩
     box top ⟨150, 28⟩ (ink.fade 0.7) 14
     text combo.called top 18 sun
 
