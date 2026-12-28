@@ -154,8 +154,8 @@ def drawIntent (p : Body.Prowling names) : Draw Unit :=
   | .windup w =>
     let k := 1 - w.left.val.fastFloat / 44
     match w.blow with
-    | .dash => segment p.pos (p.pos + w.aim * (165 * k)) (p.species.radius * 1.6) (berry.fade 0.28)
-    | .stomp => circle p.pos (p.species.stompReach * k) (berry.fade 0.25)
+    | .dash => segment p.pos (p.pos + w.aim * (165 * k)) (p.species.radius * 1.6) (omen.fade 0.35)
+    | .stomp => circle p.pos (p.species.stompReach * k) (omen.fade 0.35)
     | .breath => for i in [0:5] do segment p.pos (p.pos + Vec2.polar (245 * k) (w.aim.angle + (i.fastFloat - 2) * 0.17)) 10 (ember.fade 0.3)
   | _ => pure ()
 

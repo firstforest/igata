@@ -26,6 +26,8 @@ palette where
   sun
   /-- 体力と傷 -/
   berry
+  /-- 攻撃の前ぶれ -/
+  omen
   /-- スライムと経験値 -/
   sky
   /-- 炎 -/
@@ -70,6 +72,7 @@ themes Theme where
     paper := 0xffffff
     sun := 0xfee761
     berry := 0xff0044
+    omen := 0xff0044
     sky := 0x0099db
     ember := 0xf77622
     amber := 0xfeae34
@@ -97,6 +100,7 @@ themes Theme where
     paper := 0xffffff
     sun := 0xf9c22b
     berry := 0xc32454
+    omen := 0xfbff86
     sky := 0x4d9be6
     ember := 0xfb6b1d
     amber := 0xfbb954
@@ -115,27 +119,28 @@ themes Theme where
   sweetie16 where
     grassland := 0x257179
     woodland := 0x29366f
-    villageGround := 0x333c57
-    wasteland := 0x5d275d
-    nestGround := 0x1a1c2c
-    cliffTop := 0x566c86
-    cliffSide := 0x1a1c2c
+    villageGround := 0x566c86
+    wasteland := 0x333c57
+    nestGround := 0x5d275d
+    cliffTop := 0x1a1c2c
+    cliffSide := 0x3b5dc9
     ink := 0x1a1c2c
     paper := 0xf4f4f4
     sun := 0xffcd75
     berry := 0xb13e53
+    omen := 0xffcd75
     sky := 0x41a6f6
     ember := 0xef7d57
     amber := 0xffcd75
     crimson := 0xb13e53
-    crimsonShade := 0x5d275d
+    crimsonShade := 0xef7d57
     stone := 0x94b0c2
     stoneLight := 0xf4f4f4
-    stoneShade := 0x566c86
+    stoneShade := 0x3b5dc9
     wood := 0xef7d57
     bark := 0xb13e53
     leaf := 0x38b764
     leafLight := 0xa7f070
-    leafShade := 0x29366f
+    leafShade := 0x1a1c2c
     straw := 0xffcd75
 end Game
