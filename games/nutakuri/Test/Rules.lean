@@ -104,6 +104,30 @@ def scenarios : Array Scenario := #[
       hold [.dive] 2
       hold [.dive, .walk .right] 60
       expect (← mine) matches .standing _ },
+  { name := "潜っても、次に撃てるまでの間は縮まない"
+    start := playing (studio (some .mine))
+    script := do
+      let order : Order := { walk := .zero, look := none, spray := none, dive := true }
+      let s := (Painter.Standing.appear middle ⟨1, 0⟩).shoot .full 30
+      let after := (Painter.walk (.standing s) .mine order (painted (some .mine))).walk .mine { order with dive := false } (painted (some .mine))
+      match after with
+      | .standing s => expect s.cooldown.map (·.val) = some 28
+      | .submerged _ => throw "浮かばない" },
+  { name := "インクは、狙った所の近くに落ちる"
+    start := playing (studio none)
+    script := do
+      let s := Painter.Standing.appear ⟨300, 408⟩ ⟨1, 0⟩
+      for seed in [0:20] do
+        let (d, _) := (s.launch .mine ⟨400, 408⟩ : Rand Drop) ⟨seed.toUInt32⟩
+        expect Vec2.dist (d.pos + d.stride * d.flight.val.fastFloat) ⟨400, 408⟩ < 100 * scatter.val * 1.5 + dropSpeed.val },
+  { name := "始まる前から押しているボタンでは、撃たない"
+    start := playing (studio none)
+    script := do
+      hold [.spray] 5
+      hold [.spray, .again] 1
+      hold [.spray] 20
+      expect (← mine).tank = Tank.full
+      expect (← round).drops.all (·.side = .theirs) },
   { name := "何もしないと、相手が塗り広げて負け、決定でもう一度始まる"
     start := init 1
     script := do

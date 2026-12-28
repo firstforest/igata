@@ -5,12 +5,13 @@ open Igata
 variable [Tuning]
 
 def nearestLanding : Float := 34
+def muzzle : Float := 16
 
 def Painter.Standing.launch (s : Painter.Standing) (side : Side) (goal : Vec2) : Rand Drop := do
   let far := max nearestLanding (min reach.val (Vec2.dist s.pos goal)) * (← Rand.range (1 - scatter.val) (1 + scatter.val * 0.5))
   let stride := Vec2.polar dropSpeed.val (s.facing.angle + (← Rand.range (-scatter.val) scatter.val))
-  let flight : Pos := .add 1 (far / dropSpeed.val).toUInt32.toNat
-  return { pos := s.pos + s.facing * (16 : Float), side, stride, flight, left := flight }
+  let flight : Pos := .add 1 (((far - muzzle) / dropSpeed.val + 0.5).toUInt32.toNat - 1)
+  return { pos := s.pos + s.facing * muzzle, side, stride, flight, left := flight }
 
 /-- 引き金を引いた結果 -/
 inductive Pulled

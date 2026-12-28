@@ -11,7 +11,6 @@ stateDiagram-v2
   Game_Painter_Standing : 立っている
   Game_Painter_Submerged : 潜っている
   [*] --> Game_Painter_Standing : 現れる
-  Game_Painter_Standing --> Game_Painter_Standing : 構え直す
   Game_Painter_Standing --> Game_Painter_Standing : 撃つ
   Game_Painter_Standing --> Game_Painter_Submerged : 潜る
   Game_Painter_Submerged --> Game_Painter_Standing : 浮かぶ
@@ -31,6 +30,17 @@ stateDiagram-v2
   Game_Rival_Heading --> Game_Rival_Choosing : 選び直す
   Game_Rival_Resting --> Game_Rival_Resting : 休み続ける
   Game_Rival_Resting --> Game_Rival_Choosing : 休み終わる
+```
+
+### 引き金(Trigger)
+
+```mermaid
+stateDiagram-v2
+  Game_Trigger_Released : 離している
+  Game_Trigger_Pulled : 引いている
+  [*] --> Game_Trigger_Released : 始め
+  Game_Trigger_Released --> Game_Trigger_Pulled : 引く
+  Game_Trigger_Pulled --> Game_Trigger_Released : 離す
 ```
 
 ### 場面(Phase)
@@ -69,6 +79,7 @@ stateDiagram-v2
 | 残り時間を持つ(Timed) | 残り時間: `Pos` | 1ステップ進める | 場面の塗り合っている<br>場面の時間切れ<br>飛んでいるインク<br>相手の考えの塗りに行く |
 | インクを持つ(Inked) | インクの残り: `Tank` | インクが戻る | 塗り手の立っている<br>塗り手の潜っている |
 | 向きを持つ(Facing) | 向き: `Vec2` | 向きを変える | 塗り手の立っている<br>塗り手の潜っている |
+| 次の1発を待つ(Reloading) | 次に撃てるまで: `Option Pos` | 構え直す | 塗り手の立っている<br>塗り手の潜っている |
 
 ## 段と規則
 
@@ -113,11 +124,14 @@ classDiagram
   class Game_Canvas["塗れる床"]
   class Game_Both["両陣営"]
   class Game_Painter["塗り手"]
+  class Game_Trigger["引き金"]
   class Game_Rival["相手の考え"]
   class Game_Drop["飛んでいるインク"]
   class Game_Cell["升"]
   class Game_Painter_Standing["立っている"]
   class Game_Painter_Submerged["潜っている"]
+  class Game_Trigger_Released["離している"]
+  class Game_Trigger_Pulled["引いている"]
   class Game_Rival_Choosing["行き先を選ぶ"]
   class Game_Rival_Heading["塗りに行く"]
   class Game_Rival_Resting["潜って休む"]
@@ -135,11 +149,14 @@ classDiagram
   Game_Round *-- "1" Game_Canvas : 床
   Game_Round *-- "1" Game_Both : 塗り手
   Game_Round *-- "1" Game_Painter : 塗り手
+  Game_Round *-- "1" Game_Trigger : 自分の引き金
   Game_Round *-- "1" Game_Rival : 相手の考え
   Game_Round *-- "*" Game_Drop : 飛んでいるインク
   Game_Canvas *-- "1" Game_Cell : 升目
   Game_Painter *-- "1" Game_Painter_Standing
   Game_Painter *-- "1" Game_Painter_Submerged
+  Game_Trigger *-- "1" Game_Trigger_Released
+  Game_Trigger *-- "1" Game_Trigger_Pulled
   Game_Rival *-- "1" Game_Rival_Choosing
   Game_Rival *-- "1" Game_Rival_Heading
   Game_Rival *-- "1" Game_Rival_Resting
@@ -199,6 +216,7 @@ classDiagram
 - 経過ステップ: `Nat`
 - 床: `Canvas`
 - 塗り手: `Both fun x => Painter`
+- 自分の引き金: `Trigger`
 - 相手の考え: `Rival`
 - 飛んでいるインク: `Array Drop`
 
@@ -215,6 +233,11 @@ classDiagram
 
 - 立っている
 - 潜っている
+
+### 引き金(Trigger)
+
+- 離している
+- 引いている
 
 ### 相手の考え(Rival)
 
@@ -236,12 +259,19 @@ classDiagram
 
 ### 立っている(Standing)
 
-- 性質: 位置を持つ、インクを持つ、向きを持つ
-- 次に撃てるまで: `Option Pos`
+- 性質: 位置を持つ、インクを持つ、向きを持つ、次の1発を待つ
 
 ### 潜っている(Submerged)
 
-- 性質: 位置を持つ、インクを持つ、向きを持つ
+- 性質: 位置を持つ、インクを持つ、向きを持つ、次の1発を待つ
+
+### 離している(Released)
+
+- (中身なし)
+
+### 引いている(Pulled)
+
+- (中身なし)
 
 ### 行き先を選ぶ(Choosing)
 

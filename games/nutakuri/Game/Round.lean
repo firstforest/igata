@@ -34,6 +34,19 @@ machine Rival where
   transition recover (_r : Resting) (enough : Bool) : /-- 休み続ける -/ Resting | /-- 休み終わる -/ Choosing :=
     if enough then .choosing {} else .resting {}
 
+/-- 引き金。塗り合いの中で押し始めた時だけ引かれる -/
+machine Trigger where
+  /-- 離している -/
+  state Released
+  /-- 引いている -/
+  state Pulled
+  /-- 始め -/
+  entry rest : Released := {}
+  /-- 引く -/
+  transition pull (_r : Released) : Pulled := {}
+  /-- 離す -/
+  transition release (_p : Pulled) : Released := {}
+
 /-- 塗り合い -/
 structure Round where
   /-- 経過ステップ -/
@@ -42,6 +55,8 @@ structure Round where
   canvas : Canvas
   /-- 塗り手 -/
   painters : Both fun _ => Painter
+  /-- 自分の引き金 -/
+  trigger : Trigger
   /-- 相手の考え -/
   rival : Rival
   /-- 飛んでいるインク -/
@@ -50,7 +65,7 @@ structure Round where
 def Block.center (b : Block) : Vec2 := ⟨(b.x.val.fastFloat + 0.5) * blockSize, (b.y.val.fastFloat + 0.5) * blockSize⟩
 
 def Round.on (plan : Plan) : Round :=
-  { clock := 0, canvas := .of plan, rival := .choosing .wake, drops := #[]
+  { clock := 0, canvas := .of plan, trigger := .released .rest, rival := .choosing .wake, drops := #[]
     painters := .of fun side => .standing (.appear (plan.startOf side).center (match side with | .mine => ⟨1, 0⟩ | .theirs => ⟨-1, 0⟩)) }
 
 def boardTop : Float := 60

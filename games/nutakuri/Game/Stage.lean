@@ -12,6 +12,7 @@ structure Order where
 /-- 決めた後 -/
 structure Decided where
   orders : Both fun _ => Order
+  trigger : Trigger
   rival : Rival
 
 /-- 動いた後 -/

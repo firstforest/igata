@@ -7,7 +7,7 @@ variable [Tuning]
 
 /-- 塗る -/
 stage soak (r : @& Round) (d : @& Decided) (s : @& Sprayed) (f : @& Flown) : Next :=
-  { round := { clock := r.clock + 1, canvas := r.canvas.soak (f.landed ++ f.dripped), painters := s.painters, rival := d.rival, drops := f.drops } }
+  { round := { clock := r.clock + 1, canvas := r.canvas.soak (f.landed ++ f.dripped), painters := s.painters, trigger := d.trigger, rival := d.rival, drops := f.drops } }
 
 /-- 知らせる -/
 stage signal (action : Action) (w : @& Walked) (s : @& Sprayed) (f : @& Flown) : Array Cue :=

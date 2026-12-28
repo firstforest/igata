@@ -28,25 +28,28 @@ trait Facing where
   /-- 向きを変える -/
   action face (_s : Self) (dir : Vec2) : Self := { facing := dir }
 
+/-- 次の1発を待つ -/
+trait Reloading where
+  /-- 次に撃てるまで -/
+  cooldown : Option Pos
+  /-- 構え直す -/
+  action ready (s : Self) : Self := { cooldown := s.cooldown.bind (·.pred?) }
+
 /-- 塗り手 -/
 machine Painter where
   /-- 立っている -/
-  state Standing has Located, Inked, Facing where
-    /-- 次に撃てるまで -/
-    cooldown : Option Pos
+  state Standing has Located, Inked, Facing, Reloading
   /-- 潜っている -/
-  state Submerged has Located, Inked, Facing
+  state Submerged has Located, Inked, Facing, Reloading
   /-- 現れる -/
   entry appear (pos facing : Vec2) : Standing := { pos, tank := .full, facing, cooldown := none }
-  /-- 構え直す -/
-  transition ready (s : Standing) : Standing := { s with cooldown := s.cooldown.bind (·.pred?) }
   /-- 撃つ -/
   transition shoot (s : Standing) (left : Tank) (rest : Pos) : Standing := { s with tank := left, cooldown := some rest }
   /-- 潜る -/
   transition sink (s : Standing) (side : Side) (canvas : Canvas) (_onOwn : canvas.at s.pos = .floor (some side)) : Submerged :=
-    { pos := s.pos, tank := s.tank, facing := s.facing }
+    { pos := s.pos, tank := s.tank, facing := s.facing, cooldown := s.cooldown }
   /-- 浮かぶ -/
-  transition surface (s : Submerged) : Standing := { pos := s.pos, tank := s.tank, facing := s.facing, cooldown := none }
+  transition surface (s : Submerged) : Standing := { pos := s.pos, tank := s.tank, facing := s.facing, cooldown := s.cooldown }
 
 namespace Painter
 def pos : Painter → Vec2 | .standing s => s.pos | .submerged s => s.pos

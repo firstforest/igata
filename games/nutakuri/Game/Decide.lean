@@ -15,8 +15,17 @@ def Canvas.clearBetween (c : @& Canvas) (a b : Vec2) : Bool :=
   let n := (Vec2.dist a b / 10).toUInt32.toNat + 1
   (List.range (n + 1)).all fun k => c.hasRoom (Vec2.mix a b (k.fastFloat / n.fastFloat))
 
-def Action.order (a : Action) (camera : Camera) : Order :=
-  { walk := a.walk, look := a.pointed.map camera.toWorld, spray := a.spray.map fun aimed => camera.toWorld (Aimed.place aimed), dive := a.dive.isSome }
+def Trigger.follow (t : Trigger) (spray : Option Aimed) : Trigger :=
+  match t, spray with
+  | .released r, some (.began _) => .pulled r.pull
+  | .pulled p, none => .released p.release
+  | t, _ => t
+
+def Action.order (a : Action) (trigger : Trigger) (camera : Camera) : Order :=
+  { walk := a.walk, look := a.pointed.map camera.toWorld, dive := a.dive.isSome
+    spray := match trigger with
+      | .pulled _ => a.spray.map fun aimed => camera.toWorld (Aimed.place aimed)
+      | .released _ => none }
 
 def rivalCoat : Cell := .floor (some .theirs)
 
@@ -66,5 +75,6 @@ def Round.plot (r : @& Round) : Rand (Order × Rival) := do
 /-- 決める -/
 stage decide (action : Action) (r : @& Round) : Rand Decided := do
   let (theirs, rival) ← r.plot
-  return { orders := ⟨action.order r.camera, theirs⟩, rival }
+  let trigger := r.trigger.follow action.spray
+  return { orders := ⟨action.order trigger r.camera, theirs⟩, trigger, rival }
 end Game

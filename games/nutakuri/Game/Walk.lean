@@ -31,7 +31,7 @@ def Painter.walk (p : Painter) (side : Side) (o : Order) (canvas : Canvas) : Pai
     let s := s.moveTo (going s.pos ((canvas.at s.pos).paceFor side))
     if o.dive then s.tryDive side canvas else .standing s
   | .submerged s =>
-    let s := (s.face dir).refill divingRefill.nat
+    let s := (s.ready.face dir).refill divingRefill.nat
     let s := s.moveTo (going s.pos diving.val)
     if o.dive && canvas.at s.pos = .floor (some side) then .submerged s else .standing s.surface
 
