@@ -26,6 +26,8 @@ palette where
   theirsInk
   /-- 相手のインクの厚み -/
   theirsDeep
+  /-- 相手のインクの照り -/
+  theirsShine
 
 /-- 配色 -/
 themes Theme where
@@ -42,4 +44,5 @@ themes Theme where
     mineShine := 0x73eff7
     theirsInk := 0xef7d57
     theirsDeep := 0xb13e53
+    theirsShine := 0xffcd75
 end Game

@@ -1,15 +1,8 @@
-import Game.Stage
-import Game.Actions
-import Game.Tuning
+import Game.Decide
 namespace Game
 open Igata
 
 variable [Tuning]
-
-def halfWidth : Float := 11
-
-def Canvas.hasRoom (c : @& Canvas) (p : Vec2) : Bool :=
-  [(-halfWidth, -halfWidth), (halfWidth, -halfWidth), (-halfWidth, halfWidth), (halfWidth, halfWidth)].all fun (dx, dy) => c.at (p + ⟨dx, dy⟩) != .wall
 
 def Canvas.slide (c : @& Canvas) (start goal : Vec2) : Vec2 :=
   if c.hasRoom goal then goal
@@ -17,38 +10,42 @@ def Canvas.slide (c : @& Canvas) (start goal : Vec2) : Vec2 :=
   else if c.hasRoom ⟨start.x, goal.y⟩ then ⟨start.x, goal.y⟩
   else start
 
-def Cell.paceStanding : Cell → Float
+def Cell.paceFor (side : Side) : Cell → Float
   | .wall | .floor none => 1
-  | .floor (some .mine) => onMine.val
-  | .floor (some .theirs) => onTheirs.val
+  | .floor (some coat) => if coat = side then onOwn.val else onOther.val
 
-def Action.heading (a : Action) (camera : Camera) (p : Painter) : Vec2 :=
-  match a.pointed with
-  | some place => let to := camera.toWorld place - p.pos; if to.len > 1 then to.unit else p.facing
-  | none => if a.walk.len2 > 0 then a.walk else p.facing
+def Order.heading (o : Order) (p : Painter) : Vec2 :=
+  match o.look with
+  | some place => let to := place - p.pos; if to.len > 1 then to.unit else p.facing
+  | none => if o.walk.len2 > 0 then o.walk.unit else p.facing
 
-def Painter.Standing.tryDive (s : Painter.Standing) (canvas : Canvas) : Painter :=
-  if onMine : canvas.at s.pos = .floor (some .mine) then .submerged (s.sink canvas onMine) else .standing s
+def Painter.Standing.tryDive (s : Painter.Standing) (side : Side) (canvas : Canvas) : Painter :=
+  if onOwn : canvas.at s.pos = .floor (some side) then .submerged (s.sink side canvas onOwn) else .standing s
 
-/-- 動く -/
-stage walk (action : Action) (r : @& Round) : Walked :=
-  let canvas := r.canvas
-  let dir := action.heading r.camera r.painter
-  let going (start : Vec2) (pace : Float) : Vec2 := canvas.slide start (start + action.walk * (walkSpeed.val * pace))
-  match r.painter with
+def Painter.walk (p : Painter) (side : Side) (o : Order) (canvas : Canvas) : Painter :=
+  let dir := o.heading p
+  let going (start : Vec2) (pace : Float) : Vec2 := canvas.slide start (start + o.walk * (walkSpeed.val * pace))
+  match p with
   | .standing s =>
     let s := (s.ready.face dir).refill standingRefill.nat
-    let s := s.moveTo (going s.pos (canvas.at s.pos).paceStanding)
-    if action.dive.isNone then { painter := .standing s, crossing := #[] }
-    else match s.tryDive canvas with
-      | .submerged s => { painter := .submerged s, crossing := #[.sink] }
-      | .standing s => { painter := .standing s, crossing := #[] }
+    let s := s.moveTo (going s.pos ((canvas.at s.pos).paceFor side))
+    if o.dive then s.tryDive side canvas else .standing s
   | .submerged s =>
-    let wasFull := s.tank = .full
     let s := (s.face dir).refill divingRefill.nat
     let s := s.moveTo (going s.pos diving.val)
-    let filled : Array Cue := if s.tank = .full ∧ ¬ wasFull then #[.filled] else #[]
-    if action.dive.isSome && canvas.at s.pos = .floor (some .mine) then
-      { painter := .submerged s, crossing := filled ++ if action.walk.len2 > 0 && r.clock % 4 = 0 then #[.ripple s.pos] else #[] }
-    else { painter := .standing s.surface, crossing := filled.push .surface }
+    if o.dive && canvas.at s.pos = .floor (some side) then .submerged s else .standing s.surface
+
+def crossingOf (side : Side) (before after : Painter) (clock : Nat) : Array Cue :=
+  let heard : Array Cue := if side = .theirs then #[] else
+    (match before, after with
+      | .standing _, .submerged _ => #[.sink]
+      | .submerged _, .standing _ => #[.surface]
+      | _, _ => #[])
+    ++ if before matches .submerged _ ∧ after.tank = .full ∧ before.tank ≠ .full then #[.filled] else #[]
+  if after matches .submerged _ ∧ clock % 4 = 0 ∧ Vec2.dist before.pos after.pos > 0.1 then heard.push (.ripple side after.pos) else heard
+
+/-- 動く -/
+stage walk (d : @& Decided) (r : @& Round) : Walked :=
+  let painters := Both.of fun side => (r.painters.get side).walk side (d.orders.get side) r.canvas
+  { painters, crossing := #[Side.mine, .theirs].flatMap fun side => crossingOf side (r.painters.get side) (painters.get side) r.clock }
 end Game

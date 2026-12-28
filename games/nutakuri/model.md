@@ -17,6 +17,40 @@ stateDiagram-v2
   Game_Painter_Submerged --> Game_Painter_Standing : 浮かぶ
 ```
 
+### 相手の考え(Rival)
+
+```mermaid
+stateDiagram-v2
+  Game_Rival_Choosing : 行き先を選ぶ
+  Game_Rival_Heading : 塗りに行く
+  Game_Rival_Resting : 潜って休む
+  [*] --> Game_Rival_Choosing : 始め
+  Game_Rival_Choosing --> Game_Rival_Heading : 行き先を決める
+  Game_Rival_Choosing --> Game_Rival_Resting : 休む
+  Game_Rival_Heading --> Game_Rival_Heading : 進み続ける
+  Game_Rival_Heading --> Game_Rival_Choosing : 選び直す
+  Game_Rival_Resting --> Game_Rival_Resting : 休み続ける
+  Game_Rival_Resting --> Game_Rival_Choosing : 休み終わる
+```
+
+### 場面(Phase)
+
+```mermaid
+stateDiagram-v2
+  Game_Phase_Title : 題名
+  Game_Phase_Playing : 塗り合っている
+  Game_Phase_Closing : 時間切れ
+  Game_Phase_Over : 結果
+  [*] --> Game_Phase_Title : 起動
+  Game_Phase_Title --> Game_Phase_Playing : 始める
+  Game_Phase_Playing --> Game_Phase_Playing : はじめから塗る
+  Game_Phase_Playing --> Game_Phase_Playing : 塗り続ける
+  Game_Phase_Playing --> Game_Phase_Closing : 時間が切れる
+  Game_Phase_Closing --> Game_Phase_Closing : 待つ
+  Game_Phase_Closing --> Game_Phase_Over : 結果を出す
+  Game_Phase_Over --> Game_Phase_Playing : もう一度
+```
+
 ## 操作
 
 | 操作 | 受け取る値 | 入力 |
@@ -32,7 +66,7 @@ stateDiagram-v2
 | 性質 | 持つ欄 | できること | 持っている物 |
 |---|---|---|---|
 | 位置を持つ(Located) | 位置: `Vec2` | そこへ移る<br>いまの場所からずらす | 飛んでいるインク<br>塗り手の立っている<br>塗り手の潜っている |
-| 残り時間を持つ(Timed) | 残り時間: `Pos` | 1ステップ進める | 飛んでいるインク |
+| 残り時間を持つ(Timed) | 残り時間: `Pos` | 1ステップ進める | 場面の塗り合っている<br>場面の時間切れ<br>飛んでいるインク<br>相手の考えの塗りに行く |
 | インクを持つ(Inked) | インクの残り: `Tank` | インクが戻る | 塗り手の立っている<br>塗り手の潜っている |
 | 向きを持つ(Facing) | 向き: `Vec2` | 向きを変える | 塗り手の立っている<br>塗り手の潜っている |
 
@@ -42,16 +76,19 @@ stateDiagram-v2
 
 ```mermaid
 flowchart TD
-  start([始まり]) -- "Action" --> Game_walk["動く"]
+  start([始まり]) -- "Action" --> Game_decide["決める"]
+  start([始まり]) -- "Round" --> Game_decide["決める"]
+  Game_decide["決める"] -- "Decided" --> Game_walk["動く"]
   start([始まり]) -- "Round" --> Game_walk["動く"]
-  start([始まり]) -- "Action" --> Game_spray["撃つ"]
-  start([始まり]) -- "Round" --> Game_spray["撃つ"]
+  Game_decide["決める"] -- "Decided" --> Game_spray["撃つ"]
   Game_walk["動く"] -- "Walked" --> Game_spray["撃つ"]
   start([始まり]) -- "Round" --> Game_fly["飛ぶ"]
   Game_spray["撃つ"] -- "Sprayed" --> Game_fly["飛ぶ"]
   start([始まり]) -- "Round" --> Game_soak["塗る"]
+  Game_decide["決める"] -- "Decided" --> Game_soak["塗る"]
   Game_spray["撃つ"] -- "Sprayed" --> Game_soak["塗る"]
   Game_fly["飛ぶ"] -- "Flown" --> Game_soak["塗る"]
+  start([始まり]) -- "Action" --> Game_signal["知らせる"]
   Game_walk["動く"] -- "Walked" --> Game_signal["知らせる"]
   Game_spray["撃つ"] -- "Sprayed" --> Game_signal["知らせる"]
   Game_fly["飛ぶ"] -- "Flown" --> Game_signal["知らせる"]
@@ -64,57 +101,126 @@ flowchart TD
 ```mermaid
 classDiagram
   class Game_World["世界"]
-  class Game_Round["塗り合い"]
+  class Game_Phase["場面"]
   class Game_Effects["演出"]
+  class Game_Phase_Title["題名"]
+  class Game_Phase_Playing["塗り合っている"]
+  class Game_Phase_Closing["時間切れ"]
+  class Game_Phase_Over["結果"]
+  class Game_Ring["着弾の輪"]
+  class Game_Side["陣営"]
+  class Game_Round["塗り合い"]
   class Game_Canvas["塗れる床"]
+  class Game_Both["両陣営"]
   class Game_Painter["塗り手"]
+  class Game_Rival["相手の考え"]
   class Game_Drop["飛んでいるインク"]
-  class Game_Splat["落ちたインク"]
   class Game_Cell["升"]
   class Game_Painter_Standing["立っている"]
   class Game_Painter_Submerged["潜っている"]
-  class Game_Side["陣営"]
-  Game_World *-- "1" Game_Round : 塗り合い
+  class Game_Rival_Choosing["行き先を選ぶ"]
+  class Game_Rival_Heading["塗りに行く"]
+  class Game_Rival_Resting["潜って休む"]
+  Game_World *-- "1" Game_Phase : 場面
   Game_World *-- "1" Game_Effects : 演出
+  Game_Phase *-- "1" Game_Phase_Title
+  Game_Phase *-- "1" Game_Phase_Playing
+  Game_Phase *-- "1" Game_Phase_Closing
+  Game_Phase *-- "1" Game_Phase_Over
+  Game_Effects *-- "*" Game_Ring : 着弾の輪
+  Game_Effects *-- "*" Game_Side : 波紋、撃った反動
+  Game_Phase_Playing *-- "1" Game_Round : 塗り合い
+  Game_Phase_Closing *-- "1" Game_Round : 最後の様子
+  Game_Phase_Over *-- "1" Game_Round : 最後の様子
   Game_Round *-- "1" Game_Canvas : 床
+  Game_Round *-- "1" Game_Both : 塗り手
   Game_Round *-- "1" Game_Painter : 塗り手
+  Game_Round *-- "1" Game_Rival : 相手の考え
   Game_Round *-- "*" Game_Drop : 飛んでいるインク
-  Game_Effects *-- "*" Game_Splat : はねたインク
   Game_Canvas *-- "1" Game_Cell : 升目
   Game_Painter *-- "1" Game_Painter_Standing
   Game_Painter *-- "1" Game_Painter_Submerged
+  Game_Rival *-- "1" Game_Rival_Choosing
+  Game_Rival *-- "1" Game_Rival_Heading
+  Game_Rival *-- "1" Game_Rival_Resting
   Game_Drop *-- "1" Game_Side : 陣営
-  Game_Splat *-- "1" Game_Side : 陣営
   Game_Cell *-- "0..1" Game_Side
 ```
 
 ### 世界(World)
 
 - 乱数: `Rng`
-- 塗り合い: `Round`
+- 場面: `Phase`
 - 演出: `Effects`
+
+### 場面(Phase)
+
+- 題名
+- 塗り合っている
+- 時間切れ
+- 結果
+
+### 演出(Effects)
+
+- 着弾の輪: `Trail 14 Ring`
+- 波紋: `Trail 26 (Side × Vec2)`
+- 撃った反動: `Trail 4 Side`
+
+### 題名(Title)
+
+- (中身なし)
+
+### 塗り合っている(Playing)
+
+- 性質: 残り時間を持つ
+- 塗り合い: `Round`
+
+### 時間切れ(Closing)
+
+- 性質: 残り時間を持つ
+- 最後の様子: `Round`
+
+### 結果(Over)
+
+- 最後の様子: `Round`
+
+### 着弾の輪(Ring)
+
+- 真ん中: `Vec2`
+- 大きさ: `Float`
+
+### 陣営(Side)
+
+- 自分
+- 相手
 
 ### 塗り合い(Round)
 
 - 経過ステップ: `Nat`
 - 床: `Canvas`
-- 塗り手: `Painter`
+- 塗り手: `Both fun x => Painter`
+- 相手の考え: `Rival`
 - 飛んでいるインク: `Array Drop`
-
-### 演出(Effects)
-
-- はねたインク: `Trail 14 Splat`
-- 波紋: `Trail 26 Vec2`
-- 撃った反動: `Trail 4 Unit`
 
 ### 塗れる床(Canvas)
 
 - 升目: `TileMap cols rows Cell`
 
+### 両陣営(Both)
+
+- 自分: `f Side.mine`
+- 相手: `f Side.theirs`
+
 ### 塗り手(Painter)
 
 - 立っている
 - 潜っている
+
+### 相手の考え(Rival)
+
+- 行き先を選ぶ
+- 塗りに行く
+- 潜って休む
 
 ### 飛んでいるインク(Drop)
 
@@ -122,12 +228,6 @@ classDiagram
 - 陣営: `Side`
 - 1ステップに進む分: `Vec2`
 - 飛ぶ長さ: `Pos`
-
-### 落ちたインク(Splat)
-
-- 陣営: `Side`
-- 落ちた所: `Vec2`
-- 広がり: `Float`
 
 ### 升(Cell)
 
@@ -143,7 +243,15 @@ classDiagram
 
 - 性質: 位置を持つ、インクを持つ、向きを持つ
 
-### 陣営(Side)
+### 行き先を選ぶ(Choosing)
 
-- 自分
-- 相手
+- (中身なし)
+
+### 塗りに行く(Heading)
+
+- 性質: 残り時間を持つ
+- 行き先: `Vec2`
+
+### 潜って休む(Resting)
+
+- (中身なし)

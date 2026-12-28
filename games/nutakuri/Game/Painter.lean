@@ -37,13 +37,13 @@ machine Painter where
   /-- 潜っている -/
   state Submerged has Located, Inked, Facing
   /-- 現れる -/
-  entry appear (pos : Vec2) : Standing := { pos, tank := .full, facing := ⟨1, 0⟩, cooldown := none }
+  entry appear (pos facing : Vec2) : Standing := { pos, tank := .full, facing, cooldown := none }
   /-- 構え直す -/
   transition ready (s : Standing) : Standing := { s with cooldown := s.cooldown.bind (·.pred?) }
   /-- 撃つ -/
   transition shoot (s : Standing) (left : Tank) (rest : Pos) : Standing := { s with tank := left, cooldown := some rest }
   /-- 潜る -/
-  transition sink (s : Standing) (canvas : Canvas) (_onMine : canvas.at s.pos = .floor (some .mine)) : Submerged :=
+  transition sink (s : Standing) (side : Side) (canvas : Canvas) (_onOwn : canvas.at s.pos = .floor (some side)) : Submerged :=
     { pos := s.pos, tank := s.tank, facing := s.facing }
   /-- 浮かぶ -/
   transition surface (s : Submerged) : Standing := { pos := s.pos, tank := s.tank, facing := s.facing, cooldown := none }

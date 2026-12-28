@@ -10,6 +10,24 @@ inductive Side
   | theirs
 deriving DecidableEq, Repr
 
+def Side.other : Side → Side | .mine => .theirs | .theirs => .mine
+
+/-- 両陣営 -/
+structure Both (f : Side → Type) where
+  /-- 自分 -/
+  mine : f .mine
+  /-- 相手 -/
+  theirs : f .theirs
+
+instance [Repr (f .mine)] [Repr (f .theirs)] : Repr (Both f) := ⟨fun b _ => "{ mine := " ++ repr b.mine ++ ", theirs := " ++ repr b.theirs ++ " }"⟩
+
+namespace Both
+variable {f : Side → Type}
+@[inline] def get (b : @& Both f) : (side : Side) → f side | .mine => b.mine | .theirs => b.theirs
+@[inline] def of (make : (side : Side) → f side) : Both f := ⟨make .mine, make .theirs⟩
+@[inline] def ofM [Monad m] (make : (side : Side) → m (f side)) : m (Both f) := return ⟨← make .mine, ← make .theirs⟩
+end Both
+
 /-- 升 -/
 inductive Cell
   /-- 壁 -/
@@ -35,34 +53,38 @@ abbrev Block := Igata.Spot blockCols blockRows
 
 def blockSize : Float := 48
 
-/-- 地図 -/
+/-- 地図。半回転しても同じ形 -/
 structure Plan where
   /-- 升目 -/
   blocks : Tiles blockCols blockRows Cell
-  /-- 始まる升 -/
+  /-- 自分の始まる升 -/
   start : Block
+
+def Block.turned (b : Block) : Block := { x := b.x.rev, y := b.y.rev }
+def Plan.startOf (p : Plan) : Side → Block | .mine => p.start | .theirs => p.start.turned
 
 namespace Plan
 private def cell? : Char → Option Cell
   | '#' => some .wall
   | '.' | 'P' => some (.floor none)
-  | '~' => some (.floor (some .theirs))
   | _ => none
 
 def read (map : List String) : Reading Plan := do
   let chart ← Chart.read blockCols blockRows map
-  return { blocks := ← chart.tiles cell?, start := ← chart.only 'P' "始まる所" }
+  let blocks ← chart.tiles cell?
+  if let some b := (Spot.all : List Block).find? fun b => blocks[b] ≠ blocks[Block.turned b] then throw (.mark b.y b.x "半回転した所と、壁が合わない")
+  return { blocks, start := ← chart.only 'P' "始まる所" }
 
 def draw (map : List String) (readable : (read map).sound := by read_map) : Plan := (read map).get readable
 end Plan
 
 def atelier : Plan := .draw [
   "####################",
-  "#........~~~~......#",
-  "#..##....~~~~..##..#",
+  "#..................#",
+  "#..##..........##..#",
   "#..#............#..#",
-  "#.......#..#....~~~#",
-  "#.......#..#....~~~#",
+  "#.......#..#.......#",
+  "#.......#..#.......#",
   "#..#............#..#",
   "#..##..........##..#",
   "#P.................#",
@@ -71,6 +93,17 @@ def atelier : Plan := .draw [
 def Spot.block (s : Spot) : Block :=
   { x := ⟨s.x.val / cellsPerBlock, by have := s.x.isLt; simp only [cols, blockCols, cellsPerBlock] at *; omega⟩
     y := ⟨s.y.val / cellsPerBlock, by have := s.y.isLt; simp only [rows, blockRows, cellsPerBlock] at *; omega⟩ }
+
+/-- 落ちたインク -/
+structure Splat where
+  /-- 陣営 -/
+  side : Side
+  /-- 落ちた所 -/
+  center : Vec2
+  /-- 広がり -/
+  radius : Float
+
+@[inline] def Splat.covers (s : Splat) (p : Vec2) : Bool := Vec2.dist2 p s.center < s.radius * s.radius
 
 /-- 塗れる床 -/
 structure Canvas where
@@ -97,6 +130,7 @@ structure Tally where
   bare : Nat := 0
 
 def Tally.whole (t : Tally) : Nat := t.mine + t.theirs + t.bare
+def Tally.get (t : Tally) : Side → Nat | .mine => t.mine | .theirs => t.theirs
 def Tally.add (t : Tally) : Cell → Tally
   | .wall => t
   | .floor none => { t with bare := t.bare + 1 }
@@ -119,14 +153,19 @@ def area (c : @& Canvas) : Area := c.cells.area
 
 @[inline] private def foldAll (init : α) (f : α → Spot → α) : α := foldSpots ⟨0, 0⟩ ⟨Fin.last _, Fin.last _⟩ init f
 
-def paint (c : Canvas) (side : Side) (center : Vec2) (radius : Float) : Canvas :=
-  let around : Vec2 := ⟨radius, radius⟩
-  let first := c.cells.under (center - around)
-  let last := c.cells.under (center + around)
+def paint (c : Canvas) (splat : Splat) (unlessUnder : Array Splat := #[]) : Canvas :=
+  let around : Vec2 := ⟨splat.radius, splat.radius⟩
+  let first := c.cells.under (splat.center - around)
+  let last := c.cells.under (splat.center + around)
   let { tileSize, tiles } := c.cells
   let middle (i : Nat) : Float := (i.fastFloat + 0.5) * tileSize
   ⟨{ tileSize, tiles := foldSpots first last tiles fun tiles s =>
-      if Vec2.dist2 ⟨middle s.x.val, middle s.y.val⟩ center < radius * radius then tiles.set s (tiles[s].coated side) else tiles }⟩
+      let p : Vec2 := ⟨middle s.x.val, middle s.y.val⟩
+      if splat.covers p && !unlessUnder.any (·.covers p) then tiles.set s (tiles[s].coated splat.side) else tiles }⟩
+
+def soak (c : Canvas) (splats : @& Array Splat) : Canvas :=
+  let (mine, theirs) := splats.partition (·.side = .mine)
+  theirs.foldl (·.paint · mine) (mine.foldl (·.paint · theirs) c)
 
 def tally (c : @& Canvas) : Tally := foldAll {} fun t s => t.add c.cells[s]
 

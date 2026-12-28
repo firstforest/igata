@@ -6,23 +6,38 @@ variable [Tuning]
 
 def nearestLanding : Float := 34
 
-def Painter.Standing.launch (s : Painter.Standing) (goal : Vec2) : Rand Drop := do
+def Painter.Standing.launch (s : Painter.Standing) (side : Side) (goal : Vec2) : Rand Drop := do
   let far := max nearestLanding (min reach.val (Vec2.dist s.pos goal)) * (← Rand.range (1 - scatter.val) (1 + scatter.val * 0.5))
   let stride := Vec2.polar dropSpeed.val (s.facing.angle + (← Rand.range (-scatter.val) scatter.val))
   let flight : Pos := .add 1 (far / dropSpeed.val).toUInt32.toNat
-  return { pos := s.pos + s.facing * (16 : Float), side := .mine, stride, flight, left := flight }
+  return { pos := s.pos + s.facing * (16 : Float), side, stride, flight, left := flight }
+
+/-- 引き金を引いた結果 -/
+inductive Pulled
+  | idle
+  | empty
+  | shot (painter : Painter.Standing) (drop : Drop)
+
+def restAfterShot : Side → Pos
+  | .mine => .add 1 (sprayEvery.nat - 1)
+  | .theirs => .add 1 (rivalSprayEvery.nat - 1)
+
+def Painter.pull (p : Painter) (side : Side) (o : Order) : Rand Pulled := do
+  match p, o.spray with
+  | .standing s, some goal =>
+    if s.cooldown.isSome then return .idle
+    match s.tank.spend? sprayCost.nat with
+    | none => return .empty
+    | some left => return .shot (s.shoot left (restAfterShot side)) (← s.launch side goal)
+  | _, _ => return .idle
 
 /-- 撃つ -/
-stage spray (action : Action) (r : @& Round) (w : Walked) : Rand Sprayed := do
-  match w.painter, action.spray with
-  | .standing s, some aimed =>
-    if s.cooldown.isSome then return { painter := .standing s, shot := none, dry := false }
-    match s.tank.spend? sprayCost.nat with
-    | none => return { painter := .standing s, shot := none, dry := aimed matches .began _ }
-    | some left =>
-      let shot ← s.launch (r.camera.toWorld (Aimed.place aimed))
-      return { painter := .standing (s.shoot left (.add 1 (sprayEvery.nat - 1))), shot := some shot, dry := false }
-  | painter, _ => return { painter, shot := none, dry := false }
+stage spray (d : @& Decided) (w : @& Walked) : Rand Sprayed := do
+  let pulled ← Both.ofM fun side => (w.painters.get side).pull side (d.orders.get side)
+  return {
+    painters := .of fun side => match pulled.get side with | .shot painter _ => .standing painter | .idle | .empty => w.painters.get side
+    shots := #[Side.mine, .theirs].filterMap fun side => match pulled.get side with | .shot _ drop => some drop | .idle | .empty => none
+    dry := pulled.mine matches .empty }
 
 def Drop.fly (d : Drop) (canvas : @& Canvas) : Except Vec2 Drop :=
   let next := d.pos + d.stride
@@ -44,7 +59,7 @@ stage fly (r : @& Round) (s : @& Sprayed) : Rand Flown := do
   let mut drops := #[]
   let mut landed := #[]
   let mut dripped := #[]
-  for d in r.drops ++ s.shot.toArray do
+  for d in r.drops ++ s.shots do
     match d.fly r.canvas with
     | .ok d =>
       drops := drops.push d

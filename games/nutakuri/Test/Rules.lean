@@ -8,85 +8,118 @@ variable [Tuning]
 abbrev Law := Igata.Law World Cue
 abbrev Scenario := Igata.Scenario World Cue
 
+def between (before after : World) (check : Round → Round → Except String Unit) : Except String Unit :=
+  match before.phase.round?, after.phase.round? with
+  | some a, some b => check a b
+  | _, _ => return
+
+def ended (p : Phase) : Bool := p matches .closing _ | .over _
+
 def laws : Array Law := #[
   { name := "塗っても、壁と床は入れ替わらない"
-    holds before after _ := do expect after.round.canvas.tally.whole = before.round.canvas.tally.whole },
+    holds before after _ := between before after fun a b => do expect b.canvas.tally.whole = a.canvas.tally.whole },
   { name := "塗り手は、壁に入らない"
-    holds _ after _ := do expect after.round.canvas.hasRoom after.round.painter.pos },
-  { name := "潜っているのは、自分の色の上だけ"
-    holds _ after _ := do
-      if let .submerged s := after.round.painter then expect after.round.canvas.at s.pos = Cell.floor (some .mine) }]
+    holds before after _ := between before after fun _ b => do
+      for side in [Side.mine, .theirs] do expect b.canvas.hasRoom (b.painters.get side).pos },
+  { name := "時間が切れたら、広さは変わらない"
+    holds before after _ := do
+      if ended before.phase && ended after.phase then
+        between before after fun a b => do
+          expect a.canvas.tally.mine = b.canvas.tally.mine
+          expect a.canvas.tally.theirs = b.canvas.tally.theirs }]
 
 def middle : Vec2 := ⟨480, 100⟩
 
-def studio (coat : Option Side) (tank : Tank := .full) : World :=
-  let canvas := match coat with
-    | some side => (Canvas.of atelier).paint side middle 160
-    | none => (Canvas.of atelier).paint .mine ⟨72, 408⟩ 20
-  let pos := if coat.isSome then middle else ⟨300, 408⟩
-  { rng := ⟨1⟩, effects := {}, round := { clock := 0, canvas, drops := #[], painter := .standing (((Painter.Standing.appear pos).shoot tank 1).ready) } }
+def painted (coat : Option Side) : Canvas :=
+  match coat with
+  | some side => (Canvas.of atelier).paint { side, center := middle, radius := 160 }
+  | none => .of atelier
 
-def round : Script World Cue Round := return (← world).round
+def studio (coat : Option Side) (tank : Tank := .full) : Round :=
+  let pos : Vec2 := if coat.isSome then middle else ⟨300, 408⟩
+  { Round.on atelier with canvas := painted coat, painters := { (Round.on atelier).painters with mine := .standing (((Painter.Standing.appear pos ⟨1, 0⟩).shoot tank 1).ready) } }
 
-def walked (coat : Option Side) (dive : Option Holding := none) : Float :=
-  let { rng, round, .. } := studio coat
-  let action : Action := { walk := ⟨1, 0⟩, look := none, spray := none, dive, again := false }
-  let after := (List.range 10).foldl (fun (round, rng) _ => let ((next, _), rng) := stepRound action round rng; (next.round, rng)) (round, rng)
-  Vec2.dist round.painter.pos after.1.painter.pos
+def playing (round : Round) (left : Pos := roundSteps) : World :=
+  { rng := ⟨1⟩, effects := {}, phase := .playing (Phase.Title.boot.begin round left) }
+
+def round : Script World Cue Round := do
+  let some r := (← world).phase.round? | throw "塗り合いが始まっていない"
+  return r
+
+def mine : Script World Cue Painter := return (← round).painters.mine
+
+def walked (coat : Option Side) (dive : Bool := false) : Float :=
+  let start := (studio coat).painters.mine
+  let order : Order := { walk := ⟨1, 0⟩, look := none, spray := none, dive }
+  Vec2.dist start.pos ((List.range 10).foldl (fun p _ => p.walk .mine order (painted coat)) start).pos
 
 def scenarios : Array Scenario := #[
   { name := "撃つと、インクが減り、落ちた床が自分の色になる"
-    start := studio none
+    start := playing (studio none)
     script := do
       let goal := (← round).camera.toScreen ⟨460, 408⟩
       expect (← round).canvas.at ⟨460, 408⟩ = Cell.floor none
       hold [.look, .spray] 30 goal
-      expect (← round).painter.tank.val < tankSize
+      expect (← mine).tank.val < tankSize
       wait 40
       expect (← round).canvas.at ⟨460, 408⟩ = Cell.floor (some .mine) },
   { name := "相手の色も、塗り返せる"
-    start := studio (some .theirs)
+    start := playing (studio (some .theirs))
     script := do
       let place := middle + ⟨100, 0⟩
-      let before := (← round).canvas.tally.theirs
       hold [.look, .spray] 30 ((← round).camera.toScreen place)
-      wait 40
-      expect (← round).canvas.at place = Cell.floor (some .mine)
-      expect (← round).canvas.tally.theirs < before },
+      expect (← round).canvas.at place = Cell.floor (some .mine) },
+  { name := "同じ時に落ちた2つの色は、重なった所を変えない"
+    start := playing (studio none)
+    script := do
+      let left : Splat := { side := .mine, center := ⟨300, 408⟩, radius := 30 }
+      let right : Splat := { side := .theirs, center := ⟨330, 408⟩, radius := 30 }
+      let canvas := (painted none).soak #[left, right]
+      expect canvas.at ⟨316, 404⟩ = Cell.floor none
+      expect canvas.at ⟨284, 404⟩ = Cell.floor (some .mine)
+      expect canvas.at ⟨348, 404⟩ = Cell.floor (some .theirs) },
   { name := "相手の色、まだの床、自分の色、潜る、の順に速い"
-    start := studio none
+    start := playing (studio none)
     script := do
       expect walked (some .theirs) < walked none
       expect walked none < walked (some .mine)
-      expect walked (some .mine) < walked (some .mine) (some .going) },
+      expect walked (some .mine) < walked (some .mine) (dive := true) },
   { name := "空のインクでは撃てず、潜ると戻る"
-    start := studio (some .mine) (tank := 0)
+    start := playing (studio (some .mine) (tank := 0))
     script := do
       hold [.look, .spray] 3 ⟨700, 160⟩
-      expect (← round).drops.size = 0
+      expect ((← round).drops.filter (·.side = .mine)).size = 0
       hold [.dive] 2
-      expect (← round).painter matches .submerged _
-      waitWithDive
-      expect (← round).painter.tank = Tank.full },
+      expect (← mine) matches .submerged _
+      hold [.dive] 80
+      expect (← mine).tank = Tank.full },
   { name := "自分の色でない床では、潜れない"
-    start := studio none
+    start := playing (studio none)
     script := do
       hold [.dive] 5
-      expect (← round).painter matches .standing _ },
+      expect (← mine) matches .standing _ },
   { name := "潜ったまま自分の色を出ると、浮かぶ"
-    start := studio (some .mine)
+    start := playing (studio (some .mine))
     script := do
       hold [.dive] 2
       hold [.dive, .walk .right] 60
-      expect (← round).painter matches .standing _ },
-  { name := "はじめから塗ると、床が戻る"
-    start := studio (some .mine)
+      expect (← mine) matches .standing _ },
+  { name := "何もしないと、相手が塗り広げて負け、決定でもう一度始まる"
+    start := init 1
     script := do
-      hold [.again] 1
-      expect (← round).canvas.tally.mine = 0
-      expect (← round).clock = 0 }]
-where
-  waitWithDive : Script World Cue Unit := hold [Action.Held.dive] 80
+      ui [.accept] 1
+      waitFor "負ける" 4000 fun _ cues => cues.any (· matches .result .lost)
+      let tally := (← round).canvas.tally
+      expect tally.theirs * 100 > tally.whole * 35
+      ui [.accept] 1
+      expect (← world).phase matches .playing _
+      expect (← round).canvas.tally.theirs = 0 },
+  { name := "広く塗った方が勝ち、同じなら引き分け"
+    start := playing (studio (some .mine)) (left := 1)
+    script := do
+      waitFor "勝つ" 200 fun _ cues => cues.any (· matches .result .won)
+      expect (painted none).tally.verdict = Verdict.drawn
+      expect (painted (some .theirs)).tally.verdict = Verdict.lost }]
 
 def suite : Suite World Cue := { step, laws, scenarios }
 

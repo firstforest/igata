@@ -6,8 +6,8 @@ open Igata
 structure World where
   /-- 乱数 -/
   rng : Rng
-  /-- 塗り合い -/
-  round : Round
+  /-- 場面 -/
+  phase : Phase
   /-- 演出 -/
   effects : Effects
 end Game

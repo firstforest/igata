@@ -2,15 +2,27 @@ import Game.Round
 namespace Game
 open Igata
 
+/-- しようとすること -/
+structure Order where
+  walk : Vec2
+  look : Option Vec2
+  spray : Option Vec2
+  dive : Bool
+
+/-- 決めた後 -/
+structure Decided where
+  orders : Both fun _ => Order
+  rival : Rival
+
 /-- 動いた後 -/
 structure Walked where
-  painter : Painter
+  painters : Both fun _ => Painter
   crossing : Array Cue
 
 /-- 撃った後 -/
 structure Sprayed where
-  painter : Painter
-  shot : Option Drop
+  painters : Both fun _ => Painter
+  shots : Array Drop
   dry : Bool
 
 /-- 飛んだ後 -/
