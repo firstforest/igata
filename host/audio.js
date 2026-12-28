@@ -72,18 +72,24 @@ export class Band {
   }
 }
 
+export const usualVolume = 0.7;
+
+export class Ensemble {
+  constructor(effects, music = effects) { this.effects = new Output(effects); this.band = new Band(music); this.setVolume(usualVolume); }
+  setVolume(v) { for (const { out } of [this.effects, this.band.output]) out.gain.value = v; }
+  play(b) { const { effects } = this; for (const voice of readVoices(b)) effects.strike(voice, effects.ac.currentTime + 0.002 + voice.delay, effects.out); }
+  follow(music, how) { this.band.follow(music, how); }
+}
+
 export class Speaker {
-  volume = 0.7; playing = true;
+  volume = usualVolume; playing = true;
   wakeOnUserGesture() {
-    if (!this.effects) { this.effects = new Output(new AudioContext()); this.band = new Band(new AudioContext()); this.setVolume(this.volume); }
-    this.effects.ac.resume(); this.#runBand();
+    if (!this.ensemble) { this.ensemble = new Ensemble(new AudioContext(), new AudioContext()); this.ensemble.setVolume(this.volume); }
+    this.ensemble.effects.ac.resume(); this.#runBand();
   }
-  setVolume(v) { this.volume = v; for (const o of [this.effects, this.band?.output]) if (o) o.out.gain.value = v; }
+  setVolume(v) { this.volume = v; this.ensemble?.setVolume(v); }
   letMusicPlay(playing) { this.playing = playing; this.#runBand(); }
-  #runBand() { const ac = this.band?.output.ac; if (this.playing) ac?.resume(); else ac?.suspend(); }
-  play(b) {
-    if (this.effects?.ac.state !== 'running') return; const { effects } = this;
-    for (const voice of readVoices(b)) effects.strike(voice, effects.ac.currentTime + 0.002 + voice.delay, effects.out);
-  }
-  follow(music, how) { this.band?.follow(music, how); }
+  #runBand() { const ac = this.ensemble?.band.output.ac; if (this.playing) ac?.resume(); else ac?.suspend(); }
+  play(b) { if (this.ensemble?.effects.ac.state === 'running') this.ensemble.play(b); }
+  follow(music, how) { this.ensemble?.follow(music, how); }
 }

@@ -135,10 +135,10 @@ export class Session {
     if (i > 0) this.game.release(this.marks.splice(i, 1)[0].state);
   }
 
+  after(state, log, tick) { const [held, x, y] = log[tick], before = tick ? log[tick - 1][0] : 0; return this.game.step(state, held, held & ~before, x, y) >>> 0; }
   step(input) {
     if (this.live) this.log.push([input.held >>> 0, Math.round(input.x), Math.round(input.y)]);
-    const [held, x, y] = this.log[this.tick], before = this.tick ? this.log[this.tick - 1][0] : 0;
-    this.state = this.game.step(this.state, held, held & ~before, x, y) >>> 0;
+    this.state = this.after(this.state, this.log, this.tick);
     this.tick++; if (this.tick % TICKS_PER_MARK === 0) this.mark();
   }
 
@@ -155,12 +155,13 @@ export class Session {
   }
   back(m) { this.game.retain(m.state); const s = this.state; this.state = m.state; this.tick = m.tick; if (s) this.game.release(s); }
   leakBrokenState() { this.state = 0; }
-  recover() { this.rt.x.__stack_pointer.value = this.rt.stack; this.leakBrokenState(); this.goal = undefined; this.back(this.marks.at(-1)); }
+  resetStack() { this.rt.x.__stack_pointer.value = this.rt.stack; }
+  recover() { this.resetStack(); this.leakBrokenState(); this.goal = undefined; this.back(this.marks.at(-1)); }
   cut() { this.log.length = this.tick; this.dropMarks(this.tick); }
 
-  draw() { const p = this.game.draw(this.state); return this.rt.floats(p, this.game.count()); }
+  draw(state = this.state) { const p = this.game.draw(state); return this.rt.floats(p, this.game.count()); }
   sounds() { const p = this.game.hear(); return this.rt.floats(p, this.game.count()); }
-  music() { if (!('game_music' in this.game)) return new Float64Array(); const p = this.game.music(this.state); return this.rt.floats(p, this.game.count()); }
+  music(state = this.state) { if (!('game_music' in this.game)) return new Float64Array(); const p = this.game.music(state); return this.rt.floats(p, this.game.count()); }
   toSave(state = this.state) { return this.saves ? this.rt.string(this.game.saved(state)) : null; }
   dump() { return this.rt.string(this.game.dump(this.state)); }
   hash() { let h = 0xcbf29ce484222325n; for (const c of utf8.encode(this.dump())) h = ((h ^ BigInt(c)) * 0x100000001b3n) & 0xffffffffffffffffn; return h.toString(16).padStart(16, '0'); }
@@ -177,6 +178,27 @@ export class Session {
     if (data.tuning) { if (data.tuning.length !== this.values.length) throw new Error('記録のつまみの数が、いまのゲームと違います'); this.mustTune(data.tuning); }
     this.seed = data.seed >>> 0; this.saved = data.saved ?? null; this.log = log.map(translator(data.actions, this.actions)); this.restart();
   }
+}
+
+export class Encore {
+  #session; #log; #marks; #state; #values;
+  constructor(session, from, to) {
+    this.#session = session; this.#log = session.log.slice(0, to); this.#values = session.values.join();
+    const past = session.marks.filter(m => m.tick <= to); this.#marks = past.slice(past.findLastIndex(m => m.tick <= from)); for (const m of this.#marks) session.game.retain(m.state);
+    const first = this.#marks.shift(); this.#state = first.state; this.tick = first.tick;
+  }
+  step() {
+    const s = this.#session; if (s.values.join() !== this.#values) throw new Error('途中で、つまみの値が変わりました');
+    const given = this.#state; this.#leakBrokenState();
+    this.#state = this.#ask(() => s.after(given, this.#log, this.tick++));
+    if (this.#marks[0]?.tick === this.tick) { s.game.release(this.#state); this.#state = this.#marks.shift().state; }
+  }
+  #leakBrokenState() { this.#state = 0; }
+  #ask(f) { try { return f(); } catch (e) { this.#session.resetStack(); throw e; } }
+  draw() { return this.#ask(() => this.#session.draw(this.#state)); }
+  sounds() { return this.#ask(() => this.#session.game.cueCount() ? this.#session.sounds() : null); }
+  music() { return this.#ask(() => this.#session.music(this.#state)); }
+  close() { for (const { state } of [{ state: this.#state }, ...this.#marks]) if (state) this.#session.game.release(state); this.#marks = []; }
 }
 
 export const withinRange = ({ lo, hi }, v) => typeof v === 'number' && lo <= v && v <= hi;

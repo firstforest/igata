@@ -23,6 +23,7 @@ const help = `使い方: mise igata <命令>
   test [記録] [--plays 回数] [--tick N]  筋書きと、いつでも成り立つことを確かめる(記録を渡すと、その記録だけ)
   run  [記録] [--tick N]     画面なしで進め、状態を文字で出す
   shot [記録] [--tick N] [--out 絵.png]  その時点の画面を画像にする
+  video [記録] [--tick N] [--seconds 秒] [--out 動画.mp4]  その時点までを、音の付いた動画にする(--seconds で、直前の何秒かに絞る)
   page [操作] [--out 場所] [--size 1280x960]  実際の画面を操作し、撮る(操作の書き方は下)
   same [記録] [--tick N]     2回再生して、結果が完全に一致するか確かめる
   bench [記録] [--set 名前=値,…]  つまみを変えて、1ステップの計算時間を測る
@@ -70,6 +71,20 @@ function browser() {
   const b = list.find(f => f && fs.existsSync(f)); if (!b) throw new Error('EdgeかChromeが見つかりません。IGATA_BROWSER に場所を入れてください。'); return b;
 }
 
+async function capture(out, plan) {
+  const p = await project(), exe = browser(), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'igata-')); let child, web;
+  try {
+    const replay = record((await session(p)).actions), { input, limit } = plan(replay);
+    const made = await new Promise((ok, no) => {
+      const timer = setTimeout(() => no(new Error(`${path.basename(out)} を作れませんでした(${limit}秒で打ち切り)`)), limit * 1000);
+      serve(p, { port: 0, shot: { input: { replay, ...input }, done: d => { clearTimeout(timer); ok(d); }, fail(e) { clearTimeout(timer); no(e); } } }).then(w => {
+        web = w; child = spawn(exe, ['--headless=new', '--no-first-run', '--enable-unsafe-swiftshader', ...(process.getuid?.() === 0 ? ['--no-sandbox'] : []), `--user-data-dir=${dir}`, `http://localhost:${w.port}/?shot=1`], { stdio: 'ignore' }); child.on('error', no); child.on('exit', () => no(new Error('ブラウザが途中で終わりました')));
+      }, no);
+    });
+    fs.writeFileSync(out, made); console.log(out);
+  } finally { child?.kill(); web?.close(); p.compiler.stop(); setTimeout(() => { try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); } catch { } process.exit(); }, 500); }
+}
+
 const commands = {
   async dev() { const d = await dev({ game: chooseGame(opt.game), port: +(opt.port ?? 5180) }); process.on('SIGINT', () => { d.stop(); process.exit(); }); },
   async check() { const bad = crossings(); if (bad.length) throw new Error(bad.join('\n')); for (const game of asked()) { const p = await project({ level: 'none', game }); p.compiler.stop(); console.log(`型の検査を通りました。図は ${inRoot(inGame(game, 'model.md'))} にあります。`); } },
@@ -109,20 +124,11 @@ const commands = {
       console.log(`計算 中央 ${t[t.length >> 1].toFixed(2)} / 99% ${t[Math.floor(t.length * .99)].toFixed(2)} / 最大 ${t.at(-1).toFixed(2)} ミリ秒、描く命令作り ${((performance.now() - d) / 50).toFixed(2)} ミリ秒(${s.draw().length / 10}個)`);
     }, tuning);
   },
-  async shot() {
-    const p = await project(), exe = browser(), out = path.resolve(opt.out ?? 'shot.png');
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'igata-')); let child, web;
-    try {
-      const replay = record((await session(p)).actions);
-      const png = await new Promise((ok, no) => {
-        const timer = setTimeout(() => no(new Error('画像を作れませんでした(60秒で打ち切り)')), 60000);
-        serve(p, { port: 0, shot: { input: { replay, tick: +(opt.tick ?? replay.ticks) }, done: d => { clearTimeout(timer); ok(d); }, fail(e) { clearTimeout(timer); no(e); } } }).then(w => {
-          web = w; child = spawn(exe, ['--headless=new', '--no-first-run', '--enable-unsafe-swiftshader', ...(process.getuid?.() === 0 ? ['--no-sandbox'] : []), `--user-data-dir=${dir}`, `http://localhost:${w.port}/?shot=1`], { stdio: 'ignore' }); child.on('error', no);
-        }, no);
-      });
-      fs.writeFileSync(out, png); console.log(out);
-    } finally { child?.kill(); web?.close(); p.compiler.stop(); setTimeout(() => { try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); } catch { } process.exit(); }, 500); }
-  },
+  shot: () => capture(path.resolve(opt.out ?? 'shot.png'), replay => ({ input: { tick: +(opt.tick ?? replay.ticks) }, limit: 60 })),
+  video: () => capture(path.resolve(opt.out ?? 'video.mp4'), replay => {
+    const to = Math.min(+(opt.tick ?? replay.ticks), replay.ticks), from = Math.max(0, to - Math.round(+(opt.seconds ?? Infinity) * 60)); if (!(from < to)) throw new Error('動画の長さが0秒です。--tick と --seconds を見直します');
+    return { input: { film: { from, to } }, limit: 60 + to };
+  }),
   async page() {
     const size = (opt.size ?? '1280x960').match(/^(\d+)x(\d+)$/)?.slice(1).map(Number); if (!size) throw new Error('--size は 1280x960 のように書きます');
     const exe = browser(), p = new Project(chooseGame(opt.game)), shotsOfLastRun = path.join(root, '.igata/page'); let web, checked;
@@ -134,7 +140,7 @@ const commands = {
   },
   async dist() {
     const p = await project(); p.compiler.stop(); const dir = path.join(root, 'dist'); fs.mkdirSync(dir, { recursive: true });
-    for (const f of ['core.js', 'gl.js', 'audio.js', 'main.js', 'palette.js', 'style.css', 'model.css', 'model.js', 'shape.js', 'compare.js', 'dagre.min.js', 'dagre.LICENSE.txt']) fs.copyFileSync(path.join(root, 'host', f), path.join(dir, f));
+    for (const f of ['core.js', 'gl.js', 'audio.js', 'main.js', 'palette.js', 'film.js', 'mp4.js', 'style.css', 'model.css', 'model.js', 'shape.js', 'compare.js', 'dagre.min.js', 'dagre.LICENSE.txt']) fs.copyFileSync(path.join(root, 'host', f), path.join(dir, f));
     fs.copyFileSync(path.join(root, 'runtime/rt.wasm'), path.join(dir, 'runtime.wasm')); fs.writeFileSync(path.join(dir, 'game.wasm'), p.read(p.state.code.whole));
     const first = { game: p.game, code: { whole: 'game.wasm', patches: [] }, runtime: 'runtime.wasm', knobs: p.model.knobs, palette: p.model.palette, tuning: p.tuning, fingerprint: p.state.fingerprint };
     const page = (name, key, value, more = '') => fs.writeFileSync(path.join(dir, name), fs.readFileSync(path.join(root, 'host', name), 'utf8')

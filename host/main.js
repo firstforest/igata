@@ -3,6 +3,7 @@ import { Screen, W, H } from './gl.js';
 import { Speaker } from './audio.js';
 import { spokenInput } from './shape.js';
 import { Wardrobe } from './palette.js';
+import { film } from './film.js';
 
 const $ = id => document.getElementById(id), canvas = $('canvas'), query = new URLSearchParams(location.search);
 const STEP = 1000 / 60, screen = new Screen(canvas), speaker = new Speaker();
@@ -15,7 +16,7 @@ function fit() {
 if (query.has('shot')) screen.resize(W, H); else new ResizeObserver(fit).observe($('stage'));
 
 const down = new Set(), tapped = new Set(), touching = new Set(); let touchDown = null, touchedBefore = false, leading = null, byMouse = false, mouseOver = false; const forgetTaps = () => { tapped.clear(); touchDown = null; }; let pointer = { x: W / 2, y: H / 2 };
-const typing = e => e.target instanceof HTMLInputElement && e.target.type !== 'range';
+const typing = e => e.target instanceof HTMLSelectElement || e.target instanceof HTMLInputElement && e.target.type !== 'range';
 const beforeOtherListeners = { capture: true };
 addEventListener('keydown', e => {
   speaker.wakeOnUserGesture(); if (typing(e) || e.ctrlKey || e.metaKey) return;
@@ -136,7 +137,18 @@ $('defaults').onclick = () => { changed = {}; apply(); showKnobs(); };
 $('keep').onclick = async () => { const r = await (await post('/replay', session.save())).json(); $('keep').textContent = '保存しました'; $('keep').title = r.file; setTimeout(() => $('keep').textContent = '記録を保存', 1500); };
 $('open').onclick = () => $('file').click();
 $('file').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) try { open(JSON.parse(await f.text())); if (trouble.game.title === unopened) report([]); } catch (e) { report([{ text: String(e.message ?? e) }], unopened); } };
+const hand = (blob, name) => { const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); };
+let filming = null; const filmOf = (from, to, more) => film({ played: session, from, to, themes: screen.themes, tried: screen.tried, ...more });
+$('film').onclick = async () => {
+  if (filming) return filming.abort();
+  if (session.goal !== undefined) return; const to = session.tick, seconds = +$('span').value, from = seconds ? Math.max(0, to - seconds * 60) : 0; if (from === to) return;
+  const { signal } = filming = new AbortController(), show = part => { $('film').textContent = `やめる ${Math.floor(part * 100)}%`; }; pause(true); $('span').disabled = true; show(0);
+  try { hand(await filmOf(from, to, { signal, onProgress: show }), `${game}-${Math.floor(from / 60)}-${Math.ceil(to / 60)}.mp4`); if (trouble.game.title === unfilmed) report([]); } catch (e) { if (!signal.aborted) report([{ text: String(e.message ?? e) }], unfilmed); }
+  filming = null; $('span').disabled = false; $('film').textContent = '動画を保存';
+};
+$('span').onchange = () => canvas.focus();
 const stopped = '実行中のエラー';
+const unfilmed = '動画を作れませんでした';
 const unsaved = '配色を保存できませんでした';
 const unopened = '記録を開けませんでした';
 function open(data) { session.open(data); shelf.ignore(); setLoop(null); changed = Object.fromEntries(knobs.map((k, i) => [k.name, session.values[i]])); showKnobs(); pause(false); paint(); status(); }
@@ -191,8 +203,9 @@ async function update(m) {
   const tuningSolved = trouble.tuning.notes.length > 0 && !m.tuningProblem;
   knobs = m.knobs; if (!session.values || tuningSolved) changed = { ...m.tuning }; dropOutOfRange();
   const at = session.log.length ? session.tick : 0, isFirst = !session.state;
+  const interrupted = m.edition !== edition && filming; if (interrupted) interrupted.abort();
   const kept = await session.load(m.code, bytes, m.fingerprint, tuningValues(knobs, changed));
-  crashed = false; if (m.edition !== edition || trouble.game.title !== stopped) report([]); reportTuning(m.tuningProblem); wardrobe.adopt(m.palette); showKnobs(); showActions();
+  crashed = false; if (m.edition !== edition || ![stopped, unfilmed].includes(trouble.game.title)) report([]); if (interrupted) report([{ text: '途中で、コードが変わりました' }], unfilmed); reportTuning(m.tuningProblem); wardrobe.adopt(m.palette); showKnobs(); showActions();
   if (isFirst) shelf.startFrom(session.seed);
   if (kept) guard(() => speaker.follow(session.music(), { rewritten: true }));
   if (!kept && at) await go(at);
@@ -212,8 +225,9 @@ async function start() {
   window.igata = { session, go, pause, screen, get info() { return { ...info, step: average }; } };
   if (first.code) await update(first); if (first.notes?.length) report(first.notes); reportTuning(first.tuningProblem); heard = tuningText(first);
   if (query.has('shot')) {
-    const data = await (await fetch('/shot-input')).json(); pause(true); session.open(data.replay); session.seek(data.tick); paint();
-    canvas.toBlob(b => fetch('/shot', { method: 'POST', headers: { 'content-type': 'image/png' }, body: b })); return;
+    const data = await (await fetch('/shot-input')).json(); pause(true); session.open(data.replay); const shot = b => fetch('/shot', { method: 'POST', headers: { 'content-type': b.type }, body: b });
+    if (data.film) { session.seek(data.film.to); return void await shot(await filmOf(data.film.from, data.film.to)); }
+    session.seek(data.tick); paint(); canvas.toBlob(shot); return;
   }
   fit(); requestAnimationFrame(frame);
   if (!alone) {
