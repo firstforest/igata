@@ -99,13 +99,11 @@ machine Phase where
   entry boot : Title := {}
   /-- 始める -/
   transition begin (_t : Title) (battle : Battle) : Playing := { battle }
-  /-- 1ステップ進む -/
-  transition advance (_p : Playing) (o : Outcome) : Playing | Settling :=
+  transition advance (_p : Playing) (o : Outcome) : /-- 戦い続ける -/ Playing | /-- 決着がつく -/ Settling :=
     match o with
     | .ongoing battle => .playing { battle }
     | .settled battle verdict => .settling { battle, verdict, left := 50 }
-  /-- 余韻が過ぎる -/
-  transition settle (s : Settling) : Settling | Over :=
+  transition settle (s : Settling) : /-- 余韻にひたる -/ Settling | /-- 余韻が過ぎる -/ Over :=
     match s.tick with
     | some s => .settling s
     | none => .over { battle := s.battle, verdict := s.verdict }

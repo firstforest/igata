@@ -12,7 +12,7 @@ stateDiagram-v2
   Game_Hopper_Leaping : 跳んでいる
   [*] --> Game_Hopper_Crouching : 現れる
   Game_Hopper_Crouching --> Game_Hopper_Crouching : 溜める
-  Game_Hopper_Crouching --> Game_Hopper_Leaping : 溜める
+  Game_Hopper_Crouching --> Game_Hopper_Leaping : 跳び出す
   Game_Hopper_Leaping --> Game_Hopper_Leaping : 飛ぶ
   Game_Hopper_Leaping --> Game_Hopper_Crouching : 着地して向き直る
 ```
@@ -30,7 +30,7 @@ stateDiagram-v2
   Game_Frog_Standing --> Game_Frog_Rising : はね返る
   Game_Frog_Standing --> Game_Frog_Falling : 足を踏み外す
   Game_Frog_Rising --> Game_Frog_Rising : 上がる
-  Game_Frog_Rising --> Game_Frog_Falling : 上がる
+  Game_Frog_Rising --> Game_Frog_Falling : 頂点を過ぎる
   Game_Frog_Rising --> Game_Frog_Falling : 頭をぶつける
   Game_Frog_Falling --> Game_Frog_Falling : 落ちる
   Game_Frog_Falling --> Game_Frog_Rising : 踏み外した直後に跳ぶ
@@ -50,13 +50,13 @@ stateDiagram-v2
   [*] --> Game_Phase_Choosing : 起動
   Game_Phase_Choosing --> Game_Phase_Choosing : 選択中を動かす
   Game_Phase_Choosing --> Game_Phase_Playing : 出発する
-  Game_Phase_Playing --> Game_Phase_Playing : 1ステップ進む
-  Game_Phase_Playing --> Game_Phase_Fainted : 1ステップ進む
-  Game_Phase_Playing --> Game_Phase_Arrived : 1ステップ進む
+  Game_Phase_Playing --> Game_Phase_Playing : 進み続ける
+  Game_Phase_Playing --> Game_Phase_Fainted : 気を失う
+  Game_Phase_Playing --> Game_Phase_Arrived : 着く
   Game_Phase_Playing --> Game_Phase_Choosing : 道のりを選びに戻る
-  Game_Phase_Fainted --> Game_Phase_Fainted : 起き上がる
+  Game_Phase_Fainted --> Game_Phase_Fainted : 気を失い続ける
   Game_Phase_Fainted --> Game_Phase_Playing : 起き上がる
-  Game_Phase_Arrived --> Game_Phase_Arrived : 喜び終わる
+  Game_Phase_Arrived --> Game_Phase_Arrived : 喜ぶ
   Game_Phase_Arrived --> Game_Phase_Cleared : 喜び終わる
   Game_Phase_Cleared --> Game_Phase_Playing : 次の道のりか、もう一度
   Game_Phase_Cleared --> Game_Phase_Choosing : 道のりを選びに戻る

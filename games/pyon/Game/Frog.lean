@@ -38,8 +38,7 @@ machine Frog where
   transition bounce (s : Standing) (pos : Vec2) (speed : Float) : Rising := { pos, facing := s.facing, run := s.run, speed, leap := .bounce }
   /-- 足を踏み外す -/
   transition slip (s : Standing) (pos : Vec2) (grace : Pos) : Falling := { pos, facing := s.facing, run := s.run, speed := 0, grace := some grace }
-  /-- 上がる -/
-  transition climb (r : Rising) (pos : Vec2) (speed : Float) : Rising | Falling :=
+  transition climb (r : Rising) (pos : Vec2) (speed : Float) : /-- 上がる -/ Rising | /-- 頂点を過ぎる -/ Falling :=
     if speed > 0 then .rising { r with pos, speed } else .falling { pos, facing := r.facing, run := r.run, speed := 0, grace := none }
   /-- 頭をぶつける -/
   transition bump (r : Rising) (pos : Vec2) : Falling := { pos, facing := r.facing, run := r.run, speed := 0, grace := none }

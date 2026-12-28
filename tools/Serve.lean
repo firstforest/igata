@@ -150,7 +150,7 @@ def namelessIn (before env : Environment) (added : Array ConstantInfo) : IO (Arr
     (getStructureFields env n).filter (fun f => !given.contains f && !inherited.contains f && (isSubobjectField? env n f).isNone) |>.map (n ++ ·)
   let machines := newOf Igata.Model.machines
   let mut wanted : Array (Option Name × Name) := #[]
-  for m in machines do wanted := wanted ++ (#[m.name] ++ m.states ++ m.transitions.map (·.name)).map (none, ·)
+  for m in machines do wanted := wanted ++ (#[m.name] ++ m.states ++ m.transitions.flatMap (·.arrivals.map (·.2))).map (none, ·)
   for t in newOf Igata.Model.traits do
     wanted := wanted ++ (#[t.name] ++ t.fields.map (t.name ++ `Self ++ ·) ++ t.actions.map (t.name ++ ·.name)).map (none, ·)
   for c in added do
@@ -388,8 +388,8 @@ def modelJson (env : Environment) : IO Json := do
   let ms := (Igata.Model.machines env)
   let machines ← ms.mapM fun m => do
     let states ← m.states.mapM fun s => return Json.mkObj [("name", s.toString), ("label", toJson (← label env s))]
-    let trans ← m.transitions.mapM fun t => do return Json.mkObj [("name", t.name.toString), ("label", toJson (← label env t.name)),
-      ("from", toJson (match t.source with | .nowhere => none | .state s => some s.toString | .anyState => some m.name.toString)), ("to", toJson (t.targets.map fun x => x.map (·.toString)))]
+    let trans ← m.transitions.mapM fun t => do return Json.mkObj [("name", t.name.toString),
+      ("from", toJson (match t.source with | .nowhere => none | .state s => some s.toString | .anyState => some m.name.toString)), ("to", toJson (← t.arrivals.mapM fun (target, named) => return Json.mkObj [("state", toJson (target.map (·.toString))), ("name", named.toString), ("label", toJson (← label env named))]))]
     return Json.mkObj [("name", m.name.toString), ("label", toJson (← label env m.name)), ("states", toJson states), ("transitions", toJson trans)]
   let types ← typesFrom env `Game [`Game.World] {} #[]
   let stages ← (Igata.Model.stages env).mapM fun s => do

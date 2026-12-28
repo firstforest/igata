@@ -44,18 +44,18 @@ function joined(links) {
   return [...out.values()];
 }
 
+export const movesOf = m => m.transitions.flatMap(t => t.to.map(to => ({ from: t.from, to: to.state, text: nameOf(to) })));
 export const anyState = 'どの状態からでも', leavesAnyState = m => m.transitions.some(t => t.from === m.name);
 function machineSheet(model, m) {
-  const boxes = [], types = new Map(model.types.map(t => [t.name, t]));
-  if (m.transitions.some(t => !t.from)) boxes.push({ id: 'start', kind: 'start', rows: [] });
+  const moves = movesOf(m), boxes = [], types = new Map(model.types.map(t => [t.name, t]));
+  if (moves.some(x => !x.from)) boxes.push({ id: 'start', kind: 'start', rows: [] });
   for (const s of m.states) {
-    const own = m.transitions.filter(t => t.from === s.name && t.to.includes(s.name)).map(nameOf), t = types.get(s.name);
+    const own = moves.filter(x => x.from === s.name && x.to === s.name).map(x => x.text), t = types.get(s.name);
     boxes.push({ id: s.name, title: nameOf(s), kind: 'state', rows: [...(t ? rowsOf(model, t) : []), ...own.map(n => ({ text: `↻ ${n}`, style: 'on', loop: n }))] });
   }
   if (leavesAnyState(m)) boxes.push({ id: m.name, title: anyState, kind: 'state', rows: [] });
-  if (m.transitions.some(t => t.to.includes(null))) boxes.push({ id: 'end', kind: 'end', rows: [] });
-  const moves = m.transitions.flatMap(t => t.to.filter(to => to !== t.from).map(to => ({ from: t.from ?? 'start', to: to ?? 'end', text: nameOf(t) })));
-  return { id: m.name, title: nameOf(m), boxes, links: joined(moves) };
+  if (moves.some(x => !x.to)) boxes.push({ id: 'end', kind: 'end', rows: [] });
+  return { id: m.name, title: nameOf(m), boxes, links: joined(moves.filter(x => x.from !== x.to).map(x => ({ from: x.from ?? 'start', to: x.to ?? 'end', text: x.text }))) };
 }
 
 function flowSheet(model, f) {

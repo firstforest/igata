@@ -19,8 +19,7 @@ machine Forge where
   transition begin (_c : Cold) (kind : Kind) : Working := { making := kind, waiting := [], left := kind.toil }
   /-- 順番に加える -/
   transition enqueue (w : Working) (kind : Kind) : Working := { w with waiting := w.waiting ++ [kind] }
-  /-- 作り進める -/
-  transition hammer (w : Working) : Working | Cold :=
+  transition hammer (w : Working) : /-- 作り進める -/ Working | /-- 作り終わる -/ Cold :=
     match w.tick, w.waiting with
     | some w, _ => .working w
     | none, [] => .cold {}
@@ -101,8 +100,7 @@ machine Rival where
   entry wake : Gathering := { waves := 0 }
   /-- 攻める -/
   transition launch (g : Gathering) : Attacking := { waves := g.waves + 1, left := 1500 }
-  /-- 次に備える -/
-  transition wait (a : Attacking) : Attacking | Gathering :=
+  transition wait (a : Attacking) : /-- 攻め続ける -/ Attacking | /-- 次に備える -/ Gathering :=
     match a.tick with
     | some a => .attacking a
     | none => .gathering { waves := a.waves }
@@ -157,8 +155,7 @@ machine Phase where
   entry boot : Title := {}
   /-- 始める -/
   transition begin (_t : Title) (battle : Battle) : Playing := { battle }
-  /-- 1ステップ戦う -/
-  transition advance (_p : Playing) (o : Outcome) : Playing | Over :=
+  transition advance (_p : Playing) (o : Outcome) : /-- 戦い続ける -/ Playing | /-- 決着がつく -/ Over :=
     match o with
     | .ongoing battle => .playing { battle }
     | .settled battle verdict => .over { battle, verdict }

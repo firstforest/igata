@@ -142,14 +142,12 @@ machine Phase where
   entry boot : Title := {}
   /-- はじめる -/
   transition begin (_t : Title) : Playing := { battle := .fresh }
-  /-- 1ステップ戦う -/
-  transition advance (_p : Playing) (o : Outcome) : Playing | Dealing | Over :=
+  transition advance (_p : Playing) (o : Outcome) : /-- 戦い続ける -/ Playing | /-- レベルが上がる -/ Dealing | /-- 力尽きる -/ Over :=
     match o with
     | .ongoing battle => .playing { battle }
     | .levelUp battle offers wait => .dealing { battle, offers, steps := wait, age := ⟨0, wait.property⟩ }
     | .dead battle => .over { battle }
-  /-- 配る -/
-  transition deal (d : Dealing) : Dealing | Choosing :=
+  transition deal (d : Dealing) : /-- 配る -/ Dealing | /-- 配り終わる -/ Choosing :=
     match d.age.next? with
     | some age => .dealing { d with age }
     | none => .choosing { battle := d.battle, offers := d.offers, view := .fresh }

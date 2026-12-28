@@ -22,14 +22,14 @@ stateDiagram-v2
   Game_Mind_Chase --> Game_Mind_Fetch : 石を見つける
   Game_Mind_Fetch --> Game_Mind_Chase : 蹴った
   Game_Mind_Fetch --> Game_Mind_Fetch : 石へ急ぐ
-  Game_Mind_Fetch --> Game_Mind_Chase : 石へ急ぐ
+  Game_Mind_Fetch --> Game_Mind_Chase : 間に合わない
   Game_Mind_Fetch --> Game_Mind_Chase : あきらめる
   Game_Mind_Chase --> Game_Mind_Windup : 間合いに入った
   Game_Mind_Windup --> Game_Mind_Windup : 力をためる
-  Game_Mind_Windup --> Game_Mind_Attack : 力をためる
+  Game_Mind_Windup --> Game_Mind_Attack : 攻めかかる
   Game_Mind_Attack --> Game_Mind_Attack : 攻め続ける
-  Game_Mind_Attack --> Game_Mind_Dazed : 攻め続ける
-  Game_Mind_Dazed --> Game_Mind_Dazed : 立ち直る
+  Game_Mind_Attack --> Game_Mind_Dazed : 攻め終わる
+  Game_Mind_Dazed --> Game_Mind_Dazed : 目を回し続ける
   Game_Mind_Dazed --> Game_Mind_Chase : 立ち直る
   Game_Mind_Fetch --> Game_Mind_Chase : 狙う石が消える
 ```
@@ -46,19 +46,19 @@ stateDiagram-v2
   [*] --> Game_Body_Prowling : 敵が現れる
   [*] --> Game_Body_Lying : 物が生える
   Game_Body_Prowling --> Game_Body_Prowling : 考えて歩く
-  Game_Body_Prowling --> Game_Body_Prowling : 傷を受ける
-  Game_Body_Prowling --> Game_Body_Broken : 傷を受ける
+  Game_Body_Prowling --> Game_Body_Prowling : 傷に耐える
+  Game_Body_Prowling --> Game_Body_Broken : 倒れる
   Game_Body_Prowling --> Game_Body_Held : 敵が掴まれる
   Game_Body_Lying --> Game_Body_Held : 物が持ち上がる
   Game_Body_Lying --> Game_Body_Flying : 蹴られる
   Game_Body_Lying --> Game_Body_Broken : 誘爆する
-  Game_Body_Held --> Game_Body_Held : もがく
-  Game_Body_Held --> Game_Body_Prowling : もがく
+  Game_Body_Held --> Game_Body_Held : 持たれ続ける
+  Game_Body_Held --> Game_Body_Prowling : 抜け出す
   Game_Body_Held --> Game_Body_Flying : 投げられる
   Game_Body_Flying --> Game_Body_Flying : 飛び続ける
-  Game_Body_Flying --> Game_Body_Prowling : 落ちる
-  Game_Body_Flying --> Game_Body_Lying : 落ちる
-  Game_Body_Flying --> Game_Body_Broken : 落ちる
+  Game_Body_Flying --> Game_Body_Prowling : 敵が落ちる
+  Game_Body_Flying --> Game_Body_Lying : 物が落ちる
+  Game_Body_Flying --> Game_Body_Broken : 落ちて壊れる
 ```
 
 ### 場面(Phase)
@@ -71,9 +71,9 @@ stateDiagram-v2
   Game_Phase_Over : 終わり
   [*] --> Game_Phase_Title : 起動
   Game_Phase_Title --> Game_Phase_Playing : 始める
-  Game_Phase_Playing --> Game_Phase_Playing : 1ステップ進む
-  Game_Phase_Playing --> Game_Phase_Settling : 1ステップ進む
-  Game_Phase_Settling --> Game_Phase_Settling : 余韻が過ぎる
+  Game_Phase_Playing --> Game_Phase_Playing : 戦い続ける
+  Game_Phase_Playing --> Game_Phase_Settling : 決着がつく
+  Game_Phase_Settling --> Game_Phase_Settling : 余韻にひたる
   Game_Phase_Settling --> Game_Phase_Over : 余韻が過ぎる
   Game_Phase_Over --> Game_Phase_Title : 題名へ戻る
 ```

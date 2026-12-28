@@ -92,8 +92,7 @@ machine Phase where
   transition regard (_c : Choosing) (focus : LevelId) : Choosing := { focus }
   /-- 面を始める -/
   transition begin (_c : Choosing) (level : LevelId) : Playing := { play := .start level }
-  /-- かたむける -/
-  transition tilt (p : Playing) (turn : Turn) : Playing | Settling :=
+  transition tilt (p : Playing) (turn : Turn) : /-- かたむける -/ Playing | /-- 決着がつく -/ Settling :=
     match turn with
     | .still => .playing p
     | .ongoing play => .playing { play }
@@ -104,8 +103,7 @@ machine Phase where
   transition restart (p : Playing) : Playing := { play := .start p.play.level }
   /-- 面を選びに戻る -/
   transition leave (p : Playing) : Choosing := { focus := p.play.level }
-  /-- 落ち着く -/
-  transition settle (s : Settling) : Settling | Cleared | Lost :=
+  transition settle (s : Settling) : /-- 転がる -/ Settling | /-- 解ける -/ Cleared | /-- 玉が落ちる -/ Lost :=
     match s.tick, s.ending with
     | some s, _ => .settling s
     | none, .solved moves => .cleared { level := s.level, board := s.board, moves }

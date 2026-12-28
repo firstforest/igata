@@ -149,6 +149,14 @@ machine Door where
   state Open
   /-- 止める -/
   ${halt} : Closed := {}`;
+const ajar = (name, goals) => `/-- 扉 -/
+machine Door where
+  /-- 閉 -/
+  state Closed
+  /-- 開 -/
+  state Open
+  ${name}
+  transition swing (d : Open) (wind : Bool) : ${goals} := if wind then .closed {} else .open d`;
 const beforeTotal = code => swap('Use', 'def total', `${code}\n\ndef total`);
 const saving = both(beforeTotal('/-- 札 -/\nstructure Plain where\n  /-- 1 -/\n  one : Nat := 1\nderiving Repr, Savable'), swap('World', 'where\n', 'where\n  /-- 札 -/\n  kept : Records Plain := .blank\n'), swap('World', 'end Game', 'saves World.kept\nend Game'), swap('Look', '+ total)', '+ total) ++ saved w'));
 const each = f => files => Object.keys(files).filter(n => /^Ward/.test(n)).reduce((x, n) => f(n)(x), files);
@@ -370,6 +378,10 @@ def table`)) },
   { name: '別の扉も受け取る遷移', change: beforeTotal(`${anyState('transition halt (_other : Door) (_o : Open)')}\n\ndef halted (d : Door) (o : Door.Open) : Door := .closed (o.halt d)`) },
   { name: '名簿を受け取るmachineで、どの状態からでも行ける遷移', change: beforeTotal(`${chasing(', lost => Rest', ', lost => forget')}\n  /-- 休ませる -/\n  transition calm (_d : Duty) (_others : Array (Duty foes)) : Rest := {}\n\ndef calmed (d : Duty foes) : Duty foes := .rest (d.calm #[])`) },
   { name: '隅に置く部品を、ボタンの中に書く', change: swap('Look', '@[export game_hear]', 'def cornered : Ui Nat Unit := Ui.button 1 (Ui.pinned .topRight 12 (Ui.text "a" 9 default))\n\n@[export game_hear]'), wrong: ['Look', 'Pinned'] },
+  { name: '行き先ごとに名前を付けた遷移', change: beforeTotal(ajar('', '/-- 開いたまま -/ Open | /-- 閉まる -/ Closed')) },
+  { name: '名前の無い行き先がある遷移', change: beforeTotal(ajar('', '/-- 開いたまま -/ Open | Closed')), wrong: ['Use', '`Closed` へ行く時の表示名'] },
+  { name: '行き先が2つある遷移に、前から名前を付ける', change: beforeTotal(ajar('/-- 揺れる -/', '/-- 開いたまま -/ Open | /-- 閉まる -/ Closed')), wrong: ['Use', '行き先ごとに書く'] },
+  { name: '行き先が1つの遷移で、行き先に名前を付ける', change: beforeTotal(anyState('transition halt (_d : Door)').replace(': Closed :=', ': /-- 閉まる -/ Closed :=')), wrong: ['Use', '`halt` の前に書く'] },
   { name: 'どの状態からでも行ける遷移を、entryと書く', change: beforeTotal(anyState('entry halt (_d : Door)')), wrong: ['Use', 'transition と書く'] },
   { name: '画面が使ったキーは、同じキーの操作に渡らない', change: swap('Look', '@[export game_hear]', `${received('Ui.onMove id (Ui.text "a" 9 default)', 'heard.act == some .left && heard.rest.walk == .zero && heard.rest.undo')}
 

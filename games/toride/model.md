@@ -20,7 +20,7 @@ stateDiagram-v2
   Game_Job_Walking --> Game_Job_Idle : 着いた
   Game_Job_Heading --> Game_Job_Digging : 着いた
   Game_Job_Digging --> Game_Job_Digging : 掘り進める
-  Game_Job_Digging --> Game_Job_Hauling : 掘り進める
+  Game_Job_Digging --> Game_Job_Hauling : 掘り終わる
   Game_Job_Hauling --> Game_Job_Heading : 納めた
 ```
 
@@ -49,7 +49,7 @@ stateDiagram-v2
   Game_Forge_Cold --> Game_Forge_Working : 作り始める
   Game_Forge_Working --> Game_Forge_Working : 順番に加える
   Game_Forge_Working --> Game_Forge_Working : 作り進める
-  Game_Forge_Working --> Game_Forge_Cold : 作り進める
+  Game_Forge_Working --> Game_Forge_Cold : 作り終わる
 ```
 
 ### 囲む手(Grip)
@@ -72,7 +72,7 @@ stateDiagram-v2
   Game_Rival_Attacking : 攻めている
   [*] --> Game_Rival_Gathering : 始め
   Game_Rival_Gathering --> Game_Rival_Attacking : 攻める
-  Game_Rival_Attacking --> Game_Rival_Attacking : 次に備える
+  Game_Rival_Attacking --> Game_Rival_Attacking : 攻め続ける
   Game_Rival_Attacking --> Game_Rival_Gathering : 次に備える
 ```
 
@@ -85,8 +85,8 @@ stateDiagram-v2
   Game_Phase_Over : 終わり
   [*] --> Game_Phase_Title : 起動
   Game_Phase_Title --> Game_Phase_Playing : 始める
-  Game_Phase_Playing --> Game_Phase_Playing : 1ステップ戦う
-  Game_Phase_Playing --> Game_Phase_Over : 1ステップ戦う
+  Game_Phase_Playing --> Game_Phase_Playing : 戦い続ける
+  Game_Phase_Playing --> Game_Phase_Over : 決着がつく
   Game_Phase_Over --> Game_Phase_Title : 題名へ戻る
 ```
 
