@@ -1,14 +1,23 @@
-const opening = /^ *\{ name := s?"(.*?)"/;
+const opening = /^ *\{ name := (?:s!)?"(.*?)"/;
 const setting = /^(?:import|open|namespace|section|end|variable|set_option)\b/, goesOn = /^[|\])}]/;
 const topLevel = /^(?:@\[[^\]]*\] *)?(?:private |partial |protected )*(?:def|abbrev|structure|inductive|instance|theorem|macro|syntax)\b\s*([^\s:({\[]*)/;
 
-function withoutCommentLines(text) {
-  let depth = 0;
-  return text.split(/\r?\n/).map(line => {
-    if (!depth && !/^\s*\/-/.test(line)) return /^\s*--/.test(line) ? '' : line;
-    for (const { 0: mark, index } of line.matchAll(/\/-|-\//g)) { depth += mark === '/-' ? 1 : -1; if (!depth) return line.slice(index + 2).trimStart(); }
-    return '';
-  });
+const tokenInCode = /r(#*)"[^]*?"\1|[a-z]+!"|"(?:\\[^]|[^"\\])*"|[\p{L}_][\p{L}\p{N}_'?!]*?(?=!"|[^\p{L}\p{N}_'?!]|$)|'(?:\\.[^']*|[^\\'\n])'|\/-|--[^\n]*|[^]/uy, tokenInInterpolation = /\\[^]|[^]/uy, tokenInComment = /\/-|-\/|[^]/uy;
+function withoutComments(text) {
+  let out = '', at = 0;
+  const take = kind => { kind.lastIndex = at; const [token] = kind.exec(text); at += token.length; return token; };
+  const comment = () => { for (let depth = 1; depth && at < text.length;) { const t = take(tokenInComment); if (t === '/-') depth++; else if (t === '-/') depth--; else if (t === '\n') out += t; } };
+  const interpolation = () => { while (at < text.length) { const t = take(tokenInInterpolation); out += t; if (t === '"') return; if (t === '{') code(true); } };
+  const code = nested => {
+    for (let braces = 0; at < text.length;) {
+      const t = take(tokenInCode);
+      if (t === '/-') { comment(); continue; }
+      if (t.startsWith('--')) continue;
+      out += t;
+      if (/^[a-z]+!"$/.test(t)) interpolation(); else if (t === '{') braces++; else if (t === '}' && nested && !braces--) return;
+    }
+  };
+  code(false); return out;
 }
 
 function partsOf(sources) {
@@ -16,7 +25,7 @@ function partsOf(sources) {
   const open = name => { let n = 1; key = name; while (parts.has(key)) key = `${name}(${++n}つ目)`; parts.set(key, []); };
   for (const text of sources) {
     key = undefined;
-    for (const line of withoutCommentLines(text)) {
+    for (const line of withoutComments(text).split(/\r?\n/)) {
       if (setting.test(line)) { key = undefined; continue; }
       const scenario = line.match(opening), other = line.match(topLevel);
       if (scenario) open(`「${scenario[1]}」`); else if (other) open(`\`${other[1] || line.trim()}\``);
