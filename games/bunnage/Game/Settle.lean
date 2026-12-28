@@ -1,3 +1,4 @@
+import Game.Hand
 import Game.Strike
 namespace Game
 open Igata

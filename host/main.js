@@ -50,7 +50,7 @@ canvas.addEventListener('pointerdown', e => {
   aim(e); canvas.setPointerCapture(e.pointerId); speaker.wakeOnUserGesture(); canvas.focus();
   if (e.pointerType === 'mouse') { pushed = 0; followButtons(e); } else press.Pointer(e); });
 addEventListener('click', e => { const byPointer = e.detail > 0; if (byPointer && e.target.closest('button, a, input[type=color]')) canvas.focus({ preventScroll: true }); });
-canvas.addEventListener('contextmenu', e => { if (touching.size && !byMouse || session?.actions.some(a => a.signals.includes('RightButton'))) e.preventDefault(); });
+canvas.addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('pointerup', e => { drag(e); release(e); }); addEventListener('pointercancel', release);
 function read() {
   const signals = new Set([...down, ...[...grips.values()].flatMap(g => g.signals), ...tapped]), place = touchDown ?? pointer, pressed = byMouse ? ['Pointer', 'LeftButton'] : ['Pointer']; if (touchDown) for (const s of pressed) signals.add(s);
