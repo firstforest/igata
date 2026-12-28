@@ -306,6 +306,54 @@ def scenarios : Array Scenario := #[
         wait 1
         bursts := bursts + ((← get).lastCues.filterMap fun | .blast blasts => some blasts.size | _ => none).foldl (· + ·) 0
       expect bursts = 3 },
+  { name := "枝と一緒に投げた大岩は、遠くまで飛び、傷まずに手元へ戻る"
+    start := field #[thing .boulder 50 0, thing .branch (-34) 0] (levelOf 4)
+    script := do
+      hold [.walk .right] 1
+      gripTwo
+      release
+      waitFor "遠くへ行く" 40 fun w _ => w.phase.battle?.any fun b => b.bodies.any fun | .flying f => f.kind = .thing .boulder && Vec2.dist f.pos b.hero.pos > 250 | _ => false
+      waitFor "二つとも落ちる" 90 fun w _ => w.phase.battle?.any fun b => !b.bodies.any (· matches .flying _)
+      expect (← battle).bodies.any fun | .lying l => l.thing = .boulder && l.health.now = l.health.max && Vec2.dist l.pos home < 70 | _ => false },
+  { name := "戻って来た重い物に、手元で押しのけられない"
+    start := field #[thing .boulder 50 0, thing .branch (-34) 0] (levelOf 4)
+    script := do
+      hold [.walk .right] 1
+      gripTwo
+      release
+      let stood := (← battle).hero.pos
+      wait 130
+      expect Vec2.dist (← battle).hero.pos stood < 0.01 },
+  { name := "予測は、投げると壊れる小屋と、枝と投げれば戻って来る小屋を見分ける"
+    start := field #[thing .hut 60 0, thing .branch (-34) 0] (levelOf 4)
+    script := do
+      hold [.walk .right] 1
+      grip
+      expect (← battle).foresee.map (·.breaks) = #[true]
+      hold [.grab, .pair] 1
+      grip
+      expect (← battle).foresee.map (·.breaks) = #[false, false] },
+  { name := "枝と一緒に投げた敵は、手元へ戻って落ちても傷む"
+    start := field #[foe .orc 46 0, thing .branch (-34) 0] (levelOf 3)
+    script := do
+      hold [.walk .right] 1
+      gripTwo
+      release
+      waitFor "オークが落ちる" 120 fun w _ => w.phase.battle?.any fun b => b.bodies.any (· matches .prowling _)
+      expect (← healthOf .orc) = some (Species.orc.health.val - powerOf Species.orc.weight / 4) },
+  { name := "小石と一緒に投げた塔は、小石の速さで飛ぶ"
+    start := field #[thing .tower 60 0, thing .pebble (-34) 0] (levelOf 5)
+    script := do
+      hold [.walk .right] 1
+      gripTwo
+      release
+      let speeds := (← battle).bodies.filterMap fun | .flying f => some f.speed.len | _ => none
+      expect speeds.size = 2
+      expect speeds.all fun v => (v - launchSpeed 1).abs < 0.01 },
+  { name := "軽い相方を足しても、歩みは遅くならない"
+    start := field
+    script := do
+      for heavy in [3, 4, 5] do expect paceWith (burdenOf heavy 1) = paceWith heavy },
   { name := "枝と一緒に投げた物は、自分のまわりを回って、うしろの敵にも当たる"
     start := field #[thing .rock 34 0, thing .branch (-24) 0, foe .orc (-100) 0] (levelOf 2)
     script := do
@@ -567,6 +615,17 @@ def scenarios : Array Scenario := #[
       expect (← holding)
       release
       waitFor "崩れる" 60 fun _ cues => broke (.thing .tower) cues },
+  { name := "どの技で投げても、当てた物の耐久が減る"
+    start := field #[foe .orc 40 0]
+    script := do
+      let b ← battle
+      let sight : Sight b.names := { clock := 0, hero := b.hero, bodies := b.bodies, ground := b.ground }
+      let rock := Body.Lying.grow home .rock .loose
+      if light : Thing.rock.weight ≤ (levelOf 2).val then
+        for combo in [none, some Combo.bomb, some (.whirl 0), some .bounce, some .twin] do
+          let flying := (rock.lift .button (levelOf 2) light).throw combo home ⟨10, 0⟩ ⟨60, by decide⟩
+          let left := match (sight.soar flying).body with | .flying f => some f.health.now.val | _ => none
+          expect left = some (Thing.rock.toughness.val - Species.orc.weight) },
   { name := "減った耐久は、落ちても戻らない"
     start := field #[thing .pebble 20 0, foe .slime 120 0]
     script := do
