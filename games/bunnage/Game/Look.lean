@@ -302,7 +302,10 @@ def drawBattle (b : Battle) (fx : Effects) : Draw Unit := do
       posed (burstOut.during age .slowDown) s.pos do
         circle s.pos s.reach ember
         circle s.pos (s.reach * 0.6) sun
-    for (h, age) in fx.pops do posed (popUp.during age .slowDown) h.pos do text (toString h.power) (h.pos + ⟨0, -26⟩) (17 + 3 * h.power.fastFloat.log2) berry
+    for (h, age) in fx.pops do posed (popUp.during age .slowDown) h.pos do
+      let size := 17 + 3 * h.power.fastFloat.log2
+      circle (h.pos + ⟨0, -26⟩) (size * 0.85) (ink.fade 0.6)
+      text (toString h.power) (h.pos + ⟨0, -26⟩) size sun
 
 def drawGauge (p : Vec2) (width share : Float) (c : Color) : Draw Unit := do
   rect p ⟨width, 16⟩ (ink.fade 0.55) 8
