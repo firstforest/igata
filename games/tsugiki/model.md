@@ -114,7 +114,7 @@ classDiagram
   class Game_Tree["木"]
   class Game_Body["敵の種類"]
   class Game_Skill["スキル"]
-  class Game_Need["解放条件"]
+  class Game_Extra["経験値のほかに要る条件"]
   class Game_Spot["木の中の場所"]
   class Game_Hero["主人公"]
   class Game_Canopy["ランの中の木"]
@@ -131,6 +131,7 @@ classDiagram
   class Game_Loot["落ちている部品"]
   class Game_Blast["誘爆"]
   class Game_Side["左右"]
+  class Game_Lack["咲くまでに足りない物"]
   Game_World *-- "1" Game_Phase : 場面
   Game_World *-- "1" Game_Kept : 残す物
   Game_World *-- "1" Game_Effects : 演出
@@ -153,7 +154,7 @@ classDiagram
   Game_Enemy_Fallen *-- "0..1" Game_Part : 落とす部品
   Game_Bloom *-- "1" Game_Skill : 咲いたスキル
   Game_Part *-- "1" Game_Skill : 効果
-  Game_Part *-- "1" Game_Need : 解放条件
+  Game_Part *-- "0..1" Game_Extra : 経験値のほかに要る条件
   Game_Hand *-- "1" Game_Part
   Game_Hand *-- "1" Game_Spot
   Game_Battle *-- "1" Game_Hero : 主人公
@@ -179,10 +180,13 @@ classDiagram
   Game_Address *-- "1" Game_Side
   Game_Address *-- "1" Game_Address
   Game_Sprig *-- "1" Game_Part
+  Game_Sprig *-- "1" Game_Lack
   Game_Sprig *-- "1" Game_Twig
   Game_Sprig *-- "1" Game_Sprig
   Game_Shot ..> "指す" Game_Enemy_Alive : もう当たった敵
   Game_Loot *-- "1" Game_Part : 部品
+  Game_Lack *-- "0..1" Game_Extra
+  Game_Lack *-- "1" Game_Extra
 ```
 
 ### 世界(World)
@@ -261,7 +265,7 @@ classDiagram
 ### 部品(Part)
 
 - 効果: `Skill`
-- 解放条件: `Need`
+- 経験値のほかに要る条件: `Option Extra`
 
 ### 手(Hand)
 
@@ -310,9 +314,8 @@ classDiagram
 - 写し
 - 促し
 
-### 解放条件(Need)
+### 経験値のほかに要る条件(Extra)
 
-- 経験値をためる
 - 敵を倒す
 - 傷つかずにいる
 - 木の実を拾う
@@ -411,3 +414,9 @@ classDiagram
 
 - 左
 - 右
+
+### 咲くまでに足りない物(Lack)
+
+- 経験値だけ
+- 付いた条件だけ
+- 両方

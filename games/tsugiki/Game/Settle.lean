@@ -83,7 +83,7 @@ stage turnOver (s : @& Scene names) (toll : Toll names) (gleaned : @& Gleaned) (
   if comes s.clock carrierEvery.nat 300 then
     foes := foes.join next (← carrier s.clock s.hero.pos)
     next := next + 1
-  let fruits ← if comes s.clock fruitEvery.nat 240 then pure (gleaned.fruits.push { pos := ← around s.hero.pos 200 360 }) else pure gleaned.fruits
+  let fruits ← if growth.canopy.wants .fruit && comes s.clock fruitEvery.nat 240 then pure (gleaned.fruits.push { pos := ← around s.hero.pos 200 360 }) else pure gleaned.fruits
   let { names, kept, remap, .. } := foes
   return { battle := {
     clock := s.clock, hero := (toll.hero.getD s.hero).flourish growth.blooms, canopy := growth.canopy, names, foes := kept

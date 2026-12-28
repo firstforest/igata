@@ -151,6 +151,10 @@ def uproot (t : Tree) (s : Spot) : Tree × List Part :=
   (t.set s.limb twig, out)
 end Tree
 
+/-- 同じ部品をまとめて、効果の順に並べる -/
+def pilesOf (parts : List Part) : List (Part × Nat) :=
+  (parts.eraseDups.mergeSort fun a b => a.place ≤ b.place).map fun p => (p, parts.count p)
+
 /-- 庭。木と、まだ継いでいない部品 -/
 structure Garden where
   /-- 木 -/
@@ -162,10 +166,10 @@ deriving Savable
 namespace Garden
 def fresh : Garden := {
   tree := {
-    left := .graft ⟨.power, .xp⟩ .bud .bud
-    middle := .graft ⟨.shot, .xp⟩ (.graft ⟨.haste, .kills⟩ .bud .bud) .bud
+    left := .graft ⟨.power, none⟩ .bud .bud
+    middle := .graft ⟨.shot, none⟩ (.graft ⟨.haste, none⟩ .bud .bud) .bud
     right := .bud }
-  bag := [⟨.blade, .kills⟩, ⟨.double, .fruit⟩, ⟨.power, .unhurt⟩, ⟨.vigor, .still⟩, ⟨.pierce, .xp⟩] }
+  bag := [⟨.blade, none⟩, ⟨.double, none⟩, ⟨.power, some .unhurt⟩, ⟨.vigor, none⟩, ⟨.pierce, none⟩] }
 
 def parts (g : Garden) : List Part := g.tree.parts ++ g.bag
 
@@ -182,8 +186,6 @@ def uproot (g : Garden) (s : Spot) : Garden :=
 
 def gather (g : Garden) (found : Array Part) : Garden := { g with bag := found.toList ++ g.bag }
 
-def piles (g : Garden) : List (Part × Nat) :=
-  let kinds := g.bag.eraseDups.mergeSort fun a b => a.place ≤ b.place
-  kinds.map fun p => (p, g.bag.count p)
+def piles (g : Garden) : List (Part × Nat) := pilesOf g.bag
 end Garden
 end Game

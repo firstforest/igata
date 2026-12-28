@@ -63,10 +63,8 @@ def about : Skill → String
 instance : Savable Skill := .ofNames "Skill" emblem .shot
 end Skill
 
-/-- 解放条件 -/
-inductive Need
-  /-- 経験値をためる -/
-  | xp
+/-- 経験値のほかに要る条件 -/
+inductive Extra
   /-- 敵を倒す -/
   | kills
   /-- 傷つかずにいる -/
@@ -77,47 +75,52 @@ inductive Need
   | still
 deriving DecidableEq, Inhabited
 
-namespace Need
-instance : Listed Need where
-  all := #[.xp, .kills, .unhurt, .fruit, .still]
+namespace Extra
+instance : Listed Extra where
+  all := #[.kills, .unhurt, .fruit, .still]
   complete a := by cases a <;> simp
 
-def emblem : Need → String
-  | .xp => "経" | .kills => "倒" | .unhurt => "無" | .fruit => "果" | .still => "止"
+def emblem : Extra → String
+  | .kills => "倒" | .unhurt => "無" | .fruit => "果" | .still => "止"
 
-def base : Need → (depth : Nat) → Nat
-  | .xp, 0 => 20 | .xp, 1 => 80 | .xp, 2 => 320 | .xp, _ => 1200
+def base : Extra → (depth : Nat) → Nat
   | .kills, 0 => 15 | .kills, 1 => 60 | .kills, 2 => 220 | .kills, _ => 700
   | .unhurt, 0 => 480 | .unhurt, 1 => 840 | .unhurt, 2 => 1320 | .unhurt, _ => 2100
-  | .fruit, 0 => 1 | .fruit, 1 => 2 | .fruit, 2 => 4 | .fruit, _ => 6
+  | .fruit, 0 => 1 | .fruit, 1 => 2 | .fruit, 2 => 3 | .fruit, _ => 4
   | .still, 0 => 180 | .still, 1 => 360 | .still, 2 => 600 | .still, _ => 960
 
-def about (need : Need) (amount : Nat) : String :=
-  match need with
-  | .xp => s!"経験値を{amount}ためる(待っている枝で山分け)"
+def about (extra : Extra) (amount : Nat) : String :=
+  match extra with
   | .kills => s!"敵を{amount}体倒す"
   | .unhurt => s!"{(amount + 59) / 60}秒間、傷つかずにいる"
   | .fruit => s!"木の実を{amount}個拾う"
   | .still => s!"合わせて{(amount + 59) / 60}秒、立ち止まる"
+end Extra
 
-instance : Savable Need := .ofNames "Need" emblem .xp
-end Need
+/-- 解放に要る経験値。石1つで2増える -/
+def thirstAt : (depth : Nat) → Nat | 0 => 8 | 1 => 20 | 2 => 60 | _ => 180
+
+instance : Listed (Option Extra) where
+  all := #[none] ++ (Listed.all : Array Extra).map some
+  complete a := by cases a with | none => simp | some e => cases e <;> simp [Listed.all]
+
+instance : Savable (Option Extra) := .ofNames "Extra?" (fun | none => "経" | some extra => "経" ++ extra.emblem) none
 
 /-- 部品 -/
 structure Part where
   /-- 効果 -/
   skill : Skill
-  /-- 解放条件 -/
-  need : Need
+  /-- 経験値のほかに要る条件 -/
+  need : Option Extra
 deriving DecidableEq, Inhabited, Savable
 
 namespace Part
 def place (p : Part) : Nat :=
-  ((Listed.all : Array Skill).idxOf p.skill) * (Listed.all : Array Need).size + (Listed.all : Array Need).idxOf p.need
+  ((Listed.all : Array Skill).idxOf p.skill) * (Listed.all : Array (Option Extra)).size + (Listed.all : Array (Option Extra)).idxOf p.need
 
 def draw : Rand Part := do
   let skill := (Listed.all : Array Skill)[← Rand.below (Listed.all : Array Skill).size]
-  let need := (Listed.all : Array Need)[← Rand.below (Listed.all : Array Need).size]
-  return { skill, need }
+  let extra := (Listed.all : Array Extra)[← Rand.below (Listed.all : Array Extra).size]
+  return { skill, need := if ← Rand.chance 0.2 then some extra else none }
 end Part
 end Game
