@@ -47,7 +47,7 @@ stateDiagram-v2
   [*] --> Game_Body_Lying : 物が生える
   Game_Body_Prowling --> Game_Body_Prowling : 考えて歩く
   Game_Body_Prowling --> Game_Body_Prowling : 傷に耐える
-  Game_Body_Prowling --> Game_Body_Broken : 倒れる
+  Game_Body_Prowling --> Game_Body_Flying : 倒れて吹き飛ぶ
   Game_Body_Prowling --> Game_Body_Held : 敵が掴まれる
   Game_Body_Lying --> Game_Body_Held : 物が持ち上がる
   Game_Body_Lying --> Game_Body_Flying : 蹴られる
@@ -113,10 +113,14 @@ flowchart TD
   Game_move["動く"] -- "Scene" --> Game_strike["当てる"]
   Game_move["動く"] -- "Scene" --> Game_suffer["受ける"]
   Game_strike["当てる"] -- "Blows" --> Game_suffer["受ける"]
+  start([始まり]) -- "Battle" --> Game_surge["押し寄せる"]
+  Game_move["動く"] -- "Scene" --> Game_surge["押し寄せる"]
+  Game_suffer["受ける"] -- "Toll" --> Game_surge["押し寄せる"]
   start([始まり]) -- "Battle" --> Game_turnOver["入れ替わる"]
   Game_handle["掴む、投げる"] -- "Handled" --> Game_turnOver["入れ替わる"]
   Game_move["動く"] -- "Scene" --> Game_turnOver["入れ替わる"]
   Game_suffer["受ける"] -- "Toll" --> Game_turnOver["入れ替わる"]
+  Game_surge["押し寄せる"] -- "Surge" --> Game_turnOver["入れ替わる"]
   Game_suffer["受ける"] -- "Toll" --> Game_judge["決着を見る"]
   Game_turnOver["入れ替わる"] -- "Settled" --> Game_judge["決着を見る"]
   Game_handle["掴む、投げる"] -- "Handled" --> Game_signal["知らせる"]
@@ -136,6 +140,7 @@ flowchart TD
 | 体当たり(bump) | 地面の様子<br>体<br>主人公 | hero ← 威力、押し飛ばす |
 | 足踏み(stomps) | 足踏み<br>主人公 | hero ← 威力、押し飛ばす |
 | 炎(breath) | 吐いた炎<br>主人公 | hero ← 威力 3 |
+| 投げた風(wind) | 投げた風<br>地面の様子 | body ← 威力、押し飛ばす |
 | 爆発(blasts) | 起きた爆発<br>地面の様子 | body ← 威力、押し飛ばす |
 
 ## 何が何を持つか
@@ -155,16 +160,19 @@ classDiagram
   class Game_Blowed["当たった所"]
   class Game_Wreck["壊れた跡"]
   class Game_Blast["爆発"]
+  class Game_Spree["続けて倒した勢い"]
   class Game_Battle["戦い"]
   class Game_Verdict["勝ち負け"]
   class Game_Kind["種類"]
-  class Game_Seed["初めに置く体"]
+  class Game_Origin["出どころ"]
   class Game_Hero["主人公"]
   class Game_Body["体"]
   class Game_Sprout["生え直しを待つ所"]
   class Game_Aiming["投げる狙い"]
+  class Game_Tide["群れの様子"]
   class Game_Species["敵"]
   class Game_Thing["物"]
+  class Game_Seed["初めに置く体"]
   class Game_Health["体力"]
   class Game_Body_Prowling["歩いている"]
   class Game_Body_Lying["置いてある"]
@@ -194,21 +202,23 @@ classDiagram
   Game_Effects *-- "*" Game_Blowed : 受けた傷の数字
   Game_Effects *-- "*" Game_Wreck : 壊れていく物
   Game_Effects *-- "*" Game_Blast : 足踏みの輪、爆発の光
+  Game_Effects *-- "0..1" Game_Spree : 続けて倒した勢い
   Game_Phase_Playing *-- "1" Game_Battle : 戦い
   Game_Phase_Settling *-- "1" Game_Battle : 最後の様子
   Game_Phase_Settling *-- "1" Game_Verdict : 勝ち負け
   Game_Phase_Over *-- "1" Game_Battle : 最後の様子
   Game_Phase_Over *-- "1" Game_Verdict : 勝ち負け
   Game_Wreck *-- "1" Game_Kind : 種類
-  Game_Wreck *-- "0..1" Game_Seed : 生えた所
+  Game_Wreck *-- "1" Game_Origin : 出どころ
   Game_Battle *-- "1" Game_Hero : 主人公
   Game_Battle *-- "*" Game_Body : 体
   Game_Battle *-- "*" Game_Sprout : 生え直し
   Game_Battle *-- "*" Game_Blast : 起きる爆発
   Game_Battle *-- "1" Game_Aiming : 狙い
+  Game_Battle *-- "1" Game_Tide : 群れ
   Game_Kind *-- "1" Game_Species
   Game_Kind *-- "1" Game_Thing
-  Game_Seed *-- "1" Game_Kind : 種類
+  Game_Origin *-- "1" Game_Seed
   Game_Hero *-- "1" Game_Health : 体力
   Game_Body *-- "1" Game_Body_Prowling
   Game_Body *-- "1" Game_Body_Lying
@@ -216,22 +226,23 @@ classDiagram
   Game_Body *-- "1" Game_Body_Flying
   Game_Body *-- "1" Game_Body_Broken
   Game_Sprout *-- "1" Game_Seed : 生える所
+  Game_Seed *-- "1" Game_Kind : 種類
   Game_Body_Prowling *-- "1" Game_Health : 体力
   Game_Body_Prowling *-- "1" Game_Species : 種類
   Game_Body_Prowling *-- "1" Game_Mind : 考え
-  Game_Body_Prowling *-- "0..1" Game_Seed : 生えた所
+  Game_Body_Prowling *-- "1" Game_Origin : 出どころ
   Game_Body_Lying *-- "1" Game_Health : 体力
   Game_Body_Lying *-- "1" Game_Thing : 種類
-  Game_Body_Lying *-- "0..1" Game_Seed : 生えた所
+  Game_Body_Lying *-- "1" Game_Origin : 出どころ
   Game_Body_Held *-- "1" Game_Health : 体力
   Game_Body_Held *-- "1" Game_Cargo : 中身
   Game_Body_Held *-- "1" Game_Load : 掴めた重さ
-  Game_Body_Held *-- "0..1" Game_Seed : 生えた所
+  Game_Body_Held *-- "1" Game_Origin : 出どころ
   Game_Body_Flying *-- "1" Game_Health : 体力
   Game_Body_Flying *-- "1" Game_Kind : 種類
   Game_Body_Flying *-- "1" Game_Flight : 飛び方
   Game_Body_Flying ..> "指す" Game_Body : 当たった相手
-  Game_Body_Flying *-- "0..1" Game_Seed : 生えた所
+  Game_Body_Flying *-- "1" Game_Origin : 出どころ
   Game_Body_Broken *-- "1" Game_Wreck : 跡
   Game_Mind *-- "1" Game_Mind_Idle
   Game_Mind *-- "1" Game_Mind_Chase
@@ -278,6 +289,8 @@ classDiagram
 - 投げた手: `Trail 12 Nat`
 - 地面の揺れ: `Trail 16 Float`
 - 大きくなった: `Trail 70 Level`
+- 続けて倒した勢い: `Option Spree`
+- 勢いが伸びた: `Trail 10 Nat`
 
 ### 題名(Title)
 
@@ -318,13 +331,18 @@ classDiagram
 
 - 性質: 位置を持つ
 - 種類: `Kind`
-- 生えた所: `Option SeedId`
+- 出どころ: `Origin`
 
 ### 爆発(Blast)
 
 - 性質: 位置を持つ
 - 届く長さ: `Float`
 - 威力: `Nat`
+
+### 続けて倒した勢い(Spree)
+
+- 続けて倒した数: `Nat`
+- 途切れるまで: `Pos`
 
 ### 戦い(Battle)
 
@@ -336,6 +354,8 @@ classDiagram
 - 起きる爆発: `Array Blast`
 - 見ている所: `Camera`
 - 狙い: `Aiming`
+- 群れ: `Tide`
+- 倒した数: `Nat`
 - 次の通し番号: `Nat`
 
 ### 勝ち負け(Verdict)
@@ -348,11 +368,11 @@ classDiagram
 - 敵
 - 物
 
-### 初めに置く体(Seed)
+### 出どころ(Origin)
 
-- 種類: `Kind`
-- 升: `Spot`
-- 道をふさぐ: `Bool`
+- 地図の決まった所
+- 壊れた物から
+- 押し寄せる群れ
 
 ### 主人公(Hero)
 
@@ -380,6 +400,11 @@ classDiagram
 - 向いている方
 - カーソルの方
 
+### 群れの様子(Tide)
+
+- 静か
+- 押し寄せる
+
 ### 敵(Species)
 
 - スライム
@@ -399,6 +424,12 @@ classDiagram
 - 小屋
 - 塔
 
+### 初めに置く体(Seed)
+
+- 種類: `Kind`
+- 升: `Spot`
+- 道をふさぐ: `Bool`
+
 ### 体力(Health)
 
 - いまの体力: `Pos`
@@ -410,20 +441,20 @@ classDiagram
 - 性質: 位置を持つ、体力を持つ、押し飛ばされる
 - 種類: `Species`
 - 考え: `Mind bodies`
-- 生えた所: `Option SeedId`
+- 出どころ: `Origin`
 
 ### 置いてある(Lying)
 
 - 性質: 位置を持つ、体力を持つ
 - 種類: `Thing`
-- 生えた所: `Option SeedId`
+- 出どころ: `Origin`
 
 ### 持たれている(Held)
 
 - 性質: 体力を持つ
 - 中身: `Cargo`
 - 掴めた重さ: `Load`
-- 生えた所: `Option SeedId`
+- 出どころ: `Origin`
 
 ### 飛んでいる(Flying)
 
@@ -433,7 +464,7 @@ classDiagram
 - 勢い: `Vec2`
 - 重さ: `Nat`
 - 当たった相手: `Array (Ref bodies)`
-- 生えた所: `Option SeedId`
+- 出どころ: `Origin`
 
 ### 壊れた(Broken)
 
@@ -463,6 +494,7 @@ classDiagram
 
 - 投げた
 - 蹴られた
+- 倒れて吹き飛んだ
 
 ### うろつく(Idle)
 

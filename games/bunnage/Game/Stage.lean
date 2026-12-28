@@ -47,12 +47,15 @@ def nearestBy (standers : Array (Stander bodies)) (center : Vec2) : Option (Stan
     | none => some s
 end Ground
 
+def powerOf (weight : Nat) : Nat := 2 ^ (weight + 2)
+
 /-- 手を動かした後 -/
 structure Handled (names : Array Nat) where
   hero : Hero
   bodies : Crowd names (Body names)
   step : Vec2
   aiming : Aiming
+  gust : Option Blast := none
   said : Array Cue
 
 inductive Target (names : Array Nat)
@@ -78,6 +81,8 @@ structure Scene (names : Array Nat) where
   blasts : Array Blast
   /-- 足踏み -/
   stomps : Array Blast
+  /-- 投げた風 -/
+  gust : Option Blast
   /-- 吐いた炎 -/
   flames : Array Flame
   /-- 落ちた所 -/
@@ -111,10 +116,21 @@ instance : Gathers (Blows names) (Target names × Hit) where
 
 @[always_inline, inline] def hit (target : Target names) (h : Hit) : Emits (Blows names) Unit := emit (target, h)
 
+/-- 居なくなり方 -/
+inductive Parting
+  /-- 壊れた -/
+  | wrecked (wreck : Wreck)
+  /-- はぐれた -/
+  | strayed
+
+def Parting.wreck? : Parting → Option Wreck | .wrecked w => some w | .strayed => none
+
 structure Toll (names : Array Nat) where
-  bodies : Crowd.Sifted names (Body names) Wreck
+  bodies : Crowd.Sifted names (Body names) Parting
   hero : Option Hero
   blows : Array Blowed
+
+def Toll.wrecks (t : @& Toll names) : Array Wreck := t.bodies.left.filterMap Parting.wreck?
 
 structure Settled where
   battle : Battle

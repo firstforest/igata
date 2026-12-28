@@ -2,6 +2,20 @@ import Game.Phase
 namespace Game
 open Igata
 
+/-- 続けて倒した勢い -/
+structure Spree where
+  /-- 続けて倒した数 -/
+  count : Nat
+  /-- 途切れるまで -/
+  left : Pos
+
+def Spree.lasting : Pos := 90
+def Spree.next (spree : Option Spree) (fallen : Nat) : Option Spree :=
+  match spree, fallen with
+  | none, 0 => none
+  | some s, 0 => s.left.pred?.map fun left => { s with left }
+  | _, _ => some { count := (spree.map (·.count)).getD 0 + fallen, left := Spree.lasting }
+
 /-- 演出 -/
 structure Effects where
   /-- 前の主人公の位置 -/
@@ -28,31 +42,38 @@ structure Effects where
   quake : Trail 16 Float := .empty
   /-- 大きくなった -/
   growth : Trail 70 Level := .empty
+  /-- 続けて倒した勢い -/
+  spree : Option Spree := none
+  /-- 勢いが伸びた -/
+  cheer : Trail 10 Nat := .empty
 
 def Cue.blows : Cue → Array Blowed | .hit blows => blows | _ => #[]
 def Cue.stuck : Cue → Array Nat | .tooHeavy name => #[name] | _ => #[]
 def Cue.wrecks : Cue → Array Wreck | .wreck wrecks => wrecks | _ => #[]
 def Cue.dust : Cue → Array Vec2 | .thud places => places | _ => #[]
-def Cue.rings : Cue → Array Blast | .stomp places => places | _ => #[]
+def Cue.rings : Cue → Array Blast | .stomp places => places | .throw _ gust => #[gust] | _ => #[]
 def Cue.blasts : Cue → Array Blast | .blast blasts => blasts | _ => #[]
-def Cue.swing : Cue → Array Nat | .throw weight => #[weight] | _ => #[]
-def Cue.quake : Cue → Array Float | .blast _ => #[9] | .stomp _ => #[6] | .thud _ => #[1.5] | .hurt => #[3] | _ => #[]
+def Cue.swing : Cue → Array Nat | .throw weight _ => #[weight] | _ => #[]
+def Cue.quake : Cue → Array Float | .blast _ => #[9] | .stomp _ => #[6] | .thud _ => #[1.5] | .wreck wrecks => #[min 6 (0.6 * wrecks.size.fastFloat)] | .hurt => #[3] | _ => #[]
 def Cue.growth : Cue → Array Level | .levelUp level => #[level] | _ => #[]
 
 def Effects.next (e : Effects) (after : @& Phase) (cues : @& Array Cue) : Effects :=
   match after.battle? with
   | none => {}
   | some b =>
+    let fallen := fallenFoes (cues.flatMap Cue.wrecks)
     if cues.any (· matches .start) then { stood := b.hero.pos } else
       { stood := b.hero.pos, walking := Vec2.dist b.hero.pos e.stood > 0.5
         flash := e.flash.next (cues.flatMap Cue.blows |>.map (·.name))
         stuck := e.stuck.next (cues.flatMap Cue.stuck)
-        pops := e.pops.next (cues.flatMap Cue.blows)
+        pops := e.pops.next (atMost := 40) (cues.flatMap Cue.blows)
         wrecks := e.wrecks.next (cues.flatMap Cue.wrecks)
-        dust := e.dust.next (cues.flatMap Cue.dust)
+        dust := e.dust.next (atMost := 24) (cues.flatMap Cue.dust)
         rings := e.rings.next (cues.flatMap Cue.rings)
         blasts := e.blasts.next (cues.flatMap Cue.blasts)
         swing := e.swing.next (cues.flatMap Cue.swing)
         quake := e.quake.next (cues.flatMap Cue.quake)
-        growth := e.growth.next (cues.flatMap Cue.growth) }
+        growth := e.growth.next (cues.flatMap Cue.growth)
+        spree := Spree.next e.spree fallen
+        cheer := e.cheer.next (if fallen > 0 then #[fallen] else #[]) }
 end Game

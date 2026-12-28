@@ -111,6 +111,8 @@ def reachable (level : Nat) : Tiles cols rows Bool := Id.run do
 
 def shownEarly : Species → Nat | .orc | .golem => 1 | .slime | .goblin | .dragon => 0
 
+def hordeOf (b : Battle) : Nat := (b.bodies.filterMap fun | .prowling p => if p.origin.isHorde then some () else none | _ => none).size
+
 def scenarios : Array Scenario := #[
   { name := "行ける場所は、レベルが足りた時だけ広がる"
     start := field
@@ -137,7 +139,7 @@ def scenarios : Array Scenario := #[
       press
       expect !(← holding)
       waitFor "当たる" 40 fun _ cues => cues.any (· matches .hit _)
-      expect (← healthOf .slime) = some 2 },
+      expect (← healthOf .slime).isNone },
   { name := "重すぎる物は、掴もうとしても持てない"
     start := field #[thing .rock 30 0]
     script := do
@@ -150,13 +152,12 @@ def scenarios : Array Scenario := #[
       press
       expect (← holding) },
   { name := "弱らせたゴブリンは、レベル1でも掴める"
-    start := field #[thing .pebble 24 0, thing .pebble (-24) 0, foe .goblin 170 0]
+    start := field #[thing .pebble 24 0, thing .pebble (-24) 0, foe .goblin 200 0]
     script := do
       hold [.walk .right] 1
-      for _ in [0:2] do
-        press
-        press
-        waitFor "当たる" 60 fun _ cues => cues.any (· matches .hit _)
+      press
+      press
+      waitFor "当たる" 60 fun _ cues => cues.any (· matches .hit _)
       expect (← healthOf .goblin) = some 6
       waitFor "寄ってくる" 300 fun w _ => foeWithin 32 w
       press
@@ -176,14 +177,48 @@ def scenarios : Array Scenario := #[
       wait 320
       expect (← holding) },
   { name := "敵を投げると、投げた敵にも当たった敵にも傷が入る"
-    start := field #[foe .slime 30 0, foe .slime 220 0]
+    start := field #[foe .goblin 30 0, foe .orc 220 0] (levelOf 2)
     script := do
       hold [.walk .right] 1
       press
       press
       wait 60
-      let left := (← battle).bodies.filterMap fun | .prowling p => some p.health.now.val | _ => none
-      expect left = #[2, 2] },
+      expect (← healthOf .orc).any (· < 30)
+      expect ((← healthOf .goblin).all (· < 14)) },
+  { name := "倒れた敵は吹き飛び、うしろの敵を巻き込む"
+    start := field #[thing .barrel 36 0, foe .slime 200 0, foe .orc 330 0] (levelOf 2)
+    script := do
+      hold [.walk .right] 1
+      press
+      press
+      waitFor "吹き飛ぶ" 60 fun w _ => w.phase.battle?.any fun b => b.bodies.any fun | .flying f => (f.flight matches .blown) | _ => false
+      expect (← healthOf .orc) = some 30
+      wait 20
+      expect (← healthOf .orc).any (· < 30) },
+  { name := "投げると、まわりの敵が風で押しのけられる"
+    start := field #[thing .rock 34 0, foe .orc (-50) 0] (levelOf 2)
+    script := do
+      hold [.walk .right] 1
+      clickAt 34 0
+      expect (← holding)
+      let before := (← battle).bodies.filterMap fun | .prowling p => some p.pos.x | _ => none
+      hold [.grab] 1
+      wait 4
+      let after := (← battle).bodies.filterMap fun | .prowling p => some p.pos.x | _ => none
+      expect (after[0]?.getD 0) < (before[0]?.getD 0) - 15 },
+  { name := "静かな野原には群れが来ず、始めた戦いには押し寄せる"
+    start := field
+    script := do
+      wait 300
+      expect (hordeOf (← battle)) = 0 },
+  { name := "群れは画面の外から現れ、決めた数で止まる"
+    start := { field with phase := .playing (Phase.Title.boot.begin .fresh) }
+    script := do
+      for _ in [0:25] do
+        wait 8
+        let b ← battle
+        expect hordeOf b ≤ crowding b.hero (regionAt b.hero.pos) + 8
+      expect hordeOf (← battle) > 40 },
   { name := "クリックすると、掴んで、歩く向きと関係なくカーソルへ投げる"
     start := field #[thing .pebble 20 0, foe .slime (-60) 200]
     script := do
@@ -193,7 +228,7 @@ def scenarios : Array Scenario := #[
       clickAt (-60) 200
       expect !(← holding)
       waitFor "当たる" 40 fun _ cues => cues.any (· matches .hit _)
-      expect (← healthOf .slime) = some 2 },
+      expect (← healthOf .slime).isNone },
   { name := "カーソルを動かすと、キーでもカーソルへ投げる"
     start := field #[thing .pebble 20 0]
     script := do
@@ -295,7 +330,7 @@ def scenarios : Array Scenario := #[
     script := do
       press
       expect (← holding)
-      expect (← battle).hero.health.now.val = 10 },
+      expect (← battle).hero.health.now.val = (← battle).hero.health.max.val },
   { name := "壁ぎわで抜け出すドラゴンは、壁の向こうへ出ない"
     start := fieldOf cornered #[]
     script := do expect (besideHero cornered (.foe .dragon)).x < 30 * land.tiles.tileSize },
@@ -311,14 +346,15 @@ def scenarios : Array Scenario := #[
     script := do
       press
       expect !(← holding) },
-  { name := "敵を倒すと、体力が少し戻る"
-    start := fieldOf (wounded (levelOf 2) 5) #[thing .rock 30 0, foe .slime 200 0]
+  { name := "10体倒すごとに、体力が1戻る"
+    start := fieldOf (wounded (levelOf 4) 5) (#[thing .boulder 50 0] ++ (Array.range 10).map fun i => foe .slime (170 + 14 * i.fastFloat) 0)
     script := do
       hold [.walk .right] 1
       let before := (← battle).hero.health.now.val
       press
       press
-      waitFor "倒す" 60 fun _ cues => broke (.foe .slime) cues
+      wait 60
+      expect (← battle).toppled = 10
       expect (← battle).hero.health.now.val = before + 1 },
   { name := "ドラゴンに投げ続けると、勝って記録が残る"
     start := field (#[foe .dragon 260 0] ++ (Array.range 10).map fun i => thing .tower (-60 + 2 * i.fastFloat) (12 * (i.fastFloat - 4.5))) (levelOf 5)

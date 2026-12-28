@@ -7,7 +7,7 @@ def hear : Cue → Sound
   | .start => arpeggio .square [60, 64, 67, 72, 76] 0.07 0.16 0.1
   | .grab => slide .triangle 300 620 0.09 0.16
   | .tooHeavy _ => slide .square 130 95 0.13 0.09
-  | .throw weight => slide .sine (760 / weight.fastFloat.sqrt) 180 0.2 0.18 ++ slide .noise 2600 500 0.14 0.08
+  | .throw weight _ => slide .sine (760 / weight.fastFloat.sqrt) 180 0.2 0.18 ++ slide .noise 2600 500 0.14 0.08
   | .slip => arpeggio .triangle [79, 74, 84] 0.05 0.09 0.12
   | .kick => slide .triangle 240 520 0.07 0.1
   | .flame => slide .noise 900 300 0.14 0.07

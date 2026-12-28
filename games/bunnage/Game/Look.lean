@@ -204,6 +204,7 @@ def drawFlying (f : Body.Flying names) (clock : Nat) : Draw Unit := do
   let arc := match f.flight with
     | .kicked => 8
     | .thrown => min 26 (f.left.val.fastFloat * 1.3)
+    | .blown => 34 * (f.left.val.fastFloat * 0.224).sin.abs
   shadow f.pos (f.kind.radius * 0.9) 0.18
   for i in [1:4] do circle (f.pos + ⟨0, -arc⟩ - f.speed * (i.fastFloat * 1.6)) (f.kind.radius * (0.8 - 0.17 * i.fastFloat)) (paper.fade (0.4 - 0.1 * i.fastFloat))
   drawKind (f.pos + ⟨0, -arc⟩ + ⟨0, 2 * (clock.fastFloat * 0.8).sin⟩) f.kind { toward := f.speed.unit, dizzy := true }
@@ -294,17 +295,16 @@ def drawBattle (b : Battle) (fx : Effects) : Draw Unit := do
     land.tiles.draw eye.shown fun s tile => tile.draw s
     for body in b.bodies do if let .prowling p := body then drawIntent p
     let held := b.bodies.filterMap Body.held?
-    let hero : Array Layer := #[{ depth := b.hero.pos.y, look := do
-      drawHero b.hero b.clock (!held.isEmpty) fx.walking (freshest fx.swing) (freshest fx.growth)
-      for h in held do drawHeld h b.hero b.clock }]
     if held.isEmpty then
       let ground := b.ground
       for s in ground.graspable b.hero do circle s.pos (s.radius + 7) (paper.fade 0.35) 2
       if let some s := ground.handiest b.hero then circle s.pos (s.radius + 7) (paper.fade 0.75) 3
     let flash := fx.flash.lit b.names
     let stuck := fx.stuck.lit b.names
-    let layers := hero ++ b.bodies.foldRef #[] fun all r body => match body.layer b eye flash stuck r with | some l => all.push l | none => all
+    let layers := b.bodies.foldRef #[] fun all r body => match body.layer b eye flash stuck r with | some l => all.push l | none => all
     for l in layers.qsort (fun x y => x.depth < y.depth) do l.look
+    drawHero b.hero b.clock (!held.isEmpty) fx.walking (freshest fx.swing) (freshest fx.growth)
+    for h in held do drawHeld h b.hero b.clock
     for body in b.bodies do if let .prowling p := body then drawFire p b.clock
     for (p, age) in fx.dust do for i in [0:5] do posed ((burstOut ++ .slide .zero (Vec2.polar 24 (i.fastFloat * 1.2566))).during age .slowDown) p do circle p 8 (paper.fade 0.8)
     let budged := b.bodies.foldRef #[] fun all r body => match stuck.get r, body.heaviness with
@@ -332,6 +332,16 @@ def Verdict.healthLeft (v : Verdict) (h : Health) : Nat := match v with | .won =
 
 def drawPlaque (p size : Vec2) : Draw Unit := box p size (ink.fade 0.6) 12
 
+def drawSpree (spree : Spree) (cheer : Float) : Draw Unit := do
+  let size := min 74 (34 + 5 * spree.count.fastFloat.log2) * (1 + 0.18 * cheer)
+  let shown := min 1 (spree.left.val.fastFloat / 25)
+  let center : Vec2 := ⟨850, 128⟩
+  for shift in ([⟨-2, 0⟩, ⟨2, 0⟩, ⟨0, -2⟩, ⟨0, 3⟩] : List Vec2) do
+    text (toString spree.count) (center + shift) size (ink.fade shown)
+    text "連続撃破！" (center + ⟨0, 48⟩ + shift) 20 (ink.fade shown)
+  text (toString spree.count) center size ((if spree.count ≥ 50 then ember else sun).fade shown)
+  text "連続撃破！" (center + ⟨0, 48⟩) 20 (paper.fade shown)
+
 def drawHud (b : Battle) (fx : Effects) (health : Nat) : Draw Unit := do
   let h := b.hero
   circle ⟨46, 44⟩ 30 (ink.fade 0.6)
@@ -341,6 +351,10 @@ def drawHud (b : Battle) (fx : Effects) (health : Nat) : Draw Unit := do
   text s!"{health}/{h.health.max.val}" ⟨189, 32⟩ 12 paper
   drawPlaque ⟨908, 32⟩ ⟨80, 32⟩
   text (clockText b.clock) ⟨908, 32⟩ 22 paper
+  drawPlaque ⟨876, 70⟩ ⟨144, 34⟩
+  text s!"{b.toppled} 体撃破" ⟨876, 70⟩ 20 sun
+  if let some spree := fx.spree then
+    if spree.count ≥ 5 then drawSpree spree (freshest fx.cheer)
   for body in b.bodies do
     if let .prowling p := body then
       if p.species = .dragon && Vec2.dist p.pos h.pos < 700 then

@@ -38,6 +38,13 @@ def Hero.watched (h : Hero) : Camera := { focus := h.gaze, zoom := h.level.view 
 def Hero.chasedBy (h : Hero) (eye : Camera) : Camera :=
   { eye with zoom := eye.zoom + (h.level.view - eye.zoom) * 0.05 }.follow h.gaze (x := { rate := 0.09 }) (y := { rate := 0.09 })
 
+/-- 群れの様子 -/
+inductive Tide
+  /-- 静か -/
+  | still
+  /-- 押し寄せる -/
+  | surging
+
 /-- 戦い -/
 structure Battle where
   /-- 経過ステップ -/
@@ -56,11 +63,15 @@ structure Battle where
   eye : Camera
   /-- 狙い -/
   aiming : Aiming
+  /-- 群れ -/
+  tide : Tide
+  /-- 倒した数 -/
+  toppled : Nat
   /-- 次の通し番号 -/
   nextName : Nat
 
-def Battle.with (hero : Hero) (plants : Array Plant) : Battle :=
-  { clock := 0, hero, names := .range plants.size, bodies := (Crowd.numbered plants).map (·.body), sprouts := #[], blasts := #[], eye := hero.watched, aiming := .ahead none, nextName := plants.size }
+def Battle.with (hero : Hero) (plants : Array Plant) (tide : Tide := .still) : Battle :=
+  { clock := 0, hero, names := .range plants.size, bodies := (Crowd.numbered plants).map (·.body), sprouts := #[], blasts := #[], eye := hero.watched, aiming := .ahead none, tide, toppled := 0, nextName := plants.size }
 
 /-- 勝ち負け -/
 inductive Verdict
@@ -129,7 +140,7 @@ structure Blowed where
 inductive Cue
   | start | grab | slip | kick | flame | hurt | won | lost | repaint
   | tooHeavy (name : Nat)
-  | throw (weight : Nat)
+  | throw (weight : Nat) (gust : Blast)
   | thud (places : Array Vec2)
   | stomp (places : Array Blast)
   | hit (blows : Array Blowed)

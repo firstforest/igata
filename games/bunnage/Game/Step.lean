@@ -9,7 +9,7 @@ variable [Tuning]
 /-- 決着を見る -/
 stage judge (toll : @& Toll names) (settled : @& Settled) : Outcome :=
   if toll.hero.isNone then .settled settled.battle .lost
-  else if toll.bodies.left.any (·.kind = .foe .dragon) then .settled settled.battle .won
+  else if toll.wrecks.any (·.kind = .foe .dragon) then .settled settled.battle .won
   else .ongoing settled.battle
 
 /-- 知らせる -/
@@ -17,15 +17,15 @@ stage signal (h : @& Handled names) (s : @& Scene names) (toll : @& Toll names) 
   let when (b : Bool) (cue : Cue) : Array Cue := if b then #[cue] else #[]
   let each {α : Type} (xs : Array α) (cue : Array α → Cue) : Array Cue := if xs.isEmpty then #[] else #[cue xs]
   h.said ++ when s.slipped .slip ++ when s.kicked .kick ++ when (!s.flames.isEmpty && settled.battle.clock % 6 = 0) .flame
-    ++ each s.thuds .thud ++ each s.stomps .stomp ++ each s.blasts .blast ++ each toll.blows .hit ++ each toll.bodies.left .wreck
+    ++ each s.thuds .thud ++ each s.stomps .stomp ++ each s.blasts .blast ++ each toll.blows .hit ++ each toll.wrecks .wreck
     ++ when (toll.hero.any fun hero => hero.health.now.val < s.hero.health.now.val) .hurt ++ settled.grown.map .levelUp
     ++ match o with | .ongoing _ => #[] | .settled _ .won => #[.won] | .settled _ .lost => #[.lost]
 
 /-- 1ステップ -/
 flow stepBattle : Action → Battle → Outcome × Array Cue :=
-  survey → handle → move → strike → suffer → turnOver → judge → signal
+  survey → handle → move → strike → suffer → surge → turnOver → judge → signal
 
-def Battle.fresh : Battle := .with (.atLevel .first (land.tiles.center land.start)) ((List.finRange land.seeds.size).toArray.map SeedId.plant)
+def Battle.fresh : Battle := .with (.atLevel .first (land.tiles.center land.start)) ((List.finRange land.seeds.size).toArray.map SeedId.plant) .surging
 
 def stepPhase (p : Phase) (kept : Kept) (i : Input) : Phase × Records Best × Array Cue :=
   let records := kept.records
