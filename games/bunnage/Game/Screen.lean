@@ -4,8 +4,6 @@ import Game.Palette
 namespace Game
 open Igata Ui
 
-variable [Tuning]
-
 def twoDigits (n : Nat) : String := if n < 10 then s!"0{n}" else toString n
 def clockText (steps : Nat) : String := s!"{steps / 3600}:{twoDigits (steps / 60 % 60)}"
 
