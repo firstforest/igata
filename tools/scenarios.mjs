@@ -2,14 +2,13 @@ const opening = /^ *\{ name := s?"(.*?)"/;
 const setting = /^(?:import|open|namespace|section|end|variable|set_option)\b/, goesOn = /^[|\])}]/;
 const topLevel = /^(?:@\[[^\]]*\] *)?(?:private |partial |protected )*(?:def|abbrev|structure|inductive|instance|theorem|macro|syntax)\b\s*([^\s:({\[]*)/;
 
-const inCode = /"(?:\\[^]|[^"\\])*"|'(?:\\.|[^\\'\n])'|\/-|--[^\n]*|[^]/y, inComment = /\/-|-\/|[^]/y;
-function withoutComments(text) {
-  let out = '', depth = 0;
-  for (let at = 0; at < text.length;) {
-    const next = depth ? inComment : inCode; next.lastIndex = at; const [token] = next.exec(text); at += token.length;
-    if (token === '/-') depth++; else if (depth) { if (token === '-/') depth--; else if (token === '\n') out += token; } else if (!token.startsWith('--')) out += token;
-  }
-  return out;
+function withoutCommentLines(text) {
+  let depth = 0;
+  return text.split(/\r?\n/).map(line => {
+    if (!depth && !/^\s*\/-/.test(line)) return /^\s*--/.test(line) ? '' : line;
+    for (const { 0: mark, index } of line.matchAll(/\/-|-\//g)) { depth += mark === '/-' ? 1 : -1; if (!depth) return line.slice(index + 2).trimStart(); }
+    return '';
+  });
 }
 
 function partsOf(sources) {
@@ -17,7 +16,7 @@ function partsOf(sources) {
   const open = name => { let n = 1; key = name; while (parts.has(key)) key = `${name}(${++n}つ目)`; parts.set(key, []); };
   for (const text of sources) {
     key = undefined;
-    for (const line of withoutComments(text).split(/\r?\n/)) {
+    for (const line of withoutCommentLines(text)) {
       if (setting.test(line)) { key = undefined; continue; }
       const scenario = line.match(opening), other = line.match(topLevel);
       if (scenario) open(`「${scenario[1]}」`); else if (other) open(`\`${other[1] || line.trim()}\``);

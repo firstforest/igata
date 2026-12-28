@@ -240,7 +240,7 @@ private def silentlyDropped (state transition binder : Name) (body : Syntax) : M
     let types ← xs.mapM Meta.inferType
     let .fields read := types.foldl (fun r t => r.and (fieldsReadIn env state x.fvarId! t)) (fieldsReadIn env state x.fvarId! (← openedMatches e)) | return #[]
     let written := fieldsWritten body
-    return (getStructureFields env state).filter fun f => !read.contains f && !written.contains f
+    ((getStructureFields env state).filter fun f => !read.contains f && !written.contains f).filterM fun f => return !(← Meta.isProof (← Meta.mkProjection x f))
 
 elab_rules : command
   | `($[$mdoc:docComment]? machine $m:ident $ps:bracketedBinder* where $items:machineItem*) => do
