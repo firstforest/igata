@@ -50,7 +50,7 @@
 | --- | --- |
 | `trespasses` | よそのファイルの `private` な作り方と欄。ファイルをつないで検査するので、Leanは止めない |
 | `escapes` | `sorry`、`partial`、`unsafe`、`axiom`、`extern`、`implemented_by`、`!` 付きの関数、状態をじかに作ること、`Crowd`、`Ref`、`Grid` の内側 |
-| `modelMistakes` | 表示名の無いモデルとつまみ。`Game.World` が読み込むファイルから、見た目か音の部品を使うこと。`flow` に並べていない段、段をじかに呼ぶこと |
+| `modelMistakes` | 表示名の無いモデルとつまみ。`Game.World` が読み込むファイルから、見た目か音の部品を使うこと。`flow` に並べていない段、段をじかに呼ぶこと。`import` していないファイルの名前を使うこと |
 
 エディタには出ない。`dev` と `check` などの命令で出る。
 

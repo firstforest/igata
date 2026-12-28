@@ -1,3 +1,4 @@
+import Game.Move
 import Game.Screen
 import Game.Strike
 namespace Game
