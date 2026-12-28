@@ -100,10 +100,16 @@ def hornsFrom : Nat := 6
 
 def Army.soldiers (a : @& Army names foes) : Nat := (a.refs (·.isSoldier)).size
 def Army.isRaiding (a : @& Army names foes) : Bool := a.units.any fun u => u.isSoldier && !u.isGuarding
+def Soldier.isEngaging (s : Soldier names) (pos : Vec2) (foe : Side) (foes : @& Grid names) : Bool :=
+  let spots := (s.target pos foe foes).isSome
+  match s.duty with
+  | .guard _ => spots
+  | .march m => m.manner = .fighting && spots
+  | .chase _ => true
 def Battle.isEngaging (b : Battle) : Bool :=
   let foes : Grid b.names.theirs := .build 40 b.armies.theirs.units
   b.armies.mine.units.any fun u => match u.role with
-    | .soldier s => (s.target u.pos .theirs foes).isSome
+    | .soldier s => s.isEngaging u.pos .theirs foes
     | .worker _ => false
 def Keep.crumbling (k : Keep) : Bool := k.health.now.val * 3 ≤ k.health.max.val
 
