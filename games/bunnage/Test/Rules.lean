@@ -1,4 +1,5 @@
 import Igata
+import Game.Dump
 import Game.Step
 namespace Test
 open Igata Game Script

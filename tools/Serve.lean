@@ -1041,6 +1041,9 @@ def modelMistakes (st : State) (env : Environment) (parts : Array Part) : Array 
   let systems := Igata.Model.systems env
   let assemblers := parts.filter fun p => systems.any fun x => p.names.contains x.goal
   let reached := assemblers.map fun p => (p, importedFrom st.sources [p.file])
+  let written (n : Name) := !n.isInternalDetail && (declRangeExt.find? env n).isSome
+  let declaredIn : Std.HashMap Name Name := parts.foldl (fun m p => (p.names.filter written).foldl (·.insert · p.file) m) {}
+  let seenFrom : NameMap NameSet := parts.foldl (fun m p => if m.contains p.file then m else m.insert p.file (importedFrom st.sources [p.file])) {}
   let idle := stages.filter fun s => !flows.any (·.stages.contains s)
   return parts.filterMap fun p =>
     let isFlow := flows.any fun f => p.names.contains f.name
@@ -1055,9 +1058,12 @@ def modelMistakes (st : State) (env : Environment) (parts : Array Part) : Array 
     let looking := if !files.contains p.file then none else p.uses.find? fun u => (moduleOf? env u).any modulesOfLookAndSound.contains
     let dependent := looking.toArray.map fun u =>
       { linesBelowStart := 0, column := 0, severity := "error", text := s!"モデルが、見た目か音の `{u}` に頼っています。`Game.World` から読み込まないファイルに書きます。" : Note }
+    let sees := (seenFrom.find? p.file).getD {}
+    let unimported := ((if p.added.isEmpty then #[] else p.uses).findSome? fun u => (declaredIn[u]?).bind fun f => if sees.contains f then none else some (u, f)).toArray.map fun (u, f) =>
+      { linesBelowStart := 0, column := 0, severity := "error", text := s!"`{u}` のある `{f}` を読み込んでいません。`import {f}` を足します。" : Note }
     let unlisted := if !p.roles.isEmpty || !p.uses.contains `Igata.Color.ofRole then #[] else
       #[{ linesBelowStart := 0, column := 0, severity := "error", text := "色をじかに作っています。`palette` の色を使います。" : Note }]
-    let all := unlisted ++ nameless ++ dependent ++ astray ++ unused ++ unassembled
+    let all := unimported ++ unlisted ++ nameless ++ dependent ++ astray ++ unused ++ unassembled
     if all.isEmpty then none else some { p with notes := all }
 
 unsafe def finish (st : State) (fs : Files) (out : System.FilePath) (work : Work) (t0 : Nat) : IO (State × Json) := do
