@@ -328,6 +328,16 @@ def scenarios : Array Scenario := #[
       if light : Thing.rock.weight ≤ (levelOf 2).val then
         let flying := (rock.lift .button (levelOf 2) light).throw (some (.whirl 0)) home ⟨10, 0⟩ ⟨74, by decide⟩
         expect (sight.course flying).path.all fun p => !(p.x > home.x + 70 && (p.y - home.y).abs < 20) },
+  { name := "回る物は、崖の角で手元に寄っても、回るのをやめない"
+    start := field
+    script := do
+      let corner := land.tiles.center { x := ⟨1, by decide⟩, y := ⟨1, by decide⟩ }
+      let battle := Battle.with (Hero.atLevel (levelOf 2) corner) #[] .still
+      let sight : Sight battle.names := { clock := 0, hero := battle.hero, bodies := battle.bodies, ground := battle.ground }
+      let rock := Body.Lying.grow corner .rock .loose
+      if light : Thing.rock.weight ≤ (levelOf 2).val then
+        let flying := (rock.lift .button (levelOf 2) light).throw (some (.whirl 0)) corner ⟨10, 0⟩ ⟨120, by decide⟩
+        expect (sight.course flying).path.size ≥ 35 },
   { name := "回る物は、斜めにある塔のそばでも止まらない"
     start := field #[thing .tower 42 42]
     script := do
