@@ -18,7 +18,7 @@ stage signal (s : @& Scene names) (toll : @& Toll names) (gleaned : @& Gleaned) 
   let { deeds, found, .. } := gleaned
   when s.fired .shoot
     ++ each (s.thunderPath.map fun r => (s.foes.get r).pos) (.thunder <| #[s.hero.pos] ++ ·) ++ s.waveReach.toArray.map (.wave s.hero.pos)
-    ++ each s.bursting .blast ++ each toll.blows .hit ++ each toll.foes.left .kill ++ each growth.blooms .bloom ++ each found .loot
+    ++ each s.bursting .blast ++ each toll.blows .hit ++ each toll.foes.left .kill ++ each growth.blooms .bloom ++ each found (.loot ·.size)
     ++ when (deeds.xp > 0) .gem ++ when (deeds.fruits > 0) .fruit ++ when deeds.hurt .hurt
     ++ match o with | .ongoing _ => #[] | .dead _ => #[.dead]
 

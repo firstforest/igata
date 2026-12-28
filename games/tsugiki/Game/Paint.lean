@@ -34,6 +34,12 @@ def drawPart (p : Part) (center : Vec2) (r : Float) (fill words : Color) : Draw 
     circle corner (r * 0.5) e.color
     text e.emblem corner (r * 0.65) ink
 
+/-- 中身を明かさない部品 -/
+def drawSecret (center : Vec2) (r : Float) : Draw Unit := do
+  circle center r panel
+  circle center r bloomed (r / 7)
+  text "？" center (r * 1.2) bloomed
+
 /-- いま枝を流れている影響 -/
 def Sap.flows (s : Sap) (p : Part) : List Influence :=
   (if s.times > 1 then [.doubles] else []) ++ (if p.skill = .mimic then [.copied] else []) ++ (if s.hurry > 0 then [.hurries] else [])

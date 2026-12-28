@@ -27,10 +27,10 @@ def drawBody (pos : Vec2) (body : Body) (face : Float) (color : Color) : Draw Un
   circle (pos + Vec2.polar (body.radius * 0.4) face) (body.radius * 0.28) ink
 
 def drawFoe (hero : Vec2) (clock : Nat) (e : Enemy.Alive) (lit : Bool) : Draw Unit := do
-  if let some part := e.cargo then
+  if e.cargo.isSome then
     circle e.pos (34 + 3 * (clock.fastFloat * 0.1).sin) (bloomed.fade 0.35)
     drawBody e.pos e.body (hero - e.pos).angle (if lit then paper else e.body.color)
-    drawPart part (e.pos + ⟨0, -34⟩) 13 panel paper
+    drawSecret (e.pos + ⟨0, -34⟩) 13
   else drawBody e.pos e.body (hero - e.pos).angle (if lit then paper else e.body.color)
 
 def collapse : Change := .grow 1.3 0.3 ++ .fade 1 0
@@ -97,7 +97,7 @@ def drawBattle (b : Battle) (fx : Effects) : Draw Unit := do
       circle s.pos shotRadius steel
     for l in b.props.loots do
       circle l.pos (24 + 4 * (b.clock.fastFloat * 0.12).sin) (bloomed.fade 0.4)
-      drawPart l.part l.pos 15 panel paper
+      drawSecret l.pos 15
     for (p, age) in fx.pops do drawPop p age
   for f in b.props.fruits do drawPointer hero f.pos fruitRed
   for l in b.props.loots do drawPointer hero l.pos bloomed
@@ -112,9 +112,9 @@ def drawNews (fx : Effects) : Draw Unit := do
     posed (bloomIn.pose age.val) center do text words center 28 (bloomed.fade (min 1 (3 * remaining age)))
     line := line + 1
   let mut height : Float := 470
-  for (part, age) in fx.loots do
-    drawPart part ⟨320, height⟩ 12 panel paper
-    text s!"「{part.skill.label}」を手に入れた" ⟨342, height⟩ 17 (paper.fade (min 1 (3 * remaining age))) .left
+  for (_, age) in fx.loots do
+    drawSecret ⟨320, height⟩ 12
+    text "スキルを手に入れた" ⟨342, height⟩ 17 (paper.fade (min 1 (3 * remaining age))) .left
     height := height - 30
 
 def drawHud (b : Battle) : Draw Unit := do

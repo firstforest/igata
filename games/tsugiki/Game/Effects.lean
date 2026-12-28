@@ -33,12 +33,12 @@ structure Effects where
   /-- 咲いた知らせ -/
   blooms : Trail 80 Bloom := .empty
   /-- 部品を拾った知らせ -/
-  loots : Trail 120 Part := .empty
+  loots : Trail 120 Unit := .empty
 
 def Cue.fallen : Cue → Array Enemy.Fallen | .kill fallen => fallen | _ => #[]
 def Cue.blows : Cue → Array Blow | .hit blows => blows | _ => #[]
 def Cue.blooms : Cue → Array Bloom | .bloom blooms => blooms | _ => #[]
-def Cue.loots : Cue → Array Part | .loot parts => parts | _ => #[]
+def Cue.loots : Cue → Array Unit | .loot count => .replicate count () | _ => #[]
 def Cue.glows : Cue → Array Glow
   | .thunder path => #[.bolt path]
   | .wave center reach => #[.wave center reach]
