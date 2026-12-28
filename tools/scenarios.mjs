@@ -1,21 +1,18 @@
 const opening = /^ *\{ name := (?:s!)?"(.*?)"/;
-const setting = /^(?:import|open|namespace|section|end|variable|set_option)\b/, goesOn = /^[|\])}]/;
-const topLevel = /^(?:@\[[^\]]*\] *)?(?:private |partial |protected )*(?:def|abbrev|structure|inductive|instance|theorem|macro|syntax)\b\s*([^\s:({\[]*)/;
+const setting = /^(?:import|open|namespace|section|end|variable|set_option)\b(?!.*\bin$)/;
+const declaration = /^(?:@\[[^\]]*\] *)?(?:(?:private|protected|partial|noncomputable|unsafe|local|scoped) +)*(?:(?:def|abbrev|structure|inductive|class|instance|theorem|example|macro|macro_rules|syntax|elab|notation|deriving|mutual)\b\s*([^\s:({\[]*)|#[a-z]\w*|@\[)/;
 
 const tokenInCode = /r(#*)"[^]*?"\1|[a-z]+!"|"(?:\\[^]|[^"\\])*"|[\p{L}_][\p{L}\p{N}_'?!]*?(?=!"|[^\p{L}\p{N}_'?!]|$)|'(?:\\.[^']*|[^\\'\n])'|\/-|--[^\n]*|[^]/uy, tokenInInterpolation = /\\[^]|[^]/uy, tokenInComment = /\/-|-\/|[^]/uy;
+const outside = '宣言の外';
 function withoutComments(text) {
   let out = '', at = 0;
   const take = kind => { kind.lastIndex = at; const [token] = kind.exec(text); at += token.length; return token; };
   const comment = () => { for (let depth = 1; depth && at < text.length;) { const t = take(tokenInComment); if (t === '/-') depth++; else if (t === '-/') depth--; else if (t === '\n') out += t; } };
-  const afterComment = () => {
-    const [blank, rest] = text.slice(at).match(/^([ \t]*)([^\n]*)/).slice(1), startsLine = /(^|\n)[ \t]*$/;
-    if (startsLine.test(out) && (topLevel.test(rest) || setting.test(rest))) { out = out.replace(startsLine, '$1'); at += blank.length; } else out += ' ';
-  };
   const interpolation = () => { while (at < text.length) { const t = take(tokenInInterpolation); out += t; if (t === '"') return; if (t === '{') code(true); } };
   const code = nested => {
     for (let braces = 0; at < text.length;) {
       const t = take(tokenInCode);
-      if (t === '/-') { comment(); afterComment(); continue; }
+      if (t === '/-') { comment(); out += ' '; continue; }
       if (t.startsWith('--')) continue;
       out += t;
       if (/^[a-z]+!"$/.test(t)) interpolation(); else if (t === '{') braces++; else if (t === '}' && nested && !braces--) return;
@@ -26,15 +23,13 @@ function withoutComments(text) {
 
 function partsOf(sources) {
   const parts = new Map(); let key;
-  const open = name => { let n = 1; key = name; while (parts.has(key)) key = `${name}(${++n}つ目)`; parts.set(key, []); };
+  const open = name => { if (name === outside && parts.has(name)) { key = name; return; } let n = 1; key = name; while (parts.has(key)) key = `${name}(${++n}つ目)`; parts.set(key, []); };
   for (const text of sources) {
-    key = undefined;
-    for (const line of withoutComments(text).split(/\r?\n/)) {
-      if (setting.test(line)) { key = undefined; continue; }
-      const scenario = line.match(opening), other = line.match(topLevel);
-      if (scenario) open(`「${scenario[1]}」`); else if (other) open(`\`${other[1] || line.trim()}\``);
-      else if (/^\S/.test(line) && !goesOn.test(line)) open(`\`${line.trim()}\``);
-      if (key && line.trim()) parts.get(key).push(line.trimEnd());
+    open(outside);
+    for (const line of withoutComments(text).split(/\r?\n/).filter(l => l.trim())) {
+      const scenario = line.match(opening), declared = line.trim().match(declaration);
+      if (scenario) open(`「${scenario[1]}」`); else if (declared) open(`\`${declared[1] || line.trim()}\``); else if (setting.test(line.trim())) open(outside);
+      parts.get(key).push(line.trimEnd());
     }
   }
   return parts;
