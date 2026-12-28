@@ -158,7 +158,7 @@ miseを使わずにインストールしたLeanを使う場合は、そのフォ
 |---|---|
 | ゲームを追加する | [ゲームの追加方法](docs/new-game.md) |
 | ゲームのルールを書く | [モデル](docs/model.md)、[1ステップの処理](docs/step.md)、[操作](docs/actions.md)、[地図](docs/chart.md)、[セーブデータ](docs/save.md) |
-| 見た目と音を書く | [UI](docs/ui.md)、[色](docs/palette.md)、[アニメーション](docs/motion.md)、[カメラ](docs/camera.md)、[曲](docs/music.md) |
+| 見た目と音を書く | [UI](docs/ui.md)、[色](docs/palette.md)、[アニメーション](docs/motion.md)、[カメラ](docs/camera.md)、[曲](docs/music.md)、[良いBGMの基準](docs/bgm.md) |
 | 動作を確認する | [コマンド](docs/commands.md)、[テスト](docs/test.md) |
 | エンジンを変更する | [ホットリロードの仕組み](docs/reload.md)、[Leanの更新方法](docs/lean-upgrade.md) |
 

@@ -61,5 +61,6 @@ mise igata same --game 名前 --hold walk.left --tick 2600   # 再生が一致�
 - レビューは、1周目に `high` でPR全体を見る。2周目以降は `medium` で、前に見たコミットから後の差分だけを見る。
 - PRでは、変えたゲームだけを `--game` で確認する。全ゲームの確認は、1時間ごとの定期実行(`.github/workflows/all-tests.yml`)に任せる。
 - 見た目は `shot`、動きと音は `video`、`host/` と操作は `page`(出力された画像を必ず見る)、速さは `bench --game mure --set maxFoes=10000,spawnCount=200,spawnEvery=1` で確認する。
+- 曲を追加または変更したら、エージェント `bgm-reviewer`(基準は[docs/bgm.md](docs/bgm.md))のレビューを受ける。
 - ホットリロードの仕組み(`tools/Serve.lean`、`tools/Inside.lean`、`tools/patch.mjs`、`host/core.js` の読み込み)を変えたら、`node igata.mjs reload` が通ることを確認する。
 - `tools/Serve.lean` を触る前に[docs/reload.md](docs/reload.md)、Leanのバージョンを上げる前に[docs/lean-upgrade.md](docs/lean-upgrade.md)を読む。
