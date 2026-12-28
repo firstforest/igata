@@ -108,19 +108,19 @@ classDiagram
   class Game_Glow["残光の形"]
   class Game_Pop["浮かぶ数字"]
   class Game_Bloom["花"]
-  class Game_Part["部品"]
   class Game_Hand["手"]
   class Game_Battle["戦い"]
   class Game_Tree["木"]
+  class Game_Part["部品"]
   class Game_Body["敵の種類"]
   class Game_Skill["スキル"]
-  class Game_Extra["経験値のほかに要る条件"]
   class Game_Spot["木の中の場所"]
   class Game_Hero["主人公"]
   class Game_Canopy["ランの中の木"]
   class Game_Enemy_Alive["生存"]
   class Game_Props["場の物"]
   class Game_Twig["枝"]
+  class Game_Extra["経験値のほかに要る条件"]
   class Game_Limb["太い枝"]
   class Game_Address["枝の中の場所"]
   class Game_Health["体力"]
@@ -144,7 +144,6 @@ classDiagram
   Game_Effects *-- "*" Game_Glow : 残光
   Game_Effects *-- "*" Game_Pop : 浮かぶ数字
   Game_Effects *-- "*" Game_Bloom : 咲いた知らせ
-  Game_Effects *-- "*" Game_Part : 部品を拾った知らせ
   Game_Phase_Tending *-- "1" Game_Hand : 手
   Game_Phase_Running *-- "1" Game_Battle : 戦い
   Game_Phase_Over *-- "1" Game_Battle : 最後の様子
@@ -153,8 +152,6 @@ classDiagram
   Game_Enemy_Fallen *-- "1" Game_Body : 倒れた種類
   Game_Enemy_Fallen *-- "0..1" Game_Part : 落とす部品
   Game_Bloom *-- "1" Game_Skill : 咲いたスキル
-  Game_Part *-- "1" Game_Skill : 効果
-  Game_Part *-- "0..1" Game_Extra : 経験値のほかに要る条件
   Game_Hand *-- "1" Game_Part
   Game_Hand *-- "1" Game_Spot
   Game_Battle *-- "1" Game_Hero : 主人公
@@ -163,6 +160,8 @@ classDiagram
   Game_Battle *-- "1" Game_Props : 場の物
   Game_Battle *-- "*" Game_Part : 拾った部品
   Game_Tree *-- "1" Game_Twig : 左の枝、中の枝、右の枝
+  Game_Part *-- "1" Game_Skill : 効果
+  Game_Part *-- "0..1" Game_Extra : 経験値のほかに要る条件
   Game_Spot *-- "1" Game_Limb : 太い枝
   Game_Spot *-- "1" Game_Address : 枝の中の場所
   Game_Hero *-- "1" Game_Health : 体力
@@ -215,7 +214,7 @@ classDiagram
 - 残光: `Trail 14 Glow`
 - 浮かぶ数字: `Trail 24 Pop`
 - 咲いた知らせ: `Trail 80 Bloom`
-- 部品を拾った知らせ: `Trail 120 Part`
+- 部品を拾った知らせ: `Trail 120 Unit`
 
 ### 木を継ぐ(Tending)
 
@@ -262,11 +261,6 @@ classDiagram
 - 咲いたスキル: `Skill`
 - 効果の倍率: `Nat`
 
-### 部品(Part)
-
-- 効果: `Skill`
-- 経験値のほかに要る条件: `Option Extra`
-
 ### 手(Hand)
 
 - 空いている
@@ -292,6 +286,11 @@ classDiagram
 - 中の枝: `Twig height`
 - 右の枝: `Twig height`
 
+### 部品(Part)
+
+- 効果: `Skill`
+- 経験値のほかに要る条件: `Option Extra`
+
 ### 敵の種類(Body)
 
 - ザコ
@@ -313,13 +312,6 @@ classDiagram
 - 倍化
 - 写し
 - 促し
-
-### 経験値のほかに要る条件(Extra)
-
-- 敵を倒す
-- 傷つかずにいる
-- 木の実を拾う
-- 立ち止まる
 
 ### 木の中の場所(Spot)
 
@@ -358,6 +350,13 @@ classDiagram
 - 行き止まり
 - 芽
 - 継いだ部品
+
+### 経験値のほかに要る条件(Extra)
+
+- 敵を倒す
+- 傷つかずにいる
+- 木の実を拾う
+- 立ち止まる
 
 ### 太い枝(Limb)
 
