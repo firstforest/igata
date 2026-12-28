@@ -1,6 +1,6 @@
 import Game.World
 import Game.Screen
-import Game.Hand
+import Game.Move
 namespace Game
 open Igata Draw
 
@@ -271,8 +271,25 @@ def Body.layer (b : Battle) (eye : Camera) (flash : Crowd names (Option (Fin 7))
   | .flying f => if eye.sees f.pos 90 then some { depth := f.pos.y + 1, look := drawFlying f b.clock } else none
   | .held _ | .broken _ => none
 
+def Battle.shaken (b : Battle) (fx : Effects) : Camera := { b.camera with focus := b.camera.focus + quakeOf fx b.clock }
+
+def edged (p : Vec2) (r : Float) (outline : Float := 0) : Draw Unit := do
+  circle p (r + 1.5) (ink.fade 0.8) (if outline > 0 then outline + 3 else 0)
+  circle p r paper outline
+
+def drawCourse (c : Course) : Draw Unit := do
+  for (p, k) in c.path.zipIdx do
+    if k % 2 = 1 && Vec2.dist p c.goal > c.radius + 6 then edged p 3
+  edged c.goal c.radius 3
+
+def drawAim (b : Battle) (fx : Effects) : Draw Unit := do
+  if let some course := b.foresee then through (b.shaken fx) do drawCourse course
+  if let some place := b.aiming.mouse then
+    edged place.vec 12 3
+    edged place.vec 2.5
+
 def drawBattle (b : Battle) (fx : Effects) : Draw Unit := do
-  let eye := { b.camera with focus := b.camera.focus + quakeOf fx b.clock }
+  let eye := b.shaken fx
   through eye do
     land.tiles.draw eye.shown fun s tile => tile.draw s
     for body in b.bodies do if let .prowling p := body then drawIntent p
@@ -352,7 +369,7 @@ def drawWorld (w : World) : Draw Unit := do
   let best := w.kept.records.of? land.mark
   match w.phase with
   | .title t => through .screen drawTitle; (t.screen best w.kept.theme).draw
-  | .playing p => drawBattle p.battle w.effects; drawHud p.battle w.effects p.battle.hero.health.now.val
+  | .playing p => drawBattle p.battle w.effects; drawAim p.battle w.effects; drawHud p.battle w.effects p.battle.hero.health.now.val
   | .settling s => drawBattle s.battle w.effects; drawHud s.battle w.effects (s.verdict.healthLeft s.battle.hero.health)
   | .over o => drawBattle o.battle w.effects; drawHud o.battle w.effects (o.verdict.healthLeft o.battle.hero.health); (o.screen best).draw
 

@@ -85,6 +85,7 @@ stateDiagram-v2
 | 歩く(walk) | `Vec2` | 矢印<br>WASD<br>指でずらす |
 | 掴む、投げる(grab) | `Bool` | Space<br>Z<br>K<br>右側にふれる |
 | 掴む、カーソルへ投げる(click) | `Option Aimed` | 左クリック |
+| 狙う(mouse) | `Option OnScreen` | マウス |
 | 配色を変える(repaint) | `Bool` | C |
 
 ## 種類をまたぐ性質
@@ -113,6 +114,7 @@ flowchart TD
   Game_move["動く"] -- "Scene" --> Game_suffer["受ける"]
   Game_strike["当てる"] -- "Blows" --> Game_suffer["受ける"]
   start([始まり]) -- "Battle" --> Game_turnOver["入れ替わる"]
+  Game_handle["掴む、投げる"] -- "Handled" --> Game_turnOver["入れ替わる"]
   Game_move["動く"] -- "Scene" --> Game_turnOver["入れ替わる"]
   Game_suffer["受ける"] -- "Toll" --> Game_turnOver["入れ替わる"]
   Game_suffer["受ける"] -- "Toll" --> Game_judge["決着を見る"]
@@ -160,6 +162,7 @@ classDiagram
   class Game_Hero["主人公"]
   class Game_Body["体"]
   class Game_Sprout["生え直しを待つ所"]
+  class Game_Aiming["投げる狙い"]
   class Game_Species["敵"]
   class Game_Thing["物"]
   class Game_Health["体力"]
@@ -202,6 +205,7 @@ classDiagram
   Game_Battle *-- "*" Game_Body : 体
   Game_Battle *-- "*" Game_Sprout : 生え直し
   Game_Battle *-- "*" Game_Blast : 起きる爆発
+  Game_Battle *-- "1" Game_Aiming : 狙い
   Game_Kind *-- "1" Game_Species
   Game_Kind *-- "1" Game_Thing
   Game_Seed *-- "1" Game_Kind : 種類
@@ -331,6 +335,7 @@ classDiagram
 - 生え直し: `Array Sprout`
 - 起きる爆発: `Array Blast`
 - 見ている所: `Camera`
+- 狙い: `Aiming`
 - 次の通し番号: `Nat`
 
 ### 勝ち負け(Verdict)
@@ -369,6 +374,11 @@ classDiagram
 
 - 性質: 残り時間を持つ
 - 生える所: `SeedId`
+
+### 投げる狙い(Aiming)
+
+- 向いている方
+- カーソルの方
 
 ### 敵(Species)
 

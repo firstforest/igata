@@ -1,4 +1,5 @@
 import Game.Body
+import Game.Actions
 namespace Game
 open Igata
 
@@ -53,11 +54,13 @@ structure Battle where
   blasts : Array Blast
   /-- 見ている所 -/
   eye : Camera
+  /-- 狙い -/
+  aiming : Aiming
   /-- 次の通し番号 -/
   nextName : Nat
 
 def Battle.with (hero : Hero) (plants : Array Plant) : Battle :=
-  { clock := 0, hero, names := .range plants.size, bodies := (Crowd.numbered plants).map (·.body), sprouts := #[], blasts := #[], eye := hero.watched, nextName := plants.size }
+  { clock := 0, hero, names := .range plants.size, bodies := (Crowd.numbered plants).map (·.body), sprouts := #[], blasts := #[], eye := hero.watched, aiming := .ahead none, nextName := plants.size }
 
 /-- 勝ち負け -/
 inductive Verdict

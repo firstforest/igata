@@ -103,6 +103,7 @@ export const verbs = `  wait N            Nステップ進める(60で1秒)
   hold キー+キー N   押したままNステップ進める
   click 相手         ボタンの文字、CSSの指定、「横,縦」のどれかを押す
   rightclick 横,縦  右ボタンで押す
+  move 横,縦        押さずにマウスを動かす
   drag 横,縦 横,縦   押したまま動かして離す
   set 相手 値        つまみなどに値を入れる
   load 記録.json     記録を開く。続けて set #seek N で、その時点へ飛ぶ
@@ -137,6 +138,7 @@ export async function drive({ exe, url, script, out, size: [width, height], log 
       await tab.call('settle', 100);
       if (tab.opened) throw new Error(`別のタブで開きました。代わりに open ${new URL(tab.opened).pathname} と書きます`);
     },
+    async move(place) { await mouse('mouseMoved', spotOf(place)); await tab.call('wait', 1); },
     async rightclick(place) { for (const type of ['mousePressed', 'mouseReleased']) await mouse(type, spotOf(place), 'right'); await tab.call('wait', 1); },
     async drag(start, goal) {
       const [a, b] = [start, goal].map(spotOf);

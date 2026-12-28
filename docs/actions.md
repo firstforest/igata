@@ -19,6 +19,7 @@ actions Action where
 | `Press` | `Bool`。押した瞬間か | `keyA`、`digit1`、`arrowUp`、`enter`、`space`、`backspace`、`escape`、`tab`、`shiftLeft`、`rightSide` など |
 | `Hold` | `Option Holding`。押した瞬間は `began`、押し続けている間は `going` | `Press` と同じ |
 | `Aim` | `Option Aimed`。押した瞬間は `began 場所`、押している間は `going 場所`。離すと無い | `pointer`、`leftButton`、`rightButton` |
+| `Hover` | `Option OnScreen`。押していなくても、マウスのある場所。画面の外にある時と、指で遊んでいる時は無い | `mouse` |
 
 `drag` は指を触れた所からずらしている間、`swipe` は指かマウスではらった時。`rightSide` は指が画面の右半分に触れている間で、使うゲームでは、右半分の指は `drag` と `swipe` にならない。どれも、押せる部品の上から始めた時は起きない。数字はテンキーも含む。`pointer` は左ボタンか指、`leftButton` と `rightButton` はマウスのボタンだけ。`pointer` は、`drag`、`swipe`、`rightSide`、`leftButton` と一緒には使えない。`leftButton` は、`swipe` とも一緒には使えない。
 
