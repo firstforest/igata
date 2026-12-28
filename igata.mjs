@@ -12,6 +12,7 @@ import { changesMarkdown } from './tools/model.mjs';
 import { compare } from './host/compare.js';
 import { rewrittenMarkdown } from './tools/scenarios.mjs';
 import { emptyModel, sheetOf } from './host/shape.js';
+import { distAll, distGame } from './tools/dist.mjs';
 import { reload } from './tools/reload.mjs';
 import { test } from './tools/test.mjs';
 import { Runtime, Session, tuningValues } from './host/core.js';
@@ -29,9 +30,9 @@ const help = `使い方: mise igata <コマンド>
   same [記録] [--tick N]     2回再生して、結果が完全に一致するか確認する
   bench [記録] [--set 名前=値,…]  調整値を変えて、1ステップの計算時間を測る
   reload                    ホットリロードで、変更した箇所だけが検査し直され、全体の検査と同じ結果になるか確認する
-  dist                      公開用のファイルを dist/ に作る(--about で、公開先の検索用の説明を入れる)
+  dist                      公開用のファイルを dist/ に作る(--game と --about で、公開先の検索用の説明を入れる)
 
-  --game 名前      games/ の中のゲーム。1つしかないときと、games/名前/ の中の記録を渡すときは省略できる。check、diff、test で省略すると、すべてのゲームが対象になる
+  --game 名前      games/ の中のゲーム。1つしかないときと、games/名前/ の中の記録を渡すときは省略できる。check、diff、test、dist で省略すると、すべてのゲームが対象になる
 
 記録は、画面の「記録を保存」でゲームの replays/ に保存される。省略すると、何も操作しないプレイになる。
   --hold 名前,…    記録の代わりに、押し続ける操作を actions の名前で指定する(例: walk.left)
@@ -140,13 +141,8 @@ const commands = {
     } catch (e) { if (checked && !checked.ok) e.message += '\n' + typeErrors(p); throw e; } finally { web?.close(); p.compiler?.stop(); }
   },
   async dist() {
-    const p = await project(); p.compiler.stop(); const dir = path.join(root, 'dist'); fs.mkdirSync(dir, { recursive: true });
-    for (const f of ['core.js', 'gl.js', 'audio.js', 'main.js', 'palette.js', 'film.js', 'mp4.js', 'style.css', 'model.css', 'model.js', 'shape.js', 'compare.js', 'dagre.min.js', 'dagre.LICENSE.txt']) fs.copyFileSync(path.join(root, 'host', f), path.join(dir, f));
-    fs.copyFileSync(path.join(root, 'runtime/rt.wasm'), path.join(dir, 'runtime.wasm')); fs.writeFileSync(path.join(dir, 'game.wasm'), p.read(p.state.code.whole));
-    const first = { game: p.game, code: { whole: 'game.wasm', patches: [] }, runtime: 'runtime.wasm', knobs: p.model.knobs, palette: p.model.palette, tuning: p.tuning, fingerprint: p.state.fingerprint };
-    const page = (name, key, value, more = '') => fs.writeFileSync(path.join(dir, name), fs.readFileSync(path.join(root, 'host', name), 'utf8')
-      .replace('</title>', () => '</title>' + more).replace('<script', () => `<script>window.${key} = ${JSON.stringify(value).replaceAll('<', '\\u003c')}</script>\n<script`));
-    page('index.html', 'IGATA', first, opt.about ? `\n<meta name="claude:search" content="${opt.about.replaceAll('"', '&quot;')}">` : ''); page('model.html', 'IGATA_MODEL', p.model);
+    const build = async game => { const p = await project({ game }); p.compiler.stop(); return p; };
+    const dir = opt.game ? distGame(await build(chosen()), opt.about) : await distAll(games(), build);
     console.log(`${dir} に作りました。HTTPで配信できる場所ならどこにでも置けます。`);
   },
 };
