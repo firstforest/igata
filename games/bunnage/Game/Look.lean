@@ -305,7 +305,8 @@ def drawHands (hands : Hands names) (hero : Hero) (clock : Nat) : Draw Unit :=
   | .two a b => do
     drawHeld a.held hero clock (-a.kind.radius - 3)
     drawHeld b.held hero clock (b.kind.radius + 3)
-    let top := hero.pos + ⟨0, -liftHeight a.kind hero - liftHeight b.kind hero + hero.level.radius - 14⟩
+    let above (k : Kind) : Float := liftHeight k hero + k.radius + 16
+    let top := hero.pos + ⟨0, -(max (above a.kind) (above b.kind)) - 20⟩
     box top ⟨132, 28⟩ (ink.fade 0.7) 14
     text (Combo.of a.kind b.kind).called top 18 sun
 

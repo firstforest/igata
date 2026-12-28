@@ -87,7 +87,7 @@ stateDiagram-v2
 | 歩く(walk) | `Vec2` | 矢印<br>WASD<br>指でずらす |
 | 掴んでいる、離して投げる(grab) | `Option Holding` | Space<br>Z<br>K<br>右側にふれる |
 | 掴んでいる、離してカーソルへ投げる(click) | `Option Aimed` | 左クリック |
-| 二つ目を掴む(pair) | `Bool` | X<br>L |
+| 二つ目を掴む(pair) | `Bool` | X<br>J |
 | 指した二つ目を掴む(pairAt) | `Option Aimed` | 右ボタン |
 | 狙う(mouse) | `Option OnScreen` | マウス |
 | 配色を変える(repaint) | `Bool` | C |

@@ -11,7 +11,7 @@ actions Action where
   /-- 掴んでいる、離してカーソルへ投げる -/
   click : Aim := leftButton
   /-- 二つ目を掴む -/
-  pair : Press := keyX, keyL
+  pair : Press := keyX, keyJ
   /-- 指した二つ目を掴む -/
   pairAt : Aim := rightButton
   /-- 狙う -/

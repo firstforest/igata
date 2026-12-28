@@ -296,7 +296,7 @@ def scenarios : Array Scenario := #[
       for _ in [0:70] do
         wait 1
         bursts := bursts + ((← get).lastCues.filterMap fun | .blast blasts => some blasts.size | _ => none).foldl (· + ·) 0
-      expect bursts ≥ 3 },
+      expect bursts = 3 },
   { name := "枝と一緒に投げた物は、自分のまわりを回って、うしろの敵にも当たる"
     start := field #[thing .rock 34 0, thing .branch (-24) 0, foe .orc (-100) 0] (levelOf 2)
     script := do
@@ -305,6 +305,32 @@ def scenarios : Array Scenario := #[
       release
       waitFor "当たる" 60 fun _ cues => cues.any (· matches .hit _)
       expect (← battle).bodies.any fun | .flying f => Vec2.dist f.pos home < 120 | _ => false },
+  { name := "まわりを回る物は、崖に当たると逆へ回り、止まらない"
+    start := fieldOf cornered #[{ kind := .thing .rock, pos := cornered.pos - ⟨45, 0⟩ }, { kind := .thing .branch, pos := cornered.pos - ⟨0, 42⟩ }]
+    script := do
+      gripTwo
+      release
+      wait 30
+      let spots : Script World Cue (Array Vec2) := return (← battle).bodies.filterMap fun | .flying f => some f.pos | _ => none
+      for _ in [0:8] do
+        let before ← spots
+        wait 5
+        let between ← spots
+        wait 5
+        let after ← spots
+        expect after.size = 2
+        for ((a, b), c) in (before.zip between).zip after do expect Vec2.dist a b + Vec2.dist b c > 30 },
+  { name := "弾む技では、敵も体1つ分ずつしか傷まない"
+    start := field #[foe .goblin 30 0, foe .slime (-28) 0, foe .orc 170 0] (levelOf 2)
+    script := do
+      hold [.walk .right] 1
+      gripTwo
+      release
+      let hurt := (← battle).bodies.filterMap fun | .flying f => if f.kind = .foe .goblin then some f.health.now.val else none | _ => none
+      waitFor "当たる" 40 fun _ cues => cues.any (· matches .hit _)
+      wait 1
+      let left := (← battle).bodies.filterMap fun | .flying f => if f.kind = .foe .goblin then some f.health.now.val else none | _ => none
+      expect hurt = #[14] && left.all (· ≥ 11) && left.size = 1 },
   { name := "スライムと一緒に投げた物も、横の敵へ弾む"
     start := field #[thing .rock 34 0, foe .slime (-28) 0, foe .orc 190 0, foe .orc 200 170] (levelOf 2)
     script := do
