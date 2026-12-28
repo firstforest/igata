@@ -335,16 +335,15 @@ def drawCourse (c : Course) : Draw Unit := do
 
 def Course.wastes (c : Course) (kind : Kind) : Bool := c.breaks && kind matches .thing _ && kind ≠ .thing .barrel
 
-/-- 頭の上の札 -/
+/-- 画面の上の札 -/
 structure Tag where
   words : String
   size : Float
   color : Color
 
-def drawTags (tags : List Tag) (hero : Hero) (floor : Float) : Draw Unit := do
-  let top := min (hero.pos.y + hero.level.radius + 24) (floor - 26 * tags.length.fastFloat + 11)
+def drawTags (tags : List Tag) : Draw Unit := do
   for (tag, k) in tags.zipIdx do
-    let p : Vec2 := ⟨hero.pos.x, top + 26 * k.fastFloat⟩
+    let p : Vec2 := ⟨480, 32 + 34 * k.fastFloat⟩
     box p ⟨tag.size * (tag.words.length.fastFloat + 1.2), tag.size + 9⟩ (ink.fade 0.7) (tag.size / 2 + 4)
     text tag.words p tag.size tag.color
 
@@ -357,10 +356,10 @@ def Hands.wasted (hands : Hands names) (courses : Array Course) : Bool × Bool :
 
 def Hands.tags (hands : Hands names) (courses : Array Course) : List Tag :=
   let (first, second) := hands.wasted courses
-  let warning : List Tag := if first || second then [{ words := "投げると壊れる", size := 14, color := paper }] else []
+  let warning : List Tag := if first || second then [{ words := "投げると壊れる", size := 18, color := paper }] else []
   match hands with
   | .empty | .one _ => warning
-  | .two a b => { words := (Combo.of a.kind b.kind 0).called, size := 18, color := sun } :: warning
+  | .two a b => { words := (Combo.of a.kind b.kind 0).called, size := 24, color := sun } :: warning
 
 def drawHands (hands : Hands names) (hero : Hero) (clock : Nat) (courses : Array Course) (ceiling : Float) : Draw Unit := do
   let (first, second) := hands.wasted courses
@@ -372,10 +371,8 @@ def drawHands (hands : Hands names) (hero : Hero) (clock : Nat) (courses : Array
     drawHeld b.held hero clock ceiling second (b.kind.radius + 3)
 
 def drawAim (b : Battle) (fx : Effects) (courses : Array Course) : Draw Unit := do
-  let eye := b.shaken fx
-  through eye do
-    for course in courses do drawCourse course
-    drawTags ((Hands.within b.bodies).tags courses) b.hero (eye.toWorld ⟨0, 540⟩).y
+  through (b.shaken fx) do for course in courses do drawCourse course
+  drawTags ((Hands.within b.bodies).tags courses)
   if let some place := b.aiming.mouse then
     edged place.vec 12 3
     edged place.vec 2.5
