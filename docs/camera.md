@@ -28,6 +28,6 @@ drawHud b
 |---|---|---|
 | 規則の値から決まる | どこにも持たず、関数で作る | `games/mure/Game/Look.lean` の `eyeOn` |
 | 前の位置から遅れて追い、見た目だけに効く | 演出 | `games/pyon/Game/Effects.lean` の `eye` |
-| プレイヤーが動かす、または指した場所を世界の位置に直す | 規則。持つのは前の値から決まる分だけで、つまみや枠を合わせた `Camera` は関数で作る | `games/toride/Game/Hand.lean` と `games/bunnage/Game/Hand.lean` の `Battle.camera` |
+| プレイヤーが動かす、または指した場所を世界の位置に直す | 規則。持つのは前の値から決まる分だけで、調整値や枠を合わせた `Camera` は関数で作る | `games/toride/Game/Hand.lean` と `games/bunnage/Game/Hand.lean` の `Battle.camera` |
 
 規則は演出を受け取らないので、演出のカメラでは `toWorld` を使えない。

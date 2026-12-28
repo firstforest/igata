@@ -1,6 +1,6 @@
-# 動きの書き方
+# アニメーションの書き方
 
-動きは、始まってからの時間を受け取り、見え方(ずれ、大きさ、濃さ)を返す値。残すのは経過だけで、再生中の動きはどこにも持たない。見本は `games/mure/Game/Screen.lean` の `cardIn` と、`Game/Look.lean` の `drawDying`。
+アニメーションは、始まってからの時間を受け取り、見え方(ずれ、大きさ、濃さ)を返す値。残すのは経過だけで、再生中のアニメーションはどこにも持たない。見本は `games/mure/Game/Screen.lean` の `cardIn` と、`Game/Look.lean` の `drawDying`。
 
 ```lean
 def dim : Motion := Change.fade 0 1 |>.over 10

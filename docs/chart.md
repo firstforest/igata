@@ -16,15 +16,15 @@ def draw (map : List String) (readable : (read map).sound := by read_map) : Room
 | 書き方 | すること |
 |---|---|
 | `Chart.read 横 縦 map` | 大きさを確かめる |
-| `chart.cells 読み方` | 1文字ずつ読み、行の順に並べる。読み方は `Char → Option 升` |
-| `chart.tiles 読み方` | 1文字ずつ読み、升で引ける `Tiles` にする |
-| `chart.spots 印` | 印のある升を、すべて返す |
-| `chart.only 印 名前` | 1つだけある印の升を返す |
+| `chart.cells 読み方` | 1文字ずつ読み、行の順に並べる。読み方は `Char → Option マス` |
+| `chart.tiles 読み方` | 1文字ずつ読み、マスで引ける `Tiles` にする |
+| `chart.spots 印` | 印のあるマスを、すべて返す |
+| `chart.only 印 名前` | 1つだけある印のマスを返す |
 | `throw (.mark 行 文字 理由)`、`.line 行 理由`、`.whole 理由` | ゲームの決まりに合わない所を知らせる。行と文字は0から数える |
 
-## 升目の世界
+## マス目で表すマップ
 
-見本は `games/toride/Game/Land.lean` と `Paint.lean`。升の種類は `inductive`、性質は種類からの関数で書く。
+見本は `games/toride/Game/Land.lean` と `Paint.lean`。マスの種類は `inductive`、性質は種類からの関数で書く。
 
 ```lean
 inductive Ground
@@ -48,10 +48,10 @@ land.draw camera.shown fun s ground => ground.draw s
 
 | 書き方 | すること |
 |---|---|
-| `land[s]`、`land.at p` | 升 `s` の、場所 `p` の種類 |
-| `land.under p`、`land.center s` | 場所から升、升から真ん中の場所。外の場所は、一番近い端の升になる |
+| `land[s]`、`land.at p` | マス `s` の、場所 `p` の種類 |
+| `land.under p`、`land.center s` | 場所からマス、マスから真ん中の場所。外の場所は、一番近い端のマスになる |
 | `land.area` | 全体の広さ |
-| `land.draw 範囲 描き方` | 範囲に掛かる升と、その外側の1升を描く |
-| `s.beside 横 縦` | ずらした升。地図の外なら `none` |
-| `Spot.all` | すべての升 |
-| `Tiles.fill 値`、`.ofFn 関数`、`tiles[s]`、`tiles.set s 値` | 升ごとの表。道の長さのように、地形でない物にも使う |
+| `land.draw 範囲 描き方` | 範囲に掛かるマスと、その外側の1マスを描く |
+| `s.beside 横 縦` | ずらしたマス。地図の外なら `none` |
+| `Spot.all` | すべてのマス |
+| `Tiles.fill 値`、`.ofFn 関数`、`tiles[s]`、`tiles.set s 値` | マスごとの表。道の長さのように、地形でない物にも使う |

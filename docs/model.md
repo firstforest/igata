@@ -93,7 +93,7 @@ def stagger [Located α] [Venomed α] (a : α) : α := Located.moveBy (Venomed.f
 
 どのゲームでも使う `Located` と `Timed` は `Igata/Traits.lean`、このゲームの毒と凍結は `games/mure/Game/Traits.lean` にあります。
 
-## つまみの使い方
+## 調整値の使い方
 
 `tuning` に書いた値は、ファイルの頭に `variable [Tuning]` と書けば、名前だけで使えます。
 
@@ -104,7 +104,7 @@ def Hero.steer (h : Hero) (dir : Vec2) : Hero :=
   h.moveBy (dir * h.slowed heroSpeed.val)
 ```
 
-つまみを使う関数かは、`#check @Hero.steer` に `[Tuning]` が出るかで分かります。
+調整値を使う関数かは、`#check @Hero.steer` に `[Tuning]` が出るかで分かります。
 
 ## 図で見る
 
@@ -114,4 +114,4 @@ def Hero.steer (h : Hero) (dir : Vec2) : Hero :=
 - 前の段で作った物を渡すだけの規則には、読む物を作った関数ごとに出る。関数の `/-- … -/` が表示名になる。
 - 渡す値をたどれない所は「読み取れない」と出る。
 
-`/model.html` の「変更前と比べる」は、`main` から分かれた所と比べ、変わった所だけを色で示す。`mise igata diff` は、同じ差分に、消したり書き換えたりした筋書きを添えて、PRに貼れるMarkdownで出す。変更前のゲームが、いまのエンジンで型の検査を通らない時は比べられない。
+`/model.html` の「変更前と比べる」は、`main` から分かれた所と比べ、変わった所だけを色で示す。`mise igata diff` は、同じ差分に、消したり書き換えたりしたシナリオを添えて、PRに貼れるMarkdownで出す。変更前のゲームが、いまのエンジンで型の検査を通らない時は比べられない。
