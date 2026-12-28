@@ -70,7 +70,7 @@ structure Surge where
   plants : Array Plant
 
 def crowding (level : Level) (toppled : Nat) (region : Region) : Nat :=
-  let most := min (10 + toppled / 3) (horde.nat * level.throngShare / 100)
+  let most := min (horde.nat * (30 + toppled) / 720) (horde.nat * level.throngShare / 100)
   if region = .nest then most / 2 else most
 
 def Battle.burrows (b : Battle) (region : Region) : Array Vec2 :=
