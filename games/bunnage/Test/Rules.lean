@@ -284,10 +284,13 @@ def scenarios : Array Scenario := #[
   { name := "投げると同時に別の操作を押すと、次の物を掴む"
     start := field #[thing .pebble 20 0, thing .branch (-24) 0]
     script := do
+      hold [.walk .right] 1
       grip
-      pointAt (-24) 0
-      expect (Battle.held (← battle)).map (·.cargo.kind) = #[Kind.thing .branch]
-      expect (← lying).isEmpty },
+      let branch := (← battle).camera.toScreen (nearHome (-24) 0)
+      hold [.click, .mouse] 1 (pointing := branch)
+      expect (← battle).hero.facing.x > 0.9
+      hold [.click, .mouse] 1 (pointing := branch)
+      expect (Battle.held (← battle)).map (·.cargo.kind) = #[Kind.thing .branch] },
   { name := "手が空いたまま押し続けても、近づいた物を勝手に掴まない"
     start := field #[thing .pebble 90 0]
     script := do

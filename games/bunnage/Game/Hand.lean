@@ -90,11 +90,11 @@ stage handle (action : Action) (b : Battle) (ground : @& Ground b.names) : Handl
   let pace := match grasp with | some g => paceWith g.held.load.weight | none => 1
   let aiming := b.aiming.follow action (grasp.map (·.held.trigger))
   let kept : Handled b.names := { hero, bodies := b.bodies, step := action.walk * (heroSpeed.val * pace), aiming, said := #[] }
-  if grasp.any fun g => action.keeps g.held.trigger then kept else
-    let emptied := match grasp with
-      | some g => kept.throw g ((if action.mouse.isSome then aiming else b.aiming).direction b.camera ground hero)
-      | none => kept
-    match action.pulled with
-    | some trigger => { emptied with aiming := match trigger with | .mouse => aiming | .button => aiming.byKey }.reach trigger ground (action.clicked.map b.camera.toWorld)
-    | none => emptied
+  match grasp, action.pulled <|> b.awaiting with
+  | some g, _ => if action.keeps g.held.trigger then kept else
+    let aimed := if action.mouse.isSome && action.clicked.isNone then aiming else b.aiming
+    { kept.throw g (aimed.direction b.camera ground hero) with awaiting := action.pulled }
+  | none, some .mouse => kept.reach .mouse ground ((action.pointed (some .mouse)).map b.camera.toWorld)
+  | none, some .button => { kept with aiming := aiming.byKey }.reach .button ground none
+  | none, none => kept
 end Game
