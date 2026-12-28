@@ -59,7 +59,7 @@ def cell (g : Garden) (hand : Hand) (width : Float) (spot : Spot) : Ui TendAct U
         Draw.circle center 13 ground
         Draw.circle center 13 leaf 2.5
         Draw.text "+" center 18 leaf
-        drawTimes sap (center + ⟨14, -13⟩)
+        drawTimes sap (center + ⟨5, -20⟩)
   | .bud, _ => picture size fun center => do
       twigLine center stem (bark.fade 0.3)
       Draw.circle center 5 (leaf.fade 0.6)
@@ -74,12 +74,12 @@ def cell (g : Garden) (hand : Hand) (width : Float) (spot : Spot) : Ui TendAct U
       picture size fun center => do
         twigLine center stem bark (sap.flows p)
         if hand = .regarding spot then Draw.circle center 22 paper
-        for tie in ties do Draw.circle center 24 tie.color 4
+        for (tie, inner) in ties.zipIdx do Draw.circle center (24 - 4 * inner.toFloat) tie.color 3.5
         drawPart p center 17 panel p.skill.color
         if p.skill = .mimic then
           Draw.circle (center + ⟨14, 13⟩) 9 echo
           Draw.text (sap.skill p).emblem (center + ⟨14, 13⟩) 12 paper
-        drawTimes sap (center + ⟨14, -13⟩)
+        drawTimes sap (center + ⟨5, -20⟩)
         if aside then Draw.circle center 25 (ground.fade 0.65)
 
 def treeUi (g : Garden) (hand : Hand) : Ui TendAct Unit :=
