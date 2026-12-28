@@ -139,8 +139,8 @@ def Body.Flying.crash (f : Body.Flying names) (pos : Vec2) (body : Body names) :
       | .thrown, .thing .tower => some { pos, reach := 120, power := 32 }
       | _, _ => none }
 
-def Body.Flying.settle (f : Body.Flying names) : Moved names :=
-  let pain := match f.flight, f.kind with
+def Body.Flying.settle (f : Body.Flying names) (caught : Bool := false) : Moved names :=
+  let pain := if caught then 0 else match f.flight, f.kind with
     | .kicked, _ => 0
     | .blown, _ => f.health.now.val
     | .thrown, .foe _ => powerOf f.weight / 4
@@ -182,7 +182,7 @@ def Sight.clearWay (s : @& Sight names) (f : Body.Flying names) (start goal : Ve
   (List.range steps).all fun k => s.standsClear f (Vec2.mix start goal (k.fastFloat / steps.fastFloat))
 
 def Sight.aroundHero (s : @& Sight names) (f : Body.Flying names) : Vec2 :=
-  let last := match f.combo with | some (.whirl angle) => angle | some .bomb | some .bounce | some .twin | none => 0
+  let last := match f.combo with | some (.whirl angle) => angle | some .bomb | some .bounce | some .boomerang | some .swift | some .twin | none => 0
   let out := Vec2.polar (s.hero.level.radius + 74) (last - whirlTurn * f.left.val.fastFloat)
   let free (way : Vec2) : Bool :=
     let p := s.hero.pos + way
@@ -214,7 +214,7 @@ def Sight.soar (s : @& Sight names) (f : Body.Flying names) : Moved names :=
   let onward (speed : Vec2) (clash : Clash names) (stops : Bool) : Moved names :=
     match f.soar (f.left.pred?.getD f.left) pos speed clash.struck clash.wear with
     | .broken b => f.crash pos (.broken b)
-    | .flying f' => if stops || f.left.pred?.isNone then f'.settle else { body := .flying f' }
+    | .flying f' => if stops || f.left.pred?.isNone then f'.settle (f.caughtBy s.hero) else { body := .flying f' }
   let met := (s.ground.around f.kind.sweep pos).filter fun x => x.feels && !f.struck.contains x.body
   match f.flight with
   | .kicked =>

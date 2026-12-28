@@ -44,6 +44,7 @@ def take : Hands names → Grasp names → Hands names | .empty, g => .one g | .
 def within (bodies : @& Crowd names (Body names)) : Hands names :=
   bodies.foldRef .empty fun hands r body => match body.held? with | some held => hands.take { body := r, held } | none => hands
 def load : Hands names → Nat | .empty => 0 | .one g => g.held.load.weight | .two a b => a.held.load.weight + b.held.load.weight
+def burden : Hands names → Nat | .empty => 0 | .one g => g.held.load.weight | .two a b => max a.held.load.weight b.held.load.weight + min a.held.load.weight b.held.load.weight / 2
 def trigger : Hands names → Option Trigger | .empty => none | .one g | .two g _ => some g.held.trigger
 end Hands
 
@@ -95,7 +96,9 @@ def Hands.launch (hands : Hands names) (hero : Hero) (dir : Vec2) : Array (Launc
     let along (toward : Vec2) := Combo.of a.kind b.kind (toward.angle + whirlTurn * (airTime weight).val.fastFloat + whirlTurn * Route.circles.extraTime.fastFloat)
     let (first, second) := match along dir with
       | .whirl _ => (a.launch (some (along dir)) weight hero dir 0, b.launch (some (along behind)) weight hero behind 0)
-      | combo@.bomb | combo@.bounce | combo@.twin => (a.launch (some combo) weight hero dir (-apart), b.launch (some combo) weight hero dir apart)
+      | combo@.bomb | combo@.bounce | combo@.boomerang | combo@.swift | combo@.twin =>
+        let pulled := combo.pull a.held.load.weight b.held.load.weight
+        (a.launch (some combo) pulled hero dir (-apart), b.launch (some combo) pulled hero dir apart)
     #[{ body := a.body, flying := first }, { body := b.body, flying := second }]
 
 def Body.tryHold (level : Level) (trigger : Trigger) : Body names → Option (Body.Held names)
@@ -128,7 +131,7 @@ stage handle (action : Action) (b : Battle) (ground : @& Ground b.names) : Handl
   let hands := Hands.within b.bodies
   let aiming := b.aiming.follow action (hands.trigger <|> b.awaiting.map (·.trigger))
   let pulled := action.pulled b.camera
-  let kept : Handled b.names := { hero, bodies := b.bodies, step := action.walk * (heroSpeed.val * paceWith hands.load), aiming, said := #[] }
+  let kept : Handled b.names := { hero, bodies := b.bodies, step := action.walk * (heroSpeed.val * paceWith hands.burden), aiming, said := #[] }
   match hands.trigger, pulled <|> b.awaiting with
   | some trigger, _ => if action.keeps trigger then
       match hands, action.second b.camera with

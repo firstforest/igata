@@ -108,6 +108,22 @@ def drawThing (p : Vec2) (t : Thing) (tint : Color → Color := id) (spin : Floa
 def drawKind (p : Vec2) (k : Kind) (f : Face := {}) (spin : Float := 0) : Draw Unit :=
   match k with | .foe s => drawSpecies p s f | .thing t => drawThing p t f.tint spin
 
+def Thing.heart : Thing → Vec2 | .tree => ⟨0, -22⟩ | .tower => ⟨0, -20⟩ | _ => .zero
+
+def Health.cracks (h : Health) : Nat := if h.now = h.max then 0 else if h.share > 0.7 then 1 else if h.share > 0.4 then 2 else 3
+
+def drawCracks (p : Vec2) (t : Thing) (h : Health) (spin : Float := 0) : Draw Unit := do
+  let r := t.radius
+  let thick := max 1.5 (r * 0.11)
+  for i in [0:h.cracks] do
+    let along (far bend : Float) : Vec2 := p + t.heart + Vec2.polar (r * far) (i.fastFloat * 2.2 + 0.7 + bend + spin)
+    let bends := [along 0.1 0, along 0.4 0.45, along 0.65 (-0.1), along 0.95 0.2]
+    for (a, b) in bends.zip (bends.drop 1) do segment a b thick (ink.fade 0.8)
+
+def drawWorn (p : Vec2) (t : Thing) (h : Health) (tint : Color → Color := id) (spin : Float := 0) : Draw Unit := do
+  drawThing p t tint spin
+  drawCracks p t h spin
+
 def Route.spin : Route → Float | .straight | .bounces => 0 | .rolls => 0.22 | .returns => 0.5 | .circles => 0.3
 
 def Region.color : Region → Color
@@ -140,13 +156,18 @@ def lifted (age : Fin steps) (height : Float) : Vec2 := let t := age.val.fastFlo
 def burstOut : Change := .grow 0.35 1.15 ++ .fade 0.9 0
 def ringOut : Change := .grow 0.2 1 ++ .fade 0.8 0
 def popUp : Change := .slide .zero ⟨0, -34⟩ ++ .fade 1.6 0
-def fallApart (n : Nat) : Change := .slide .zero (Vec2.polar 46 (n.fastFloat * 1.0472 + 0.4)) ++ .grow 1 0.2 ++ .fade 1 0
+def fallApart (n : Nat) (far : Float) : Change := .slide .zero (Vec2.polar far (n.fastFloat * 0.6981 + 0.4)) ++ .grow 1 0.2 ++ .fade 1 0
 def spinAway : Change := .slide .zero ⟨0, -60⟩ ++ .grow 1 0.4 ++ .fade 1 0
 
-def shareOf (h : Health) (p : Vec2) (width : Float) : Draw Unit := do
-  if h.now ≠ h.max then
-    rect (p + ⟨-width / 2, 0⟩) ⟨width, 6⟩ (ink.fade 0.5) 3
-    rect (p + ⟨-width / 2, 0⟩) ⟨max 6 (width * h.share), 6⟩ (if h.weak then sun else berry) 3
+def drawShare (h : Health) (p : Vec2) (width : Float) : Draw Unit := do
+  rect (p + ⟨-width / 2, 0⟩) ⟨width, 6⟩ (ink.fade 0.5) 3
+  rect (p + ⟨-width / 2, 0⟩) ⟨max 6 (width * h.share), 6⟩ (if h.weak then sun else berry) 3
+
+def shareOf (h : Health) (p : Vec2) (width : Float) : Draw Unit := if h.now ≠ h.max then drawShare h p width else pure ()
+
+def Thing.lastThrow (t : Thing) (h : Health) : Bool := h.now.val ≤ t.landingWear
+
+def alarmed (clock : Nat) (c : Color) : Color := if clock / 6 % 2 = 0 then omen else c
 
 def Species.moving (s : Species) (clock seed : Nat) : Vec2 :=
   let k := (clock.fastFloat * (match s with | .slime => 0.16 | .goblin => 0.3 | _ => 0.14) + seed.fastFloat).sin
@@ -188,20 +209,27 @@ def drawProwler (p : Body.Prowling names) (name clock : Nat) (hero : Vec2) (lit 
 
 def liftHeight (kind : Kind) (hero : Hero) : Float := hero.level.radius + kind.radius * 0.9 + 6
 
-def drawHeld (h : Body.Held names) (hero : Hero) (clock : Nat) (aside : Float) : Draw Unit := do
+def drawHeld (h : Body.Held names) (hero : Hero) (clock : Nat) (route : Route) (aside : Float) : Draw Unit := do
   let kind := h.cargo.kind
   let wriggle : Vec2 := match h.cargo with
     | .foe _ left => ⟨(if left.val < 60 then 5 else 2.5) * (clock.fastFloat * (if left.val < 60 then 1.3 else 0.6)).sin, 0⟩
     | .thing _ => ⟨0, (clock.fastFloat * 0.2).sin⟩
   let p := hero.pos + ⟨aside, -liftHeight kind hero⟩ + wriggle
-  drawKind p kind { toward := ⟨0, -0.4⟩, dizzy := kind matches .foe _ }
   match h.cargo with
   | .foe species left =>
+    drawSpecies p species { toward := ⟨0, -0.4⟩, dizzy := true }
     let most := species.patience + 60 * (h.load.grip.val - h.load.weight)
     let width := 44
     rect (p + ⟨-width / 2, -kind.radius - 16⟩) ⟨width, 6⟩ (ink.fade 0.5) 3
     rect (p + ⟨-width / 2, -kind.radius - 16⟩) ⟨max 6 (width * left.val.fastFloat / most.fastFloat), 6⟩ sky 3
-  | .thing _ => shareOf h.health (p + ⟨0, -kind.radius - 16⟩) 44
+  | .thing thing =>
+    let last := thing.lastThrow h.health && !(route matches .returns)
+    drawWorn p thing h.health (if last then alarmed clock else id)
+    let top := p + ⟨0, -kind.radius - 16⟩
+    drawShare h.health top 44
+    if last then
+      box (top + ⟨0, -16⟩) ⟨84, 22⟩ (ink.fade 0.7) 11
+      text "次で壊れる" (top + ⟨0, -16⟩) 14 omen
 
 def drawFlying (f : Body.Flying names) (clock : Nat) : Draw Unit := do
   let arc := match f.flight with
@@ -215,7 +243,12 @@ def drawFlying (f : Body.Flying names) (clock : Nat) : Draw Unit := do
     | .blown => 34 * (f.left.val.fastFloat * 0.224).sin.abs
   shadow f.pos (f.kind.radius * 0.9) 0.18
   for i in [1:4] do circle (f.pos + ⟨0, -arc⟩ - f.speed * (i.fastFloat * 1.6)) (f.kind.radius * (0.8 - 0.17 * i.fastFloat)) (paper.fade (0.4 - 0.1 * i.fastFloat))
-  drawKind (f.pos + ⟨0, -arc⟩ + ⟨0, 2 * (clock.fastFloat * 0.8).sin⟩) f.kind { toward := f.speed.unit, dizzy := true } (clock.fastFloat * f.route.spin)
+  let p := f.pos + ⟨0, -arc + 2 * (clock.fastFloat * 0.8).sin⟩
+  match f.kind with
+  | .foe s => drawSpecies p s { toward := f.speed.unit, dizzy := true }
+  | .thing t =>
+    drawWorn p t f.health id (clock.fastFloat * f.route.spin)
+    shareOf f.health (p + ⟨0, -t.radius - 16⟩) 34
 
 def drawHero (h : Hero) (clock : Nat) (carrying : Bool) (walking : Bool) (swing growing : Float) : Draw Unit := do
   let r := h.level.radius * (1 + 0.35 * growing * (clock.fastFloat * 0.7).sin.abs)
@@ -253,7 +286,11 @@ def drawWreck (w : Wreck) (age : Fin steps) : Draw Unit := do
   | .foe s => posed (spinAway.during age .slowDown) w.pos do drawSpecies w.pos s { dizzy := true }
   | .thing t =>
     let shard : Color := match t with | .tree | .branch | .barrel => wood | .hut => crimson | _ => stone
-    for i in [0:6] do posed ((fallApart i).during age .slowDown) w.pos do box w.pos ⟨w.kind.radius * 0.6, w.kind.radius * 0.45⟩ shard 3 i.fastFloat
+    for i in [0:9] do posed ((fallApart i (30 + t.radius * 1.6)).during age .slowDown) w.pos do
+      box w.pos ⟨t.radius * 0.7, t.radius * 0.5⟩ (if i % 3 = 2 then ink else shard) 3 i.fastFloat
+    unless t matches .barrel do posed (popUp.during age .slowDown) w.pos do
+      box (w.pos + ⟨0, -34⟩) ⟨92, 28⟩ (ink.fade 0.75) 14
+      text "壊れた！" (w.pos + ⟨0, -34⟩) 18 omen
 
 def quakeOf (fx : Effects) (clock : Nat) : Vec2 := Id.run do
   let mut size := 0
@@ -283,7 +320,7 @@ def Body.layer (b : Battle) (eye : Camera) (flash : Crowd names (Option (Fin 7))
       let shaking : Vec2 := match stuck.get r with
         | some age => ⟨4 * (age.val.fastFloat * 1.5).sin * (1 - age.val.fastFloat / 34), 0⟩
         | none => .zero
-      some { depth := l.pos.y, look := do shadow l.pos l.thing.radius; drawThing (l.pos + shaking) l.thing; shareOf l.health (l.pos + ⟨0, -l.thing.radius - 16⟩) 34 } else none
+      some { depth := l.pos.y, look := do shadow l.pos l.thing.radius; drawWorn (l.pos + shaking) l.thing l.health; shareOf l.health (l.pos + ⟨0, -l.thing.radius - 16⟩) 34 } else none
   | .flying f => if eye.sees f.pos 90 then some { depth := f.pos.y + 1, look := drawFlying f b.clock } else none
   | .held _ | .broken _ => none
 
@@ -301,14 +338,15 @@ def drawCourse (c : Course) : Draw Unit := do
 def drawHands (hands : Hands names) (hero : Hero) (clock : Nat) : Draw Unit :=
   match hands with
   | .empty => pure ()
-  | .one g => drawHeld g.held hero clock 0
+  | .one g => drawHeld g.held hero clock g.kind.route 0
   | .two a b => do
-    drawHeld a.held hero clock (-a.kind.radius - 3)
-    drawHeld b.held hero clock (b.kind.radius + 3)
+    let combo := Combo.of a.kind b.kind 0
+    drawHeld a.held hero clock (combo.route a.kind.route) (-a.kind.radius - 3)
+    drawHeld b.held hero clock (combo.route b.kind.route) (b.kind.radius + 3)
     let above (k : Kind) : Float := liftHeight k hero + k.radius + 16
     let top := hero.pos + ⟨0, -(max (above a.kind) (above b.kind)) - 20⟩
-    box top ⟨132, 28⟩ (ink.fade 0.7) 14
-    text (Combo.of a.kind b.kind 0).called top 18 sun
+    box top ⟨150, 28⟩ (ink.fade 0.7) 14
+    text combo.called top 18 sun
 
 def drawAim (b : Battle) (fx : Effects) : Draw Unit := do
   through (b.shaken fx) do for course in b.foresee do drawCourse course

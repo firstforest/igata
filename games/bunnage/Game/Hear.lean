@@ -15,7 +15,9 @@ def hear : Cue → Sound
   | .stomp _ => slide .sine 95 35 0.35 0.28 ++ slide .noise 500 80 0.25 0.14
   | .blast _ => slide .noise 1600 60 0.4 0.24 ++ slide .sine 160 40 0.35 0.2
   | .hit _ => slide .square 330 110 0.09 0.09
-  | .wreck _ => slide .noise 3000 300 0.13 0.1 ++ slide .triangle 500 900 0.1 0.09
+  | .wreck wrecks =>
+    let felled := slide .noise 3000 300 0.13 0.1 ++ slide .triangle 500 900 0.1 0.09
+    if wrecks.any (·.kind matches .thing _) then felled ++ slide .noise 4200 200 0.34 0.2 ++ arpeggio .square [52, 47, 40] 0.05 0.12 0.12 else felled
   | .hurt => slide .saw 320 90 0.22 0.16
   | .levelUp _ => arpeggio .triangle [60, 64, 67, 72, 76, 79, 84] 0.06 0.28 0.16
   | .won => arpeggio .square [67, 67, 67, 72, 76, 79, 84] 0.12 0.4 0.12

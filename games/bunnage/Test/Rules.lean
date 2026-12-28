@@ -559,6 +559,17 @@ def scenarios : Array Scenario := #[
       expect (← holding)
       release
       waitFor "崩れる" 60 fun _ cues => broke (.thing .tower) cues },
+  { name := "どの技で投げても、当てた物の耐久が減る"
+    start := field #[foe .orc 40 0]
+    script := do
+      let b ← battle
+      let sight : Sight b.names := { clock := 0, hero := b.hero, bodies := b.bodies, ground := b.ground }
+      let rock := Body.Lying.grow home .rock .loose
+      if light : Thing.rock.weight ≤ (levelOf 2).val then
+        for combo in [none, some Combo.bomb, some (.whirl 0), some .bounce, some .twin] do
+          let flying := (rock.lift .button (levelOf 2) light).throw combo home ⟨10, 0⟩ ⟨60, by decide⟩
+          let left := match (sight.soar flying).body with | .flying f => some f.health.now.val | _ => none
+          expect left = some (Thing.rock.toughness.val - Species.orc.weight) },
   { name := "減った耐久は、落ちても戻らない"
     start := field #[thing .pebble 20 0, foe .slime 120 0]
     script := do

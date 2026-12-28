@@ -113,17 +113,24 @@ inductive Combo
   | whirl (lastAngle : Float)
   /-- はずみ投げ -/
   | bounce
+  /-- ブーメラン投げ -/
+  | boomerang
+  /-- はやて投げ -/
+  | swift
   /-- ふたつ投げ -/
   | twin
 
 namespace Combo
 def of (a b : Kind) (lastAngle : Float) : Combo :=
   let either (k : Kind) : Bool := a = k || b = k
+  let heavy := max a.weight b.weight ≥ 3
   if either (.thing .barrel) then .bomb
-  else if either (.thing .branch) then .whirl lastAngle
+  else if either (.thing .branch) then if heavy then .boomerang else .whirl lastAngle
   else if either (.foe .slime) then .bounce
+  else if either (.thing .pebble) && heavy then .swift
   else .twin
-def called : Combo → String | .bomb => "ばくだん投げ" | .whirl _ => "ぐるぐる投げ" | .bounce => "はずみ投げ" | .twin => "ふたつ投げ"
-def route (own : Route) : Combo → Route | .whirl _ => .circles | .bounce => .bounces | .bomb | .twin => own
+def called : Combo → String | .bomb => "ばくだん投げ" | .whirl _ => "ぐるぐる投げ" | .bounce => "はずみ投げ" | .boomerang => "ブーメラン投げ" | .swift => "はやて投げ" | .twin => "ふたつ投げ"
+def route (own : Route) : Combo → Route | .whirl _ => .circles | .bounce => .bounces | .boomerang => .returns | .bomb | .swift | .twin => own
+def pull (a b : Nat) : Combo → Nat | .boomerang | .swift => min a b | .bomb | .whirl _ | .bounce | .twin => max a b
 end Combo
 end Game
