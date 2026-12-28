@@ -163,6 +163,8 @@ def aim (i : Input) (place : Nat) : Option Aimed :=
   else if i.holds (signal place) then some (.going i.pointer)
   else none
 
+def hover (i : Input) (place : Nat) : Option OnScreen := if i.holds (signal place) then some i.pointer else none
+
 def bitsOf {α : Type} (bit : α → UInt32) (all : List α) : UInt32 := all.foldl (· ||| bit ·) 0
 
 def clicked (pointer : OnScreen) : Input := { held := touch, fresh := touch, pointer }

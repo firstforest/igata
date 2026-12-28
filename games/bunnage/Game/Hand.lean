@@ -1,5 +1,4 @@
 import Game.Stage
-import Game.Actions
 namespace Game
 open Igata
 
@@ -51,6 +50,11 @@ def aimed (ground : @& Ground names) (hero : Hero) : Vec2 :=
 def Hero.toward (hero : Hero) (place : Vec2) : Vec2 :=
   if Vec2.dist hero.pos place < 1 then hero.facing else (place - hero.pos).unit
 
+def Aiming.direction (aiming : Aiming) (camera : Camera) (ground : @& Ground names) (hero : Hero) : Vec2 :=
+  match aiming with
+  | .ahead _ => aimed ground hero
+  | .cursor place => hero.toward (camera.toWorld place)
+
 def Body.Held.launch (h : Body.Held names) (hero : Hero) (dir : Vec2) : Body.Flying names :=
   let weight := h.load.weight
   let start := hero.pos + dir * hero.level.radius
@@ -73,19 +77,18 @@ stage handle (action : Action) (b : Battle) (ground : @& Ground b.names) : Handl
   let grasp := graspIn b.bodies
   let pace := match grasp with | some g => paceWith g.held.load.weight | none => 1
   let step := action.walk * (heroSpeed.val * pace)
-  let still (said : Array Cue) : Handled b.names := { hero, bodies := b.bodies, step, said }
-  match action.toward with
-  | none => still #[]
-  | some toward =>
-    let place := match toward with | .cursor place => some (b.camera.toWorld place) | .ahead => none
-    match grasp with
+  let aiming := b.aiming.follow action
+  let still (said : Array Cue) : Handled b.names := { hero, bodies := b.bodies, step, aiming, said }
+  if !action.reaches then still #[] else match grasp with
     | some g =>
-      let dir := match place with | some place => hero.toward place | none => aimed ground hero
-      { hero := { hero with facing := dir }, bodies := b.bodies.set g.body (.flying (g.held.launch hero dir)), step, said := #[.throw g.held.load.weight] }
+      let dir := aiming.direction b.camera ground hero
+      { hero := { hero with facing := dir }, bodies := b.bodies.set g.body (.flying (g.held.launch hero dir)), step, aiming, said := #[.throw g.held.load.weight] }
     | none =>
-      match place.bind (ground.pointedAt hero) <|> ground.handiest hero <|> Ground.nearestBy (ground.inReach hero) hero.pos with
+      let aiming := if action.clicked.isSome then aiming else aiming.byKey
+      let pointed := action.clicked.bind fun place => ground.pointedAt hero (b.camera.toWorld place)
+      match pointed <|> ground.handiest hero <|> Ground.nearestBy (ground.inReach hero) hero.pos with
       | some s => match (b.bodies.get s.body).tryHold hero.level with
-        | some held => { hero, bodies := b.bodies.set s.body (.held held), step, said := #[.grab] }
-        | none => still #[.tooHeavy s.body.name]
-      | none => still #[]
+        | some held => { hero, bodies := b.bodies.set s.body (.held held), step, aiming, said := #[.grab] }
+        | none => { still #[.tooHeavy s.body.name] with aiming }
+      | none => { still #[] with aiming }
 end Game

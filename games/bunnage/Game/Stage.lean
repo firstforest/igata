@@ -52,6 +52,7 @@ structure Handled (names : Array Nat) where
   hero : Hero
   bodies : Crowd names (Body names)
   step : Vec2
+  aiming : Aiming
   said : Array Cue
 
 inductive Target (names : Array Nat)

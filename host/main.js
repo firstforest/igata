@@ -14,7 +14,7 @@ function fit() {
 }
 if (query.has('shot')) screen.resize(W, H); else new ResizeObserver(fit).observe($('stage'));
 
-const down = new Set(), tapped = new Set(), touching = new Set(); let touchDown = null, touchedBefore = false, leading = null, byMouse = false; const forgetTaps = () => { tapped.clear(); touchDown = null; }; let pointer = { x: W / 2, y: H / 2 };
+const down = new Set(), tapped = new Set(), touching = new Set(); let touchDown = null, touchedBefore = false, leading = null, byMouse = false, mouseOver = false; const forgetTaps = () => { tapped.clear(); touchDown = null; }; let pointer = { x: W / 2, y: H / 2 };
 const typing = e => e.target instanceof HTMLInputElement && e.target.type !== 'range';
 const beforeOtherListeners = { capture: true };
 addEventListener('keydown', e => {
@@ -42,8 +42,10 @@ const press = { Pointer(e) { byMouse = e.pointerType === 'mouse'; touching.add(e
 const lift = { Pointer(e) { touching.delete(e.pointerId); if (leading === e.pointerId) leading = null; grips.delete(e.pointerId); if (!touching.size) down.delete('Pointer'); }, RightButton() { down.delete('RightButton'); } };
 const release = e => { lift.Pointer(e); if (e.pointerType === 'mouse') { pushed = 0; lift.RightButton(); } };
 let pushed = 0; function followButtons(e) { const turned = e.buttons ^ pushed; pushed = e.buttons; for (const [name, bit] of [['Pointer', 1], ['RightButton', 2]]) if (turned & bit) (e.buttons & bit ? press : lift)[name](e); }
-canvas.addEventListener('pointermove', e => { if (leading === null || leading === e.pointerId) aim(e); drag(e); if (e.pointerType === 'mouse' && canvas.hasPointerCapture(e.pointerId)) followButtons(e); });
+canvas.addEventListener('pointerleave', () => { mouseOver = false; });
+canvas.addEventListener('pointermove', e => { if (leading === null || leading === e.pointerId) { aim(e); mouseOver = e.pointerType === 'mouse'; } drag(e); if (e.pointerType === 'mouse' && canvas.hasPointerCapture(e.pointerId)) followButtons(e); });
 canvas.addEventListener('pointerdown', e => {
+  mouseOver = e.pointerType === 'mouse';
   aim(e); canvas.setPointerCapture(e.pointerId); speaker.wakeOnUserGesture(); canvas.focus();
   if (e.pointerType === 'mouse') { pushed = 0; followButtons(e); } else press.Pointer(e); });
 addEventListener('click', e => { const byPointer = e.detail > 0; if (byPointer && e.target.closest('button, a, input[type=color]')) canvas.focus({ preventScroll: true }); });
@@ -53,6 +55,7 @@ function read() {
   const signals = new Set([...down, ...[...grips.values()].flatMap(g => g.signals), ...tapped]), place = touchDown ?? pointer; if (touchDown) signals.add('Pointer');
   const liftFirst = touchDown && touchedBefore; if (liftFirst) signals.delete('Pointer'); else touchDown = null;
   if (byMouse && signals.has('Pointer')) signals.add('LeftButton');
+  if (mouseOver) signals.add('MouseOver');
   touchedBefore = signals.has('Pointer'); tapped.clear(); return { held: held(session.actions, signals), ...place };
 }
 const nextInput = () => { if (session.live) return read(); forgetTaps(); return null; };

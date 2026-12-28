@@ -3,10 +3,10 @@ import Igata.Stage
 namespace Igata.Model
 open Lean Elab Command Parser Parser.Command
 
-inductive Kind | move | across | step | press | hold | aim
+inductive Kind | move | across | step | press | hold | aim | hover
 deriving BEq
 
-private def Kind.name : Kind → String | .move => "move" | .across => "across" | .step => "step" | .press => "press" | .hold => "hold" | .aim => "aim"
+private def Kind.name : Kind → String | .move => "move" | .across => "across" | .step => "step" | .press => "press" | .hold => "hold" | .aim => "aim" | .hover => "hover"
 
 structure Source where
   written : String
@@ -26,13 +26,14 @@ def sources : List Source :=
     { written := "rightSide", signals := ["RightSide"], fits := [.press, .hold], sameFingerAs := ["pointer"] },
     { written := "pointer", signals := ["Pointer"], fits := [.aim], sameFingerAs := ["drag", "swipe", "rightSide", "leftButton"] },
     { written := "leftButton", signals := ["LeftButton"], fits := [.aim], sameFingerAs := ["pointer", "swipe"] },
-    { written := "rightButton", signals := ["RightButton"], fits := [.aim] } ]
+    { written := "rightButton", signals := ["RightButton"], fits := [.aim] },
+    { written := "mouse", signals := ["MouseOver"], fits := [.hover] } ]
     ++ keys.map fun k => { written := k.decapitalize, signals := [k], fits := [.press, .hold] }
 
 private def Kind.sides : Kind → List String
   | .move | .step => ["left", "right", "up", "down"]
   | .across => ["left", "right"]
-  | .press | .hold | .aim => []
+  | .press | .hold | .aim | .hover => []
 
 private def Source.usedBy (s : Source) (kind : Kind) : Source := if kind == .across then { s with signals := s.signals.take 2 } else s
 
@@ -67,7 +68,8 @@ private def kindOf (k : Ident) : CommandElabM Kind :=
   | `Press => return .press
   | `Hold => return .hold
   | `Aim => return .aim
-  | other => throwErrorAt k "`{other}` という種類は無い。使えるのは Move, Across, Step, Press, Hold, Aim"
+  | `Hover => return .hover
+  | other => throwErrorAt k "`{other}` という種類は無い。使えるのは Move, Across, Step, Press, Hold, Aim, Hover"
 
 elab_rules : command
   | `($[$doc:docComment]? actions $m:ident where $rows:action*) => do
@@ -106,10 +108,11 @@ elab_rules : command
         | .press => pure (← `(Bool), ← `(Input.press i $(quote place)))
         | .hold => pure (← `(Option Holding), ← `(Input.hold i $(quote place)))
         | .aim => pure (← `(Option Aimed), ← `(Input.aim i $(quote place)))
+        | .hover => pure (← `(Option OnScreen), ← `(Input.hover i $(quote place)))
       fields := fields.push (← `(structSimpleBinder| $d:docComment $n:ident : $type))
       reads := reads.push read
       if kind == .press then presses := presses.push (n, place, keyName (((chosen.head?.bind (·.signals.head?))).getD ""))
-      if kind == .press || kind == .hold || kind == .aim then
+      if kind == .press || kind == .hold || kind == .aim || kind == .hover then
         helds := helds.push (← `(ctor| | $n:ident))
         if chosen.any (·.written == "pointer") then
           pointed ← `(Input.touch ||| Input.signal $(quote place))
