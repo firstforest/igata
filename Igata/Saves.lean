@@ -7,7 +7,7 @@ open Lean Elab Command
 private def deriveSavable (names : Array Name) : CommandElabM Bool := do
   let #[name] := names | return false
   let env ← getEnv
-  let some info := getStructureInfo? env name | throwError "`{name}` は保存できない。保存できるのは、欄だけを持つ structure"
+  let some info := getStructureInfo? env name | throwError "`{name}` は保存できない。保存できるのは、フィールドだけを持つ structure"
   if isPrivateName (getStructureCtor env name).name then throwError "`{name}` は保存できない。作り方を限っている物を、保存した文字から作ることになる"
   let fields := info.fieldNames.map fun f => (f.toString, mkIdent f, mkCIdent (name ++ f))
   let shapes ← fields.mapM fun (label, _, get) => `($(quote (label ++ ":")) ++ Savable.shapeOfField $get)
@@ -26,7 +26,7 @@ initialize registerDerivingHandler ``Savable deriveSavable
 elab "saves " f:ident : command => do
   let field ← liftCoreM <| realizeGlobalConstNoOverload f
   let world := (← getCurrNamespace) ++ `World
-  unless field.getPrefix == world && (← getEnv).isProjectionFn field do throwErrorAt f "保存できるのは World の欄。`saves World.欄` と書く"
+  unless field.getPrefix == world && (← getEnv).isProjectionFn field do throwErrorAt f "保存できるのは World のフィールド。`saves World.フィールド` と書く"
   let (world, name) := (mkCIdent world, mkIdent (.mkSimple field.getString!))
   elabCommand (← `(command| @[export $(mkIdent `game_saved):ident] def $(mkIdent `saved) (w : $world) : String := Savable.save ($(mkCIdent field) w)))
   elabCommand (← `(command| @[export $(mkIdent `game_restore):ident] def $(mkIdent `restore) (w : $world) (text : String) : Option $world :=

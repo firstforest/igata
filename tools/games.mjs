@@ -10,7 +10,7 @@ export const games = () => fs.readdirSync(home).filter(g => fs.existsSync(inGame
 export function chooseGame(name) {
   const all = games(); if (all.includes(name)) return name;
   if (!name && all.length === 1) return all[0];
-  throw new Error(`${name ? `ゲーム ${name} は無い。` : ''}--game で選ぶ: ${all.join('、')}`);
+  throw new Error(`${name ? `ゲーム ${name} はありません。` : ''}--game で指定できるゲーム: ${all.join('、')}`);
 }
 
 export const gameHolding = file => file && games().find(g => path.resolve(file).startsWith(inGame(g) + path.sep));

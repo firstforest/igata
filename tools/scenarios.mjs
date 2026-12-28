@@ -15,7 +15,7 @@ export function rewrittenMarkdown(diff) {
   const withoutMoved = lines => onlyRemoves(lines) ? blocks(lines).filter(b => !startsNew.test(b[0]) || !added.has(contents(b))).flat() : lines;
   const shown = changes.filter(({ lines }) => !onlyAdds(lines)).map(({ within, lines }) => ({ within, lines: withoutMoved(lines) })).filter(({ lines }) => lines.length)
     .map(({ within, lines }) => ({ within: startsNew.test(lines[0]) ? '' : within, lines }));
-  if (!shown.length) return '消したり書き換えたりした筋書きはありません。';
+  if (!shown.length) return '削除または変更したテストシナリオはありません。';
   const body = shown.flatMap(({ within, lines }, i) => [within === shown[i - 1]?.within ? '' : `@@ ${within || '見出しごと'}`, ...lines]).filter(Boolean);
-  return ['#### 消したり書き換えたりした筋書き', '', '```diff', ...body, '```'].join('\n');
+  return ['#### 削除または変更したテストシナリオ', '', '```diff', ...body, '```'].join('\n');
 }
