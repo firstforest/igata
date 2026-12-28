@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { root, Compiler } from './build.mjs';
+import { diffOptions } from './scenarios.mjs';
 import { emptyModel } from '../host/shape.js';
 
 const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 1 << 26, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -21,6 +22,7 @@ export const nameOfCommit = commit => git('log', '-1', '--format=%h %s', commit)
 
 export const gamesAt = commit => git('ls-tree', '-d', '--name-only', '-z', commit, '--', 'games/').split('\0').filter(Boolean).map(d => path.posix.basename(d)).filter(g => sourcesAt(g, commit).length);
 const sourcesAt = (game, commit) => git('ls-tree', '-r', '--name-only', '-z', commit, '--', `games/${game}/Game`).split('\0').filter(f => f.endsWith('.lean'));
+export const testChanges = (game, commit) => git(...diffOptions, commit, '--', `games/${game}/Test`);
 
 const oneNameForAllGoals = /^ *(\/--[^\n]*?-\/)\n( *(?:transition|entry) [^\n]* : )(\w+(?: \| \w+)+)(?= :=)/gm;
 const nameEachGoal = text => text.replace(oneNameForAllGoals, (_, name, head, goals) => head + goals.split(' | ').map(goal => `${name} ${goal}`).join(' | '));

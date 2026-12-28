@@ -83,7 +83,7 @@ machine Job where
     | some d => .digging d
     | none => .hauling { ore := d.ore, load }
   /-- 納めた -/
-  transition deliver (h : Hauling) : Heading := { ore := h.ore }
+  transition deliver (h : Hauling) : Heading drops load := { ore := h.ore }
 
 /-- 兵の務め -/
 machine Duty (foes : Array Nat) where

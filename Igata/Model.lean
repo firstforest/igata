@@ -44,7 +44,8 @@ declare_syntax_cat machineItem (behavior := both)
 syntax (docComment)? &"state " ident (hasTraits)? (&" where" manyIndent(ppLine stateField))? : machineItem
 syntax transitionKind := &"transition " <|> &"entry "
 syntax destination := (docComment ppSpace)? ident
-syntax (docComment)? transitionKind ident (ppSpace bracketedBinder)* " : " sepBy1(destination, " | ") Lean.Parser.Command.declValSimple : machineItem
+syntax dropsClause := ppSpace &"drops " ident,+
+syntax (docComment)? transitionKind ident (ppSpace bracketedBinder)* " : " sepBy1(destination, " | ") (dropsClause)? Lean.Parser.Command.declValSimple : machineItem
 syntax (docComment)? "machine " ident (ppSpace bracketedBinder)* &" where" manyIndent(ppLine machineItem) : command
 
 private def rostersOf (bs : Array (TSyntax ``bracketedBinder)) : CommandElabM (Array Ident) := do
@@ -178,6 +179,69 @@ private def defineFollow (r : Roster) (states : Array (Ident × Array Ident)) (l
     addDocStringCore name s!"{label}が消える"
     return { name, source := .state source, targets := #[if l.goal.getId == `gone then none else some (full ++ l.goal.getId)] }
 
+private inductive FieldsRead
+  | whole
+  | fields (names : NameSet)
+deriving Inhabited
+
+private def FieldsRead.and : FieldsRead → FieldsRead → FieldsRead
+  | .fields a, .fields b => .fields (b.foldl (·.insert ·) a)
+  | _, _ => .whole
+
+private partial def fieldsReadIn (env : Environment) (state : Name) (x : FVarId) (e : Expr) : FieldsRead :=
+  let all (es : Array Expr) := es.foldl (fun r e => r.and (fieldsReadIn env state x e)) (.fields {})
+  if !e.containsFVar x then .fields {} else match e with
+  | .fvar _ => .whole
+  | .mdata _ e => fieldsReadIn env state x e
+  | .proj _ i s => if s.consumeMData == .fvar x then .fields (((getStructureFields env state)[i]?).elim {} ({} : NameSet).insert) else fieldsReadIn env state x s
+  | .lam _ _ b _ => fieldsReadIn env state x b
+  | .forallE _ t b _ => all #[t, b]
+  | .letE _ _ v b _ => fieldsReadIn env state x (b.instantiate1 v)
+  | .app .. => e.withApp fun f args => match f.constName?.bind env.getProjectionFnInfo? with
+    | some info =>
+      let field := f.constName!
+      if field.getPrefix == state && (args[info.numParams]?).any (·.consumeMData == .fvar x) then
+        FieldsRead.fields (({} : NameSet).insert field.componentsRev.head!) |>.and (all (args.eraseIdx! info.numParams))
+      else all (args.push f)
+    | none => match args.findIdx? (·.consumeMData == .fvar x) with
+      | some major => if f.constName? != some (state ++ `casesOn) then .whole else match args[major + 1]? with
+        | some taken => (fieldsTaken env state taken).and (all (args.extract (major + 1) args.size))
+        | none => .whole
+      | none => all (args.push f)
+  | _ => .fields {}
+where
+  fieldsTaken (env : Environment) (state : Name) (taken : Expr) : FieldsRead := Id.run do
+    let mut read : NameSet := {}
+    let mut rest := taken
+    for field in getStructureFields env state do
+      let .lam _ _ body _ := rest | return .whole
+      if body.hasLooseBVar 0 then read := read.insert field
+      rest := body
+    return .fields read
+
+private def openedMatches (e : Expr) : MetaM Expr := do
+  let opened ← Meta.transform e fun e => do
+    if ← Meta.isProof e then return .done (mkConst ``True.intro)
+    let .const n us := e.getAppFn | return .continue
+    unless Meta.isMatcherCore (← getEnv) n do return .continue
+    let some info := (← getEnv).find? n | return .continue
+    let some value := info.value? | return .continue
+    return .visit ((value.instantiateLevelParams info.levelParams us).beta e.getAppArgs)
+  Core.betaReduce opened
+
+private partial def fieldsWritten (s : Syntax) : Array Name :=
+  if s.isOfKind ``Term.structInstField then #[s[0][0].getId] else s.getArgs.flatMap fieldsWritten
+
+private def silentlyDropped (state transition binder : Name) (body : Syntax) : MetaM (Array Name) := do
+  let env ← getEnv
+  let some value := (env.find? transition).bind (·.value?) | return #[]
+  Meta.lambdaTelescope value fun xs e => do
+    let some x ← xs.findM? fun x => return (← x.fvarId!.getUserName) == binder | return #[]
+    let types ← xs.mapM Meta.inferType
+    let .fields read := types.foldl (fun r t => r.and (fieldsReadIn env state x.fvarId! t)) (fieldsReadIn env state x.fvarId! (← openedMatches e)) | return #[]
+    let written := fieldsWritten body
+    ((getStructureFields env state).filter fun f => !read.contains f && !written.contains f).filterM fun f => return !(← Meta.isProof (← Meta.mkProjection x f))
+
 elab_rules : command
   | `($[$mdoc:docComment]? machine $m:ident $ps:bracketedBinder* where $items:machineItem*) => do
     let ns ← getCurrNamespace
@@ -222,7 +286,7 @@ elab_rules : command
     elabCommand (← `(command| $[$mdoc:docComment]? inductive $m $ps:bracketedBinder* where $ctors*))
     let mut transitions : Array Transition := #[]
     for item in items do
-      let `(machineItem| $[$doc:docComment]? $k:transitionKind $t:ident $bs:bracketedBinder* : $goals:destination|* $body:declValSimple) := item | continue
+      let `(machineItem| $[$doc:docComment]? $k:transitionKind $t:ident $bs:bracketedBinder* : $goals:destination|* $[$drops:dropsClause]? $body:declValSimple) := item | continue
       let ds : Array Ident := goals.getElems.map fun g => ⟨g.raw[1]⟩
       let names : Array (Option (TSyntax ``docComment)) := goals.getElems.map fun g => g.raw[0].getArgs[0]?.map (⟨·⟩)
       if ds.size == 1 then
@@ -240,6 +304,11 @@ elab_rules : command
       let source : Origin := match taken.find? states.contains with
         | some state => .state state
         | none => if taken.contains m.getId then .anyState else .nowhere
+      let stateBinder := match source with
+        | .state state => bs.findSome? fun b => match b with
+          | `(bracketedBinder| ($x:ident $_* : $ty:ident)) => if ty.getId == state then some x.getId else none
+          | _ => none
+        | _ => none
       if isEntry && source != .nowhere then throwErrorAt t "entry は状態を受け取れない。transition と書く"
       if !isEntry && source == .nowhere then throwErrorAt t "transition は、出発する状態を引数に取る。どの状態からでも行けるなら、`{m.getId}` を取る"
       let bs ← bs.mapM fun (b : TSyntax ``bracketedBinder) => do
@@ -274,6 +343,13 @@ elab_rules : command
       let env ← getEnv
       let some info := env.find? declName | continue
       if !errs && (← get).messages.hasErrors then continue
+      let declared : Array Ident := match drops with | some d => d.raw[1].getSepArgs.map (⟨·⟩) | none => #[]
+      let dropped ← match source, stateBinder with
+        | .state state, some x => if x.toString.startsWith "_" then pure #[] else liftTermElabM (silentlyDropped (full ++ state) declName x body)
+        | _, _ => pure #[]
+      let undeclared := (dropped.filter fun f => !declared.any (·.getId == f)).toList.map toString
+      unless undeclared.isEmpty do throwErrorAt t "{", ".intercalate (undeclared.map (s!"`{·}`"))} を、読まずに捨てている。引き継ぐか、行き先の後に `drops {", ".intercalate (dropped.toList.map toString)}` と書く"
+      for f in declared do unless dropped.contains f.getId do throwErrorAt f "`{f.getId}` は、黙って捨てていない。`drops` は要らない"
       if targets.size > 1 then
         let used := (info.value?.map (·.getUsedConstants)).getD #[]
         for (tg, d) in targets.zip ds do

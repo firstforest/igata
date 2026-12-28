@@ -111,13 +111,13 @@ machine Phase where
   /-- 次の面か、もう一度 -/
   transition begin (_c : Cleared) (level : LevelId) : Playing := { play := .start level }
   /-- 面を選びに戻る -/
-  transition leave (c : Cleared) : Choosing := { focus := c.level }
+  transition leave (c : Cleared) : Choosing drops board, moves := { focus := c.level }
   /-- 落とす前にもどす -/
-  transition takeBack (l : Lost) : Playing := { play := l.before }
+  transition takeBack (l : Lost) : Playing drops board := { play := l.before }
   /-- やりなおす -/
-  transition restart (l : Lost) : Playing := { play := .start l.before.level }
+  transition restart (l : Lost) : Playing drops board := { play := .start l.before.level }
   /-- 面を選びに戻る -/
-  transition leave (l : Lost) : Choosing := { focus := l.before.level }
+  transition leave (l : Lost) : Choosing drops board := { focus := l.before.level }
 
 /-- 起きたこと -/
 inductive Cue

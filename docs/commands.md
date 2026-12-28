@@ -6,7 +6,7 @@
 |---|---|
 | `mise igata dev` | 手元で動かす |
 | `mise igata check` | 型と境目を検査し、図を作り直す |
-| `mise igata diff` | 図の、`main` から分かれた後の変更を、PRに貼れるMarkdownで出す。`--since` で相手を変える |
+| `mise igata diff` | 図と筋書きの、`main` から分かれた後の変更を、PRに貼れるMarkdownで出す。`--since` で相手を変える |
 | `mise igata test` | 筋書きと、いつでも成り立つことを、画面なしで確かめる |
 | `mise igata run 記録.json --tick 600` | 画面なしで進め、状態を文字で出す |
 | `mise igata shot 記録.json --tick 600 --out 絵.png` | その時点の画像を作る |
