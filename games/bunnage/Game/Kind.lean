@@ -110,20 +110,20 @@ inductive Combo
   /-- ばくだん投げ -/
   | bomb
   /-- ぐるぐる投げ -/
-  | whirl
+  | whirl (lastAngle : Float)
   /-- はずみ投げ -/
   | bounce
   /-- ふたつ投げ -/
   | twin
 
 namespace Combo
-def of (a b : Kind) : Combo :=
+def of (a b : Kind) (lastAngle : Float) : Combo :=
   let either (k : Kind) : Bool := a = k || b = k
   if either (.thing .barrel) then .bomb
-  else if either (.thing .branch) then .whirl
+  else if either (.thing .branch) then .whirl lastAngle
   else if either (.foe .slime) then .bounce
   else .twin
-def called : Combo → String | .bomb => "ばくだん投げ" | .whirl => "ぐるぐる投げ" | .bounce => "はずみ投げ" | .twin => "ふたつ投げ"
-def route (own : Route) : Combo → Route | .whirl => .circles | .bounce => .bounces | .bomb | .twin => own
+def called : Combo → String | .bomb => "ばくだん投げ" | .whirl _ => "ぐるぐる投げ" | .bounce => "はずみ投げ" | .twin => "ふたつ投げ"
+def route (own : Route) : Combo → Route | .whirl _ => .circles | .bounce => .bounces | .bomb | .twin => own
 end Combo
 end Game

@@ -308,7 +308,7 @@ def drawHands (hands : Hands names) (hero : Hero) (clock : Nat) : Draw Unit :=
     let above (k : Kind) : Float := liftHeight k hero + k.radius + 16
     let top := hero.pos + ⟨0, -(max (above a.kind) (above b.kind)) - 20⟩
     box top ⟨132, 28⟩ (ink.fade 0.7) 14
-    text (Combo.of a.kind b.kind).called top 18 sun
+    text (Combo.of a.kind b.kind 0).called top 18 sun
 
 def drawAim (b : Battle) (fx : Effects) : Draw Unit := do
   through (b.shaken fx) do for course in b.foresee do drawCourse course

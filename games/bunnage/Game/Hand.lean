@@ -52,6 +52,8 @@ def launchSpeed : Nat → Float | 0 | 1 => 12 | 2 => 10 | 3 => 8.5 | 4 => 7 | _ 
 def airTime : Nat → Pos | 0 | 1 => 40 | 2 => 36 | 3 => 32 | 4 => 28 | _ => 26
 def Route.extraTime : Route → Nat | .straight => 0 | .rolls => 40 | .returns => 60 | .bounces => 40 | .circles => 130
 
+def whirlTurn : Float := 0.17
+
 def Battle.camera (b : Battle) : Camera := { b.eye with zoom := b.eye.zoom * zoom.val }.within land.tiles.area
 
 def aimed (ground : @& Ground names) (hero : Hero) : Vec2 :=
@@ -88,11 +90,12 @@ def Hands.launch (hands : Hands names) (hero : Hero) (dir : Vec2) : Array (Launc
   | .one g => #[{ body := g.body, flying := g.launch none g.held.load.weight hero dir 0 }]
   | .two a b =>
     let weight := max a.held.load.weight b.held.load.weight
-    let combo := Combo.of a.kind b.kind
     let apart := (a.kind.radius + b.kind.radius) / 2
-    let (first, second) := match combo with
-      | .whirl => (a.launch (some combo) weight hero dir 0, b.launch (some combo) weight hero (dir * (-1 : Float)) 0)
-      | .bomb | .bounce | .twin => (a.launch (some combo) weight hero dir (-apart), b.launch (some combo) weight hero dir apart)
+    let behind : Vec2 := dir * (-1 : Float)
+    let along (toward : Vec2) := Combo.of a.kind b.kind (toward.angle + whirlTurn * (airTime weight).val.fastFloat + whirlTurn * Route.circles.extraTime.fastFloat)
+    let (first, second) := match along dir with
+      | .whirl _ => (a.launch (some (along dir)) weight hero dir 0, b.launch (some (along behind)) weight hero behind 0)
+      | combo@.bomb | combo@.bounce | combo@.twin => (a.launch (some combo) weight hero dir (-apart), b.launch (some combo) weight hero dir apart)
     #[{ body := a.body, flying := first }, { body := b.body, flying := second }]
 
 def Body.tryHold (level : Level) (trigger : Trigger) : Body names → Option (Body.Held names)

@@ -305,21 +305,30 @@ def scenarios : Array Scenario := #[
       release
       waitFor "当たる" 60 fun _ cues => cues.any (· matches .hit _)
       expect (← battle).bodies.any fun | .flying f => Vec2.dist f.pos home < 120 | _ => false },
-  { name := "まわりを回る物は、崖に当たると逆へ回り、止まらない"
-    start := fieldOf cornered #[{ kind := .thing .rock, pos := cornered.pos - ⟨45, 0⟩ }, { kind := .thing .branch, pos := cornered.pos - ⟨0, 42⟩ }]
+  { name := "崖に付いて投げても、回る物は止まらず、うしろへ回る"
+    start := field
     script := do
+      for gap in [(17 : Float), 31, 65, 90] do
+        let hero := Hero.atLevel (levelOf 2) ⟨30 * land.tiles.tileSize - gap, cornered.pos.y⟩
+        let battle := Battle.with hero #[{ kind := .thing .rock, pos := hero.pos - ⟨34, 0⟩ }, { kind := .thing .branch, pos := hero.pos - ⟨0, 30⟩ }]
+        let hands := battle.bodies.foldRef Hands.empty fun hands r body => match body.tryHold hero.level .button with | some held => hands.take { body := r, held } | none => hands
+        let sight : Sight battle.names := { clock := 0, hero, bodies := battle.bodies, ground := battle.ground }
+        for l in hands.launch hero ⟨1, 0⟩ do
+          let path := (sight.course l.flying).path
+          expect path.size ≥ 35
+          expect path.any (·.x < hero.pos.x - 60) },
+  { name := "二つとも、歩きながら投げても同じ向きに回る"
+    start := field #[thing .rock 34 0, thing .branch (-24) 0] (levelOf 2)
+    script := do
+      hold [.walk .right] 1
       gripTwo
-      release
-      wait 30
-      let spots : Script World Cue (Array Vec2) := return (← battle).bodies.filterMap fun | .flying f => some f.pos | _ => none
-      for _ in [0:8] do
-        let before ← spots
-        wait 5
-        let between ← spots
-        wait 5
-        let after ← spots
-        expect after.size = 2
-        for ((a, b), c) in (before.zip between).zip after do expect Vec2.dist a b + Vec2.dist b c > 30 },
+      hold [.walk .up] 7
+      let b ← battle
+      let turns := b.bodies.filterMap fun
+        | .flying f => let out := f.pos - b.hero.pos; some (decide (out.x * f.speed.y - out.y * f.speed.x > 0)) | _ => none
+      expect turns = #[true, true]
+      let spots := b.bodies.filterMap fun | .flying f => some (f.pos - b.hero.pos) | _ => none
+      expect (spots[0]?.getD Vec2.zero).x > 0 && Vec2.dist (spots[0]?.getD Vec2.zero) ((spots[1]?.getD Vec2.zero) * (-1 : Float)) < 20 },
   { name := "弾む技では、敵も体1つ分ずつしか傷まない"
     start := field #[foe .goblin 30 0, foe .slime (-28) 0, foe .orc 170 0] (levelOf 2)
     script := do
