@@ -166,14 +166,14 @@ machine Body (bodies : Array Nat) where
     { pos, species, origin, health := .full species.health, mind := .idle .wake, drift := .zero }
   /-- 物が生える -/
   entry grow (pos : Vec2) (thing : Thing) (origin : Origin) : Lying :=
-    { pos, thing, origin, health := .full thing.throws }
+    { pos, thing, origin, health := .full thing.toughness }
   /-- 考えて歩く -/
   transition walk (p : Prowling) (mind : Mind bodies) (pos : Vec2) : Prowling := { p with mind, pos }
   transition suffer (p : Prowling) (hit : Hit) : /-- 傷に耐える -/ Prowling | /-- 倒れて吹き飛ぶ -/ Flying | /-- その場で倒れる -/ Broken :=
     match withstand p hit with
     | some p => .prowling { p with mind := if hit.power > 0 then p.mind.startled else p.mind }
     | none => if p.species = .dragon then .broken { wreck := { pos := p.pos, kind := .foe p.species, origin := p.origin } } else .flying {
-        pos := p.pos, kind := .foe p.species, health := p.health, origin := p.origin, flight := .blown
+        pos := p.pos, kind := .foe p.species, health := .full 3, origin := p.origin, flight := .blown
         speed := hit.push.vec.unit * (min 13 (max 6 hit.push.vec.len)), weight := p.species.weight, struck := #[], left := 14 }
   /-- 敵が掴まれる -/
   transition seize (p : Prowling) (grip : Level) (light : p.species.heft p.health ≤ grip.val) : Held :=
@@ -196,9 +196,10 @@ machine Body (bodies : Array Nat) where
   /-- 投げられる -/
   transition throw (h : Held) (pos speed : Vec2) (left : Pos) : Flying :=
     { pos, kind := h.cargo.kind, health := h.health, origin := h.origin, flight := .thrown, speed, weight := h.load.weight, struck := #[], left }
-  /-- 飛び続ける -/
-  transition soar (f : Flying) (left : Pos) (pos speed : Vec2) (struck : Array (Ref bodies)) : Flying :=
-    { f with left, pos, speed, struck := f.struck ++ struck }
+  transition soar (f : Flying) (left : Pos) (pos speed : Vec2) (struck : Array (Ref bodies)) (wear : Nat) : /-- 飛び続ける -/ Flying | /-- 当たって砕ける -/ Broken :=
+    match f.endure wear with
+    | some f => .flying { f with left, pos, speed, struck := f.struck ++ struck }
+    | none => .broken { wreck := { pos, kind := f.kind, origin := f.origin } }
   transition land (f : Flying) (pain : Nat) : /-- 敵が落ちる -/ Prowling | /-- 物が落ちる -/ Lying | /-- 落ちて壊れる -/ Broken :=
     match f.endure pain with
     | none => .broken { wreck := { pos := f.pos, kind := f.kind, origin := f.origin } }

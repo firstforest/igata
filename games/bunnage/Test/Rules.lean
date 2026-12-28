@@ -56,6 +56,7 @@ def wounded (level : Level) (pain : Nat) : Hero := let hero := Hero.atLevel leve
 
 def foe (species : Species) (x y : Float) : Plant := { kind := .foe species, pos := nearHome x y }
 def thing (t : Thing) (x y : Float) : Plant := { kind := .thing t, pos := nearHome x y }
+def twoOrcs : Array Plant := #[foe .orc 150 (-8), foe .orc 156 8]
 def levelOf (n : Nat) (ok : 1 ≤ n ∧ n ≤ topLevel := by decide) : Level := ⟨n, ok⟩
 def seedPlants (wanted : Seed → Bool) : Array Plant :=
   ((List.finRange land.seeds.size : List SeedId).filter fun (id : SeedId) => wanted id.seed).toArray.map fun (id : SeedId) => id.plant
@@ -301,9 +302,27 @@ def scenarios : Array Scenario := #[
       press
       wait 40
       expect (← lying) = #[Thing.rock, .rock, .rock] },
-  { name := "投げて折れた枝は、元の所にまた生える"
-    start := field (branchAt 24)
+  { name := "当たるほど耐久が減り、尽きると飛んでいる途中で砕ける"
+    start := field (#[thing .pebble 20 0] ++ twoOrcs)
     script := do
+      hold [.walk .right] 1
+      press
+      hold [.grab] 1
+      waitFor "砕ける" 30 fun _ cues => broke (.thing .pebble) cues
+      expect (← lying).isEmpty },
+  { name := "減った耐久は、落ちても戻らない"
+    start := field #[thing .pebble 20 0, foe .slime 120 0]
+    script := do
+      hold [.walk .right] 1
+      press
+      hold [.grab] 1
+      waitFor "落ちる" 60 fun _ cues => cues.any (· matches .thud _)
+      let left := (← battle).bodies.filterMap fun | .lying l => some l.health.now.val | _ => none
+      expect left = #[2] },
+  { name := "投げて折れた枝は、元の所にまた生える"
+    start := field (branchAt 24 ++ twoOrcs)
+    script := do
+      hold [.walk .right] 1
       press
       press
       waitFor "折れる" 60 fun _ cues => broke (.thing .branch) cues

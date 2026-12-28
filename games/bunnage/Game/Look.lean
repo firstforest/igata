@@ -198,7 +198,7 @@ def drawHeld (h : Body.Held names) (hero : Hero) (clock : Nat) : Draw Unit := do
     let width := 44
     rect (p + ⟨-width / 2, -kind.radius - 16⟩) ⟨width, 6⟩ (ink.fade 0.5) 3
     rect (p + ⟨-width / 2, -kind.radius - 16⟩) ⟨max 6 (width * left.val.fastFloat / most.fastFloat), 6⟩ sky 3
-  | .thing _ => pure ()
+  | .thing _ => shareOf h.health (p + ⟨0, -kind.radius - 16⟩) 44
 
 def drawFlying (f : Body.Flying names) (clock : Nat) : Draw Unit := do
   let arc := match f.flight with
@@ -275,7 +275,7 @@ def Body.layer (b : Battle) (eye : Camera) (flash : Crowd names (Option (Fin 7))
       let shaking : Vec2 := match stuck.get r with
         | some age => ⟨4 * (age.val.fastFloat * 1.5).sin * (1 - age.val.fastFloat / 34), 0⟩
         | none => .zero
-      some { depth := l.pos.y, look := do shadow l.pos l.thing.radius; drawThing (l.pos + shaking) l.thing } else none
+      some { depth := l.pos.y, look := do shadow l.pos l.thing.radius; drawThing (l.pos + shaking) l.thing; shareOf l.health (l.pos + ⟨0, -l.thing.radius - 16⟩) 34 } else none
   | .flying f => if eye.sees f.pos 90 then some { depth := f.pos.y + 1, look := drawFlying f b.clock } else none
   | .held _ | .broken _ => none
 

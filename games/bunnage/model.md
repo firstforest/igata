@@ -57,6 +57,7 @@ stateDiagram-v2
   Game_Body_Held --> Game_Body_Prowling : 抜け出す
   Game_Body_Held --> Game_Body_Flying : 投げられる
   Game_Body_Flying --> Game_Body_Flying : 飛び続ける
+  Game_Body_Flying --> Game_Body_Broken : 当たって砕ける
   Game_Body_Flying --> Game_Body_Prowling : 敵が落ちる
   Game_Body_Flying --> Game_Body_Lying : 物が落ちる
   Game_Body_Flying --> Game_Body_Broken : 落ちて壊れる
