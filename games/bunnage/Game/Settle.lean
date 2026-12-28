@@ -80,8 +80,8 @@ def Battle.burrows (b : Battle) (region : Region) : Array Vec2 :=
 /-- 押し寄せる -/
 stage surge (b : @& Battle) (s : @& Scene b.names) (toll : @& Toll b.names) : Surge :=
   let region := regionAt s.hero.pos
-  let present := (toll.bodies.kept.filterMap fun | .prowling p => if p.origin.isHorde && regionAt p.pos = region then some () else none | _ => none).size
-  if b.tide matches .still || b.clock % 8 ≠ 0 || present ≥ crowding s.hero region then { plants := #[] } else
+  let hordeAt := toll.bodies.kept.filterMap fun | .prowling p => if p.origin.isHorde then some (regionAt p.pos) else none | _ => none
+  if b.tide matches .still || b.clock % 8 ≠ 0 || hordeAt.size ≥ horde.nat || hordeAt.count region ≥ crowding s.hero region then { plants := #[] } else
     let burrows := b.burrows region
     let burrow := burrows[b.clock / 8 * 977 % burrows.size]?
     { plants := burrow.toArray.flatMap fun center => (Array.range 8).filterMap fun k =>

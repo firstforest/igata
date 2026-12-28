@@ -383,6 +383,16 @@ def scenarios : Array Scenario := #[
           | _ => all
         if !past.isEmpty then expect fresh.isEmpty
         before := b.names },
+  { name := "場所の境目でも、群れは決めた数を超えない"
+    start :=
+      let hero := Hero.atLevel (levelOf 5) (land.tiles.center { x := ⟨31, by decide⟩, y := ⟨8, by decide⟩ })
+      let neighbours : Array Plant := (Array.range horde.nat).map fun i =>
+        { kind := .foe .golem, origin := .horde, pos := hero.pos - ⟨110 + 4 * (i % 20).fastFloat, 4 * (i / 20).fastFloat - 24⟩ }
+      { field with phase := .playing (Phase.Title.boot.begin (.with hero neighbours .surging)) }
+    script := do
+      for _ in [0:24] do
+        wait 8
+        expect hordeOf (← battle) ≤ horde.nat + 8 },
   { name := "場所がすべて見えていても、群れは来て居続ける"
     start := seenWide { x := ⟨42, by decide⟩, y := ⟨11, by decide⟩ }
     script := do
