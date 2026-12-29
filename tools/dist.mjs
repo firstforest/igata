@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { root } from './build.mjs';
-import { inGame } from './games.mjs';
+import { inGame, thumbnailOf } from './games.mjs';
 
 const dir = path.join(root, 'dist'), host = f => path.join(root, 'host', f);
 const shared = ['core.js', 'gl.js', 'audio.js', 'main.js', 'palette.js', 'film.js', 'mp4.js', 'style.css', 'model.css', 'model.js', 'shape.js', 'compare.js', 'dagre.min.js', 'dagre.LICENSE.txt'];
@@ -43,6 +43,11 @@ function writeGame(p, { scripts, runtime, wasm, play, model }) {
   return swap(page('index.html', scripts, title, { IGATA: first }), 'href="model.html"', `href="${model}"`);
 }
 
+function thumbnailTag(game) {
+  const file = thumbnailOf(game); if (!fs.existsSync(file)) return '';
+  const data = fs.readFileSync(file), name = `${game}-${digest(data)}.png`; write(name, data); return `<img src="${name}" alt="">`;
+}
+
 export function distGame(p, about) {
   const { scripts, wasm } = fixedNames, runtime = writeShared(fixedNames), play = 'index.html';
   const html = writeGame(p, { scripts, runtime, wasm: wasm('game'), play, model: 'model.html' });
@@ -57,7 +62,7 @@ export async function distAll(games, build) {
     const html = writeGame(p, { scripts, runtime, wasm: wasm(game, p.read(p.state.code.whole)), play, model: `${game}-model.html` });
     write(play, swap(html, '<nav>', '<nav><a href="./">ほかのゲーム</a><br>'));
   }
-  const cards = games.map(game => ({ game, ...introOf(game) })).map(({ game, title, about }) => `<li><a href="${game}.html"><b>${escaped(title)}</b><span>${escaped(about)}</span></a></li>`);
+  const cards = games.map(game => ({ game, ...introOf(game) })).map(({ game, title, about }) => `<li><a href="${game}.html">${thumbnailTag(game)}<b>${escaped(title)}</b><span>${escaped(about)}</span></a></li>`);
   write('index.html', swap(pageFrom('games.html', scripts), '<ul></ul>', `<ul>\n${cards.join('\n')}\n</ul>`));
   return dir;
 }

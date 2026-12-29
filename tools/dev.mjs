@@ -2,7 +2,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { root, buildEngine, Compiler } from './build.mjs';
-import { inGame, inRoot } from './games.mjs';
+import { inGame, inRoot, thumbnailOf } from './games.mjs';
 import { modelMarkdown } from './model.mjs';
 import { forkPoint, modelAt, nameOfCommit } from './before.mjs';
 import { addTheme, recolor } from './palette.mjs';
@@ -68,6 +68,7 @@ export function serve(project, { port = 5180, onPainted, shot } = {}) {
         if (q.headers.origin && q.headers.origin !== `http://${q.headers.host}`) { r.writeHead(403); return r.end(); }
         const data = await body(q);
         if (url === '/shot') { reply({}); return shot?.done(data); }
+        if (url === '/thumbnail') { const file = thumbnailOf(project.game); fs.writeFileSync(file, data); return reply({ file: inRoot(file) }); }
         const j = JSON.parse(data);
         if (url === '/shot-failed') { reply({}); return shot?.fail(new Error(j.text)); }
         if (url === '/tuning') { fs.writeFileSync(tuningFile(project.game), JSON.stringify(j, null, 2) + '\n'); return reply({}); }

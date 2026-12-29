@@ -4,6 +4,7 @@ import { root } from './build.mjs';
 
 const home = path.join(root, 'games');
 export const inGame = (game, ...p) => path.join(home, game, ...p);
+export const thumbnailOf = game => inGame(game, 'thumbnail.png');
 export const inRoot = file => path.relative(root, file).replaceAll('\\', '/');
 export const games = () => fs.readdirSync(home).filter(g => fs.existsSync(inGame(g, 'Game')));
 

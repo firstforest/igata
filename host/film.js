@@ -3,7 +3,8 @@ import { Screen } from './gl.js';
 import { Ensemble } from './audio.js';
 import { mp4, sampleOf } from './mp4.js';
 
-const FPS = 60, RATE = 48000, SIZE = { width: 1280, height: 720 }, KEY_EVERY = 2 * FPS, WAITING = 8;
+export const SIZE = { width: 1280, height: 720 };
+const FPS = 60, RATE = 48000, KEY_EVERY = 2 * FPS, WAITING = 8;
 const pictureConfig = { codec: 'avc1.640020', ...SIZE, bitrate: 6e6, framerate: FPS, avc: { format: 'avc' } };
 const soundConfigs = ['mp4a.40.2', 'opus'].map(codec => ({ codec, sampleRate: RATE, numberOfChannels: 1, bitrate: 128000 }));
 const microseconds = frames => Math.round(frames * 1e6 / FPS);
