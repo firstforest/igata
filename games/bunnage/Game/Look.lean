@@ -283,7 +283,8 @@ def freshest (t : Trail steps α) : Float := Id.run do
   for (_, age) in t do out := max out (1 - age.val.fastFloat / steps.fastFloat)
   return out
 
-def smokeOf (r : Float) (f : Footfall) : Spray 26 :=
+def smokeOf (f : Footfall) : Spray 26 :=
+  let r := f.size
   { origin := f.foot, count := 4, size := ⟨r * 0.28, r * 0.52⟩, reach := ⟨r * 0.4, r * 1.6⟩, heading := .toward (.zero - f.way) 0.7, apart := r * 0.2, shortest := 14
     change := .slide .zero ⟨0, -r * 0.7⟩ ++ .grow 0.6 1.5 ++ .fade 0.75 0, look := fun g => circle g.pos g.size paper }
 
@@ -429,7 +430,7 @@ def drawBattle (b : Battle) (fx : Effects) (courses : Array Course := #[]) : Dra
   through eye do
     b.terrain.tiles.draw eye.shown fun s tile => tile.draw b.terrain s
     for body in b.bodies do if let .prowling p := body then drawIntent p
-    fx.smoke.spray fun f => [smokeOf b.hero.level.radius f]
+    fx.smoke.spray fun f => [smokeOf f]
     let hands := Hands.within b.bodies
     unless hands matches .two .. do
       let ground := b.ground

@@ -356,6 +356,7 @@ classDiagram
 
 - 足元: `Vec2`
 - 走る向き: `Vec2`
+- 体の大きさ: `Float`
 
 ### 爆発(Blast)
 

@@ -22,12 +22,14 @@ structure Footfall where
   foot : Vec2
   /-- 走る向き -/
   way : Vec2
+  /-- 体の大きさ -/
+  size : Float
 
 def Battle.footfall (b : Battle) (stride : Vec2) : Array Footfall :=
   if stride.len > 0.5 && b.clock % 5 = 0 then
     let r := b.hero.level.radius
     let side : Float := if b.clock % 10 = 0 then 1 else -1
-    #[{ foot := b.hero.pos + ⟨side * r * 0.45, r * 0.9⟩, way := stride.unit }]
+    #[{ foot := b.hero.pos + ⟨side * r * 0.45, r * 0.9⟩, way := stride.unit, size := r }]
   else #[]
 
 /-- 演出 -/
