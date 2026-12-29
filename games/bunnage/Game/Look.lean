@@ -441,8 +441,9 @@ def drawBattle (b : Battle) (fx : Effects) (courses : Array Course := #[]) : Dra
   let eye := b.shaken fx
   through eye do
     b.terrain.tiles.draw eye.shown fun s tile => tile.draw b.terrain s
-    for body in b.bodies do if let .prowling p := body then drawIntent p
     billow fun look => fx.smoke.spray fun f => [smokeOf f look]
+    billow fun look => fx.dust.spray fun p => [dustAt p look]
+    for body in b.bodies do if let .prowling p := body then drawIntent p
     let hands := Hands.within b.bodies
     unless hands matches .two .. do
       let ground := b.ground
@@ -463,7 +464,6 @@ def drawBattle (b : Battle) (fx : Effects) (courses : Array Course := #[]) : Dra
       circle b.hero.pos (b.hero.level.radius + 8) ink 7
       circle b.hero.pos (b.hero.level.radius + 7) amber 4
     for body in b.bodies do if let .prowling p := body then drawFire p b.clock
-    billow fun look => fx.dust.spray fun p => [dustAt p look]
     let budged := b.bodies.foldRef #[] fun all r body => match stuck.get r, body.heaviness with
       | some age, some (pos, weight) => all.push (age, pos, weight)
       | _, _ => all
