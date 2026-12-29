@@ -8,6 +8,7 @@ import Igata.Emits
 import Igata.Color
 import Igata.Camera
 import Igata.Draw
+import Igata.Spray
 import Igata.Spot
 import Igata.TileMap
 import Igata.Ui

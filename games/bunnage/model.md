@@ -165,6 +165,7 @@ classDiagram
   class Game_Theme["配色"]
   class Game_Blowed["当たった所"]
   class Game_Wreck["壊れた跡"]
+  class Game_Footfall["走る足"]
   class Game_Blast["爆発"]
   class Game_Spree["続けて倒した勢い"]
   class Game_Battle["戦い"]
@@ -212,6 +213,7 @@ classDiagram
   Game_Kept *-- "1" Game_Theme : 配色
   Game_Effects *-- "*" Game_Blowed : 受けた傷の数字
   Game_Effects *-- "*" Game_Wreck : 壊れていく物
+  Game_Effects *-- "*" Game_Footfall : 足の煙
   Game_Effects *-- "*" Game_Blast : 足踏みの輪、爆発の光
   Game_Effects *-- "0..1" Game_Spree : 続けて倒した勢い
   Game_Phase_Playing *-- "1" Game_Battle : 戦い
@@ -300,6 +302,7 @@ classDiagram
 - 受けた傷の数字: `Trail 34 Blowed`
 - 壊れていく物: `Trail 26 Wreck`
 - 土ぼこり: `Trail 22 Vec2`
+- 足の煙: `Trail 26 Footfall`
 - 足踏みの輪: `Trail 20 Blast`
 - 爆発の光: `Trail 24 Blast`
 - 投げた手: `Trail 12 Nat`
@@ -348,6 +351,12 @@ classDiagram
 - 性質: 位置を持つ
 - 種類: `Kind`
 - 出どころ: `Origin`
+
+### 走る足(Footfall)
+
+- 足元: `Vec2`
+- 走る向き: `Vec2`
+- 体の大きさ: `Float`
 
 ### 爆発(Blast)
 

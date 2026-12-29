@@ -87,7 +87,7 @@ private def repose (pose : Pose) (pivot : Vec2) (stop i : Nat) (b : FloatArray) 
       let b := scaled ((b.set! (i + 1) p.x).set! (i + 2) p.y) 3
       let b := if kind == 2 then b else scaled (scaled b 4) 7
       let b := if kind == 0 then scaled b 6 else b
-      repose pose pivot stop next (b.set! (i + 9) (b.get! (i + 9) * pose.alpha))
+      repose pose pivot stop next (b.set! (i + 9) (min 1 (b.get! (i + 9) * pose.alpha)))
   else b
 termination_by stop - i
 
