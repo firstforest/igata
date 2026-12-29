@@ -26,9 +26,9 @@ structure Footfall where
   size : Float
 
 def Battle.footfall (b : Battle) (stride : Vec2) : Array Footfall :=
-  if stride.len > 0.5 && b.clock % 5 = 0 then
+  if stride.len > 0.5 && b.clock % 6 = 0 then
     let r := b.hero.level.radius
-    let side : Float := if b.clock % 10 = 0 then 1 else -1
+    let side : Float := if b.clock % 12 = 0 then 1 else -1
     #[{ foot := b.hero.pos + ⟨side * r * 0.45, r * 0.9⟩, way := stride.unit, size := r }]
   else #[]
 
@@ -49,7 +49,7 @@ structure Effects where
   /-- 土ぼこり -/
   dust : Trail 22 Vec2 := .empty
   /-- 足の煙 -/
-  smoke : Trail 26 Footfall := .empty
+  smoke : Trail 34 Footfall := .empty
   /-- 足踏みの輪 -/
   rings : Trail 20 Blast := .empty
   /-- 爆発の光 -/

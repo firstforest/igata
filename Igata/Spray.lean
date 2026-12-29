@@ -44,6 +44,7 @@ structure Spray (steps : Nat) where
   apart : Float := 0
   turn : Span := .none
   change : Change := .fade 1 0
+  ease : Ease := .steady
   shortest : Nat := steps
   fits : shortest ≤ steps := by decide
 
@@ -66,7 +67,7 @@ private def grain (s : Spray steps) (age : Fin steps) : Rand (Draw Unit) := do
   let angle := (← Rand.range 0 6.2832) + (← s.turn.pick) * age.val.fastFloat
   let luck ← Rand.unit
   let pos := start + Vec2.polar (reach * along) way - ⟨0, height⟩
-  return if age.val < life then Draw.posed ((s.change.over life).pose age.val) pos (s.look { pos, size, angle, luck }) else pure ()
+  return if age.val < life then Draw.posed ((s.change.over life s.ease).pose age.val) pos (s.look { pos, size, angle, luck }) else pure ()
 
 private def draw (s : Spray steps) (age : Fin steps) (seed : UInt32) : Draw Unit := do
   let mut rng : Rng := ⟨seed⟩
