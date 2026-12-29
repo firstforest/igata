@@ -96,7 +96,7 @@ structure Moved (names : Array Nat) where
   landed : Array (Target names × Hit) := #[]
   stomp : Option Blast := none
   flame : Option Flame := none
-  thud : Option Vec2 := none
+  thud : Option Landing := none
   coming : Option Blast := none
   slipped : Bool := false
 
@@ -135,7 +135,7 @@ def tooTallFor (f : Body.Flying names) (at_ : Vec2) (s : Stander names) : Bool :
   !s.isFoe && s.weight ≥ 3 && s.weight > f.weight && (s.pos - at_).x * f.speed.x + (s.pos - at_).y * f.speed.y > 0
 
 def Body.Flying.crash (f : Body.Flying names) (pos : Vec2) (body : Body names) : Moved names :=
-  { body, thud := if f.flight matches .blown then none else some pos
+  { body, thud := if f.flight matches .blown then none else some { pos, size := f.kind.radius }
     coming := match f.flight, f.kind with
       | .thrown, .thing .tower => some { pos, reach := 120, power := 32 }
       | _, _ => none }
@@ -267,7 +267,7 @@ where
       let full := path.size ≥ Course.shown f.route
       match s.soar f with
       | { body := .flying f, .. } => go n f (if full then path else path.push f.pos)
-      | { body, thud, .. } => { path, goal := (if full then path.back? else thud).getD f.pos, radius := f.kind.radius, breaks := body matches .broken _ }
+      | { body, thud, .. } => { path, goal := (if full then path.back? else thud.map (·.pos)).getD f.pos, radius := f.kind.radius, breaks := body matches .broken _ }
 
 def Battle.foresee (b : @& Battle) : Array Course :=
   let ground := b.ground

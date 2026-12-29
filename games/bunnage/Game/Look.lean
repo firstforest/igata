@@ -283,13 +283,25 @@ def freshest (t : Trail steps α) : Float := Id.run do
   for (_, age) in t do out := max out (1 - age.val.fastFloat / steps.fastFloat)
   return out
 
-def smokeOf (f : Footfall) : Spray 26 :=
-  let r := f.size
-  { origin := f.foot, count := 4, size := ⟨r * 0.28, r * 0.52⟩, reach := ⟨r * 0.4, r * 1.6⟩, heading := .toward (.zero - f.way) 0.7, apart := r * 0.2, shortest := 14
-    change := .slide .zero ⟨0, -r * 0.7⟩ ++ .grow 0.6 1.5 ++ .fade 0.75 0, look := fun g => circle g.pos g.size paper }
+def lobes (g : Grain) (draw : Vec2 → Float → Draw Unit) : Draw Unit := do
+  for i in [0:3] do draw (g.pos + Vec2.polar (g.size * 0.5) (g.angle + i.fastFloat * 2.0944)) (g.size * (0.7 - 0.08 * i.fastFloat))
 
-def dustAt (p : Vec2) : Spray 22 :=
-  { origin := p, count := 8, size := ⟨5, 9⟩, reach := ⟨14, 34⟩, apart := 6, shortest := 12, change := .grow 0.5 1.4 ++ .fade 0.8 0, look := fun g => circle g.pos g.size paper }
+def puffRim (g : Grain) : Draw Unit := lobes g fun p r => circle p (r + 2) stoneShade
+def puffShade (g : Grain) : Draw Unit := lobes g fun p r => circle p r stoneLight
+def puffLight (g : Grain) : Draw Unit := lobes g fun p r => circle (p + ⟨r * -0.08, r * -0.22⟩) (r * 0.84) paper
+
+def billow (puffs : (Grain → Draw Unit) → Draw Unit) : Draw Unit := do
+  puffs puffRim
+  puffs puffShade
+  puffs puffLight
+
+def smokeOf (f : Footfall) (look : Grain → Draw Unit) : Spray 34 :=
+  let r := f.size
+  { origin := f.foot, count := 1, size := ⟨r * 0.5, r * 0.75⟩, reach := ⟨r * 0.6, r * 1.3⟩, heading := .toward (.zero - f.way) 0.6, turn := ⟨-0.04, 0.04⟩, shortest := 26
+    change := .slide .zero ⟨0, -r * 0.5⟩ ++ .grow 1 0, ease := .speedUp, look }
+
+def dustAt (l : Landing) (look : Grain → Draw Unit) : Spray 22 :=
+  { origin := l.pos, count := 6 + (l.size / 8).toUInt32.toNat, size := ⟨7, 7 + l.size * 0.25⟩, reach := ⟨l.size * 0.9 + 8, l.size * 1.2 + 20⟩, apart := 6, shortest := 16, change := .slide .zero ⟨0, -6⟩ ++ .grow 1 0, ease := .speedUp, look }
 
 def Thing.shardColors : Thing → Color × Array Color
   | .pebble | .rock | .boulder => (stone, #[stoneLight, stoneShade])
@@ -429,8 +441,9 @@ def drawBattle (b : Battle) (fx : Effects) (courses : Array Course := #[]) : Dra
   let eye := b.shaken fx
   through eye do
     b.terrain.tiles.draw eye.shown fun s tile => tile.draw b.terrain s
+    billow fun look => fx.smoke.spray fun f => [smokeOf f look]
+    billow fun look => fx.dust.spray fun l => [dustAt l look]
     for body in b.bodies do if let .prowling p := body then drawIntent p
-    fx.smoke.spray fun f => [smokeOf f]
     let hands := Hands.within b.bodies
     unless hands matches .two .. do
       let ground := b.ground
@@ -451,7 +464,6 @@ def drawBattle (b : Battle) (fx : Effects) (courses : Array Course := #[]) : Dra
       circle b.hero.pos (b.hero.level.radius + 8) ink 7
       circle b.hero.pos (b.hero.level.radius + 7) amber 4
     for body in b.bodies do if let .prowling p := body then drawFire p b.clock
-    fx.dust.spray fun p => [dustAt p]
     let budged := b.bodies.foldRef #[] fun all r body => match stuck.get r, body.heaviness with
       | some age, some (pos, weight) => all.push (age, pos, weight)
       | _, _ => all
