@@ -23,12 +23,40 @@ instance : Listed BrawlLayer where
   all := #[.drums, .bass, .strings, .horns, .rush]
   complete l := by cases l <;> simp
 
-def brawl : Song BrawlLayer := .write 152 (steps := 16) (bars := 8) fun
-  | .drums => .loop (every := 4) (.beats drum [
+def brawl : Song BrawlLayer := .write 152 (steps := 16) (bars := 32) fun
+  | .drums => .beats drum [
       "D.kds.kdD.D.s.kk",
       "D.kds.kdD.D.s.dd",
       "D.kds.kdD.D.s.kk",
-      "D.D.s.ddD.D.sdds"])
+      "D.D.s.ddD.D.sdds",
+      "D.kds.kdD.D.s.kk",
+      "D.kds.kdD.D.s.dd",
+      "D.kds.kdD.D.s.kk",
+      "D.D.s.ddD.D.sdds",
+      "D.kds.kdD.D.s.kk",
+      "D.kds.kdD.D.s.dd",
+      "D.kds.kdD.D.s.kk",
+      "D.D.s.ddD.D.sdds",
+      "D.kds.kdD.D.s.kk",
+      "D.kds.kdD.D.s.dd",
+      "D.kds.kdD.D.s.kk",
+      "D.kds.kdk.k.s.dd",
+      "D.kDs.k.D.D.s.kk",
+      "D.kDs.k.D.D.s.kk",
+      "D.kDs.k.D.D.s.kk",
+      "D.kDs.k.D.D.s.dd",
+      "D.kDs.k.D.D.s.kk",
+      "D.kDs.k.D.D.s.kk",
+      "D.kDs.k.D.D.s.kk",
+      "D.D.s.ddD.D.sdds",
+      "D...k...k...k...",
+      "D...k...k...k.kk",
+      "D...k...k...k...",
+      "D...k...D...d.dd",
+      "D..Dk.k.D..Dk.k.",
+      "D..Dk.k.D..Dk.dd",
+      "D.D.s.D.D.D.s.D.",
+      "D.s.D.s.D.ssddss"]
   | .bass => .tune (growl 0.075) [
       "e2 . e2 e2 . e2 g2 . e2 . e2 e2 . d2 d2 .",
       "e2 . e2 e2 . e2 g2 . a2 . a2 b2 . g2 d2 .",
@@ -37,28 +65,130 @@ def brawl : Song BrawlLayer := .write 152 (steps := 16) (bars := 8) fun
       "e2 . e2 e2 . e2 g2 . e2 . e2 e2 . d2 d2 .",
       "g2 . g2 g2 . g2 d3 . g2 . g2 g2 . a2 b2 .",
       "c2 . c2 c2 . c2 g2 . a2 . a2 a2 . e2 a2 .",
-      "b2 . b2 b2 . b2 f#2 . b2 . b2 b2 . a2 f#2 ."]
-  | .strings => .tune (shamisen 0.11) [
+      "b2 . b2 b2 . b2 f#2 . b2 . b2 b2 . a2 f#2 .",
+      "e2 . e2 e2 . e2 g2 . e2 . e2 e2 . d2 d2 .",
+      "e2 . e2 e2 . e2 b2 . e2 . e2 g2 . a2 b2 .",
+      "c2 . c2 c2 . c2 g2 . c2 . c2 c2 . g2 c2 .",
+      "d2 . d2 d2 . d2 a2 . d2 . d2 d2 . f#2 g2 .",
+      "a2 . a2 a2 . a2 e2 . a2 . a2 a2 . g2 e2 .",
+      "c2 . c2 c2 . c2 g2 . c2 . c2 e2 . g2 e2 .",
+      "d2 . d2 d2 . d2 f#2 . d2 . d2 f#2 . a2 f#2 .",
+      "e2 . e2 e2 . e2 b2 - - - . . e2 . f#2 .",
+      "g2 . g2 g2 . g2 d3 . g2 . g2 g2 . d2 g2 .",
+      "f#2 . f#2 f#2 . f#2 a2 . f#2 . f#2 f#2 . d2 f#2 .",
+      "e2 . e2 e2 . e2 b2 . e2 . e2 e2 . d2 d2 .",
+      "c2 . c2 c2 . c2 g2 . c2 . c2 e2 . g2 f#2 .",
+      "g2 . g2 g2 . g2 d3 . g2 . g2 b2 . a2 g2 .",
+      "f#2 . f#2 f#2 . f#2 d2 . f#2 . f#2 a2 . f#2 d2 .",
+      "a2 . a2 a2 . a2 e2 . a2 . a2 c3 . a2 e2 .",
+      "b2 . b2 b2 . b2 f#2 . b2 . b2 b2 . a2 f#2 .",
+      "a2 - - - - - - - - - - - . . g2 .",
+      "a2 - - - - - - - - - - - . . f#2 .",
+      "e2 - - - - - - - - - - - . . d2 .",
+      "e2 - - - - - - - e2 . e2 . d2 . d2 .",
+      "c2 . . c2 . . c2 . c2 . . c2 . . c2 .",
+      "d2 . . d2 . . d2 . d2 . . d2 . . d2 .",
+      "b2 . b2 . b2 . b2 . b2 . b2 . b2 . b2 .",
+      "b2 . b2 . b2 . b2 . b2 b2 b2 b2 a2 a2 f#2 f#2"]
+  | .strings => .tune (shamisen 0.08) [
       "e4 . b4 e4 . g4 a4 . b4 . a4 g4 . e4 d4 .",
       "e4 . b4 e4 . g4 a4 . b4 . d5 b4 . a4 g4 .",
       "e4 . g4 c5 . g4 e4 . g4 . c5 g4 . e4 g4 .",
-      "d4 . f#4 a4 . d5 a4 . f#4 . a4 d5 . a4 f#4 .",
+      "d4 . f#4 a4 . f#4 d5 . a4 - - - . . . .",
       "e4 . b4 e4 . g4 a4 . b4 . a4 g4 . e4 d4 .",
       "g4 . b4 d5 . b4 g4 . b4 . d5 g5 . d5 b4 .",
       "e4 . g4 c5 . g4 e4 . a4 . c5 e5 . c5 a4 .",
-      "b4 . f#4 b4 . d#5 b4 . f#5 . d#5 b4 . a4 f#4 ."]
+      "b4 . f#4 b4 . d#5 b4 . f#5 - - - . . . .",
+      "e4 . b4 e4 . g4 a4 . b4 . d5 b4 . g4 b4 .",
+      "e5 . d5 b4 . g4 a4 . b4 - - - . e4 g4 .",
+      "c5 . g4 e4 . g4 c5 . e5 . d5 c5 . g4 e4 .",
+      "d4 . a4 d5 . a4 f#4 . a4 - - - . . . .",
+      "a4 . e4 a4 . c5 e5 . c5 . a4 c5 . e4 a4 .",
+      "g4 . e4 g4 . c5 e5 . g5 . e5 c5 . g4 e4 .",
+      "f#4 . d4 f#4 . a4 d5 . f#5 . d5 a4 . f#4 a4 .",
+      "g4 . e4 g4 . b4 e5 - - - . . . . . .",
+      "g4 - - b4 - - d5 - - - b4 - g4 - . .",
+      "f#4 - - a4 - - d5 - - - a4 - f#4 - . .",
+      "e4 - - g4 - - b4 - - - g4 - b4 - . .",
+      "c5 - - g4 - - e4 - g4 - c5 - - - . .",
+      "d5 - - b4 - - g4 - - - b4 - d5 - . .",
+      "a4 - - d5 - - f#5 - - - d5 - a4 - . .",
+      "c5 - - a4 - - e4 - a4 - c5 - e5 - . .",
+      "d#5 - - b4 - - f#4 - - - b4 - d#5 - f#5 -",
+      "a3 . c4 e4 . c4 a3 . . . a4 . g4 . e4 .",
+      "a3 . c4 e4 . c4 a3 . . . e4 . g4 . a4 .",
+      "e4 . g4 b4 . g4 e4 . . . b4 . a4 . g4 .",
+      "e4 . g4 b4 . g4 e4 . . . d5 . b4 . . .",
+      "c4 . e4 g4 . e4 c4 . e4 . g4 c5 . g4 e4 .",
+      "d4 . f#4 a4 . f#4 d4 . f#4 . a4 d5 . a4 f#4 .",
+      "b3 d#4 f#4 b4 f#4 d#4 b3 d#4 f#4 b4 d#5 b4 f#4 d#4 f#4 b4",
+      "d#4 f#4 b4 d#5 b4 f#4 d#4 f#4 b4 d#5 f#5 d#5 b4 a4 g4 f#4"]
   | .horns => .tune (horn 0.045) [
       "e5 - - - . . d5 e5 g5 - - - e5 - d5 -",
       "b4 - - - - - . . d5 - e5 - g5 - a5 -",
       "g5 - - - . . e5 g5 c6 - - - b5 - g5 -",
       "a5 - - - - - . . f#5 - a5 - d6 - a5 -",
-      "b5 - - - . . a5 b5 e6 - - - d6 - b5 -",
+      "b5 - - - . . g5 a5 b5 - - - g5 - e5 -",
       "d6 - - - b5 - g5 - d5 - g5 - b5 - d6 -",
-      "c6 - - - g5 - e5 - a5 - - - c6 - e6 -",
-      "d#6 - - - - - b5 - f#5 - a5 - b5 - . ."]
-  | .rush => .loop (every := 2) (.tune (shamisen 0.05) [
-      "e5 b5 e6 b5 e5 b5 e6 b5 e5 b5 e6 b5 e5 b5 e6 b5",
-      "e5 b5 e6 b5 e5 b5 e6 b5 b5 e6 b5 e6 b5 e6 b5 e6"])
+      "c6 - - - g5 - e5 - a5 - - - c6 - a5 -",
+      "b5 - - - - - f#5 - d#5 - f#5 - b5 - . .",
+      "e5 - - - . . d5 e5 g5 - - - e5 - g5 -",
+      "b5 - - - - - . . a5 - g5 - e5 - d5 -",
+      "e5 - - - . . g5 a5 c6 - - - g5 - e5 -",
+      "f#5 - - - - - . . a5 - b5 - a5 - f#5 -",
+      "a5 - - - . . e5 a5 c6 - - - b5 - a5 -",
+      "g5 - - - . . e5 g5 c6 - - - d6 - c6 -",
+      "d6 - - - a5 - f#5 - a5 - - - f#5 - a5 -",
+      "b5 - - - - - - - g5 - - - . . . .",
+      "d6 - - - - - b5 - g5 - - - b5 - d6 -",
+      "a5 - - - - - f#5 - d5 - - - . . . .",
+      "g5 - - - - - b5 - e5 - - - g5 - b5 -",
+      "c6 - - - - - - - g5 - - - . . . .",
+      "d6 - - - - - b5 - g5 - - - b5 - d6 -",
+      "d6 - - - a5 - f#5 - a5 - - - . . . .",
+      "c6 - - - e6 - - - - - c6 - a5 - c6 -",
+      "b5 - - - - - - - d#5 - f#5 - b5 - . .",
+      ". . . . . . . . . . . . . . . .",
+      ". . . . . . . . . . . . . . . .",
+      ". . . . . . . . . . . . . . . .",
+      ". . . . . . . . . . . . . . . .",
+      "c5 - - - - - - - e5 - - - g5 - - -",
+      "d5 - - - - - - - f#5 - - - a5 - - -",
+      "f#5 - - - - - - - b5 - - - - - - -",
+      "d#6 - - - - - - - b5 - a5 - f#5 - d#5 -"]
+  | .rush => .tune (shamisen 0.045) [
+      "e6 g6 b6 g6 e6 g6 b6 g6 e6 g6 b6 g6 e6 g6 b6 g6",
+      "e6 g6 b6 g6 e6 g6 b6 g6 e6 g6 b6 g6 e6 g6 b6 g6",
+      "e6 g6 c7 g6 e6 g6 c7 g6 e6 g6 c7 g6 e6 g6 c7 g6",
+      "d6 f#6 a6 f#6 d6 f#6 a6 f#6 a6 f#6 d6 f#6 a6 f#6 a6 f#6",
+      "e6 g6 b6 g6 e6 g6 b6 g6 e6 g6 b6 g6 e6 g6 b6 g6",
+      "d6 g6 b6 g6 d6 g6 b6 g6 d6 g6 b6 g6 d6 g6 b6 g6",
+      "e6 g6 c7 g6 e6 g6 c7 g6 e6 a6 c7 a6 e6 a6 c7 a6",
+      "d#6 f#6 b6 f#6 d#6 f#6 b6 f#6 b6 f#6 d#6 f#6 b6 f#6 b6 f#6",
+      "e6 g6 b6 g6 e6 g6 b6 g6 e6 g6 b6 g6 e6 g6 b6 g6",
+      "e6 g6 b6 g6 e6 g6 b6 g6 e6 g6 b6 g6 e6 g6 b6 g6",
+      "e6 g6 c7 g6 e6 g6 c7 g6 e6 g6 c7 g6 e6 g6 c7 g6",
+      "d6 f#6 a6 f#6 d6 f#6 a6 f#6 a6 f#6 d6 f#6 a6 f#6 a6 f#6",
+      "e6 a6 c7 a6 e6 a6 c7 a6 e6 a6 c7 a6 e6 a6 c7 a6",
+      "e6 g6 c7 g6 e6 g6 c7 g6 e6 g6 c7 g6 e6 g6 c7 g6",
+      "d6 f#6 a6 f#6 d6 f#6 a6 f#6 d6 f#6 a6 f#6 d6 f#6 a6 f#6",
+      "e6 g6 b6 g6 e6 g6 b6 g6 b6 g6 e6 g6 b6 g6 b6 g6",
+      "d6 g6 b6 g6 d6 g6 b6 g6 d6 g6 b6 g6 d6 g6 b6 g6",
+      "d6 f#6 a6 f#6 d6 f#6 a6 f#6 d6 f#6 a6 f#6 d6 f#6 a6 f#6",
+      "e6 g6 b6 g6 e6 g6 b6 g6 e6 g6 b6 g6 e6 g6 b6 g6",
+      "e6 g6 c7 g6 e6 g6 c7 g6 c7 g6 e6 g6 c7 g6 c7 g6",
+      "d6 g6 b6 g6 d6 g6 b6 g6 d6 g6 b6 g6 d6 g6 b6 g6",
+      "d6 f#6 a6 f#6 d6 f#6 a6 f#6 d6 f#6 a6 f#6 d6 f#6 a6 f#6",
+      "e6 a6 c7 a6 e6 a6 c7 a6 e6 a6 c7 a6 e6 a6 c7 a6",
+      "d#6 f#6 b6 f#6 d#6 f#6 b6 f#6 b6 f#6 d#6 f#6 b6 f#6 b6 f#6",
+      "e6 a6 c7 a6 e6 a6 c7 a6 e6 a6 c7 a6 e6 a6 c7 a6",
+      "e6 a6 c7 a6 e6 a6 c7 a6 e6 a6 c7 a6 e6 a6 c7 a6",
+      "e6 g6 b6 g6 e6 g6 b6 g6 e6 g6 b6 g6 e6 g6 b6 g6",
+      "e6 g6 b6 g6 e6 g6 b6 g6 b6 g6 e6 g6 b6 g6 b6 g6",
+      "e6 g6 c7 g6 e6 g6 c7 g6 e6 g6 c7 g6 e6 g6 c7 g6",
+      "d6 f#6 a6 f#6 d6 f#6 a6 f#6 d6 f#6 a6 f#6 d6 f#6 a6 f#6",
+      "d#6 f#6 b6 f#6 d#6 f#6 b6 f#6 d#6 f#6 b6 f#6 d#6 f#6 b6 f#6",
+      "d#6 f#6 b6 f#6 d#6 f#6 b6 f#6 b6 f#6 d#6 f#6 b6 f#6 b6 f#6"]
 
 /-- ドラゴンの曲の重なり -/
 inductive LairLayer | drums | bass | horns | rush
@@ -66,27 +196,75 @@ instance : Listed LairLayer where
   all := #[.drums, .bass, .horns, .rush]
   complete l := by cases l <;> simp
 
-def lair : Song LairLayer := .write 168 (steps := 16) (bars := 4) fun
+def lair : Song LairLayer := .write 168 (steps := 16) (bars := 16) fun
   | .drums => .beats drum [
-      "D.dDs.dDD.dDs.dd",
-      "D.dDs.dDD.dDs.dd",
-      "D.dDs.dDD.dDs.dd",
-      "D.D.D.D.sdsdssss"]
+      "D.dDs.d.D.dDs.dd",
+      "D.dDs.d.D.dDs.dd",
+      "D.dDs.d.D.dDs.dd",
+      "D..DD.D.sdsdssss",
+      "D.dDs.d.D.dDs.dd",
+      "D.dDs.d.D.dDs.dd",
+      "D.dDs.d.D.dDs.dd",
+      "D.dDs.dsD.dDssss",
+      "D..ds..dD..ds.dd",
+      "D..ds..dD..ds.dd",
+      "D..ds..dD..ds.dd",
+      "D..ds..dD..Dsdsd",
+      "D.dDs.d.D.dDs.dd",
+      "D.dDs.d.D.dDs.dd",
+      "D.dDs.d.D.dDs.dd",
+      "D..DD.D.sdsdssss"]
   | .bass => .tune (growl 0.08) [
       "e2 e2 . e2 e2 . f2 . e2 e2 . e2 e2 . f2 g2",
       "e2 e2 . e2 e2 . f2 . e2 e2 . e2 e2 . d2 d#2",
       "c2 c2 . c2 c2 . d2 . c2 c2 . c2 c2 . d2 e2",
+      "b2 b2 . b2 b2 . c3 . b2 b2 . b2 a2 . g2 f2",
+      "e2 e2 . e2 e2 . f2 . e2 e2 . e2 e2 . f2 g2",
+      "f2 f2 . f2 f2 . g2 . f2 f2 . f2 f2 . e2 g2",
+      "a2 a2 . a2 a2 . b2 . a2 a2 . a2 a2 . g2 a2",
+      "b2 b2 . b2 b2 . c3 . b2 b2 . b2 a2 . f#2 g2",
+      "a2 a2 . a2 a2 . e2 . a2 a2 . a2 a2 . g2 g2",
+      "f2 f2 . f2 f2 . c3 . f2 f2 . f2 f2 . e2 d2",
+      "c2 c2 . c2 c2 . g2 . c2 c2 . c2 c2 . d2 f2",
+      "g2 g2 . g2 g2 . d2 . g2 g2 . g2 g2 . a2 g2",
+      "f2 f2 . f2 f2 . g2 . f2 f2 . f2 f2 . g2 f2",
+      "e2 e2 . e2 e2 . f2 . e2 e2 . e2 e2 . g2 a2",
+      "a2 a2 . a2 a2 . b2 . a2 a2 . a2 a2 . b2 c3",
       "b2 b2 . b2 b2 . c3 . b2 b2 . b2 a2 . g2 f2"]
   | .horns => .tune (horn 0.05) [
       "e5 - - - f5 - e5 - b4 - - - . . b4 c5",
       "e5 - - - g5 - f5 - e5 - - - . . . .",
       "c5 - - - e5 - g5 - c6 - - - b5 - g5 -",
-      "b5 - - - a5 - f5 - d#5 - - - f#5 - b5 -"]
-  | .rush => .tune (shamisen 0.055) [
-      "e5 f5 e5 b4 e5 f5 e5 b4 e5 f5 g5 f5 e5 f5 e5 b4",
-      "e5 f5 e5 b4 e5 f5 e5 b4 g5 f5 e5 f5 e5 d5 b4 d5",
-      "c5 e5 g5 e5 c5 e5 g5 e5 c5 e5 g5 c6 g5 e5 c5 e5",
-      "b4 d#5 f#5 d#5 b4 d#5 f#5 d#5 b4 d#5 f#5 a5 f#5 d#5 b4 d#5"]
+      "b5 - - - a5 - f#5 - d#5 - - - f#5 - b5 -",
+      "e5 - - - f5 - e5 - b4 - - - . . e5 g5",
+      "a5 - - - g5 - f5 - c5 - - - . . . .",
+      "a5 - - - b5 - a5 - c6 - - - b5 - a5 -",
+      "f#5 - - - - - d#5 - b4 - - - . . . .",
+      "c6 - - - - - - - a5 - - - e5 - - -",
+      "a5 - - - - - - - f5 - - - . . . .",
+      "g5 - - - - - - - e5 - - - c5 - - -",
+      "d5 - - - - - - - b4 - - - . . . .",
+      "f5 - - - a5 - f5 - c5 - - - f5 - a5 -",
+      "g5 - - - e5 - g5 - b5 - - - g5 - e5 -",
+      "a5 - - - c6 - a5 - e6 - - - d6 - c6 -",
+      "b5 - - - - - f#5 - d#5 - - - . . b4 d#5"]
+  | .rush => .tune (shamisen 0.05) [
+      "e6 b5 e6 b5 f6 b5 e6 b5 e6 g6 e6 b5 e6 g6 b6 g6",
+      "e6 g6 b6 g6 e6 g6 b6 g6 e6 g6 b6 g6 e6 g6 b6 g6",
+      "e6 g6 c7 g6 e6 g6 c7 g6 e6 g6 c7 g6 e6 g6 c7 g6",
+      "d#6 f#6 b6 f#6 d#6 f#6 b6 f#6 b6 f#6 d#6 f#6 b6 f#6 b6 f#6",
+      "e6 b5 e6 b5 f6 b5 e6 b5 e6 g6 e6 b5 e6 g6 b6 g6",
+      "f6 a6 c7 a6 f6 a6 c7 a6 f6 a6 c7 a6 f6 a6 c7 a6",
+      "e6 a6 c7 a6 e6 a6 c7 a6 e6 a6 c7 a6 e6 a6 c7 a6",
+      "d#6 f#6 b6 f#6 d#6 f#6 b6 f#6 b6 f#6 d#6 f#6 b6 f#6 b6 f#6",
+      "e6 a6 c7 a6 e6 a6 c7 a6 e6 a6 c7 a6 e6 a6 c7 a6",
+      "f6 a6 c7 a6 f6 a6 c7 a6 f6 a6 c7 a6 f6 a6 c7 a6",
+      "e6 g6 c7 g6 e6 g6 c7 g6 e6 g6 c7 g6 e6 g6 c7 g6",
+      "d6 g6 b6 g6 d6 g6 b6 g6 b6 g6 d6 g6 b6 g6 b6 g6",
+      "f6 a6 c7 a6 f6 a6 c7 a6 f6 a6 c7 a6 f6 a6 c7 a6",
+      "e6 g6 b6 g6 e6 g6 b6 g6 e6 g6 b6 g6 e6 g6 b6 g6",
+      "e6 a6 c7 a6 e6 a6 c7 a6 e6 a6 c7 a6 e6 a6 c7 a6",
+      "d#6 f#6 b6 f#6 d#6 f#6 b6 f#6 b6 f#6 d#6 f#6 b6 f#6 b6 f#6"]
 
 /-- 静かな曲の重なり -/
 inductive CalmLayer | melody | ground
@@ -130,9 +308,8 @@ def fighting (b : Battle) (fx : Effects) : List Playing :=
   let rushing : Float := if fx.streak ≥ 30 then 1 else 0
   if b.bodies.any Body.isRousedDragon then [lair.play fun | .rush => rushing | .drums | .bass | .horns => 1]
   else [brawl.play fun
-    | .drums | .bass => 1
-    | .strings => if b.hero.level.val ≥ 2 || fx.streak ≥ 10 then 1 else 0
-    | .horns => if b.hero.level.val ≥ 3 then 1 else 0
+    | .drums | .bass | .strings => 1
+    | .horns => match b.hero.level.val with | 1 => 0 | 2 => 0.5 | _ => 1
     | .rush => rushing]
 
 def music [Tuning] (w : World) : List Playing :=
