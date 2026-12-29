@@ -17,6 +17,11 @@ def drum : Char → Option Sound
   | 's' => some (slide .noise 3000 900 0.12 0.18)
   | _ => none
 
+def lairDrum : Char → Option Sound
+  | 'D' => some (slide .sine 130 42 0.16 0.3 ++ slide .noise 700 120 0.05 0.12)
+  | 's' => some (slide .noise 3000 900 0.12 0.1)
+  | other => drum other
+
 /-- 戦いの曲の重なり -/
 inductive BrawlLayer | drums | bass | strings | horns | rush
 instance : Listed BrawlLayer where
@@ -197,7 +202,7 @@ instance : Listed LairLayer where
   complete l := by cases l <;> simp
 
 def lair : Song LairLayer := .write 168 (steps := 16) (bars := 16) fun
-  | .drums => .beats drum [
+  | .drums => .beats lairDrum [
       "D.dDs.d.D.dDs.dd",
       "D.dDs.d.D.dDs.dd",
       "D.dDs.d.D.dDs.dd",
@@ -216,9 +221,9 @@ def lair : Song LairLayer := .write 168 (steps := 16) (bars := 16) fun
       "D..DD.D.sdsdssss"]
   | .bass => .tune (growl 0.08) [
       "e2 e2 . e2 e2 . f2 . e2 e2 . e2 e2 . f2 g2",
-      "e2 e2 . e2 e2 . f2 . e2 e2 . e2 e2 . d2 d#2",
+      "e2 e2 . e2 e2 . f2 . e2 e2 . e2 e2 . e2 d2",
       "c2 c2 . c2 c2 . d2 . c2 c2 . c2 c2 . d2 e2",
-      "b2 b2 . b2 b2 . c3 . b2 b2 . b2 a2 . g2 f2",
+      "b2 b2 . b2 b2 . c3 . b2 b2 . b2 a2 . f#2 d#2",
       "e2 e2 . e2 e2 . f2 . e2 e2 . e2 e2 . f2 g2",
       "f2 f2 . f2 f2 . g2 . f2 f2 . f2 f2 . e2 g2",
       "a2 a2 . a2 a2 . b2 . a2 a2 . a2 a2 . g2 a2",
@@ -230,7 +235,7 @@ def lair : Song LairLayer := .write 168 (steps := 16) (bars := 16) fun
       "f2 f2 . f2 f2 . g2 . f2 f2 . f2 f2 . g2 f2",
       "e2 e2 . e2 e2 . f2 . e2 e2 . e2 e2 . g2 a2",
       "a2 a2 . a2 a2 . b2 . a2 a2 . a2 a2 . b2 c3",
-      "b2 b2 . b2 b2 . c3 . b2 b2 . b2 a2 . g2 f2"]
+      "b2 b2 . b2 b2 . c3 . b2 b2 . b2 a2 . f#2 d#2"]
   | .horns => .tune (horn 0.05) [
       "e5 - f5 - e5 - b4 - e5 - - - - - - -",
       ". . . . . . . . g5 - f5 - e5 - d5 -",
