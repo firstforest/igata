@@ -97,7 +97,7 @@ stateDiagram-v2
 
 | 性質 | 持つフィールド | できること | 持っている物 |
 |---|---|---|---|
-| 位置を持つ(Located) | 位置: `Vec2` | そこへ移る<br>いまの場所からずらす | 壊れた跡<br>爆発<br>主人公<br>体の歩いている<br>体の置いてある<br>体の飛んでいる |
+| 位置を持つ(Located) | 位置: `Vec2` | そこへ移る<br>いまの場所からずらす | 壊れた跡<br>落ちた所<br>爆発<br>主人公<br>体の歩いている<br>体の置いてある<br>体の飛んでいる |
 | 残り時間を持つ(Timed) | 残り時間: `Pos` | 1ステップ進める | 場面の決着の余韻<br>生え直しを待つ所<br>体の飛んでいる<br>敵の考えの石を蹴りに行く<br>敵の考えの構える<br>敵の考えの攻める<br>敵の考えの目を回す |
 | 体力を持つ(Living) | 体力: `Health` | 傷を受ける | 主人公<br>体の歩いている<br>体の置いてある<br>体の持たれている<br>体の飛んでいる |
 | 押し飛ばされる(Pushable) | 飛ばされる勢い: `Nudge` | 勢いのまま流れる分<br>勢いを1ステップ進める | 主人公<br>体の歩いている |
@@ -165,6 +165,7 @@ classDiagram
   class Game_Theme["配色"]
   class Game_Blowed["当たった所"]
   class Game_Wreck["壊れた跡"]
+  class Game_Landing["落ちた所"]
   class Game_Footfall["走る足"]
   class Game_Blast["爆発"]
   class Game_Spree["続けて倒した勢い"]
@@ -213,6 +214,7 @@ classDiagram
   Game_Kept *-- "1" Game_Theme : 配色
   Game_Effects *-- "*" Game_Blowed : 受けた傷の数字
   Game_Effects *-- "*" Game_Wreck : 壊れていく物
+  Game_Effects *-- "*" Game_Landing : 土ぼこり
   Game_Effects *-- "*" Game_Footfall : 足の煙
   Game_Effects *-- "*" Game_Blast : 足踏みの輪、爆発の光
   Game_Effects *-- "0..1" Game_Spree : 続けて倒した勢い
@@ -301,7 +303,7 @@ classDiagram
 - 重くて動かない物: `Trail 34 Nat`
 - 受けた傷の数字: `Trail 34 Blowed`
 - 壊れていく物: `Trail 26 Wreck`
-- 土ぼこり: `Trail 22 Vec2`
+- 土ぼこり: `Trail 22 Landing`
 - 足の煙: `Trail 34 Footfall`
 - 足踏みの輪: `Trail 20 Blast`
 - 爆発の光: `Trail 24 Blast`
@@ -351,6 +353,11 @@ classDiagram
 - 性質: 位置を持つ
 - 種類: `Kind`
 - 出どころ: `Origin`
+
+### 落ちた所(Landing)
+
+- 性質: 位置を持つ
+- 体の大きさ: `Float`
 
 ### 走る足(Footfall)
 

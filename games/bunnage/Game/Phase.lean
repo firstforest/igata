@@ -32,6 +32,11 @@ structure Blast has Located where
   /-- 威力 -/
   power : Nat
 
+/-- 落ちた所 -/
+structure Landing has Located where
+  /-- 体の大きさ -/
+  size : Float
+
 def Level.view (l : Level) : Float := 1.06 - 0.06 * l.val.fastFloat
 def Hero.gaze (h : Hero) : Vec2 := h.pos + h.facing * (40 : Float)
 def Hero.watched (h : Hero) : Camera := { focus := h.gaze, zoom := h.level.view }
@@ -148,7 +153,7 @@ inductive Cue
   | tooHeavy (name : Nat)
   | throw (weight : Nat) (gust : Blast)
   | uproot (place : Vec2)
-  | thud (places : Array Vec2)
+  | thud (places : Array Landing)
   | stomp (places : Array Blast)
   | hit (blows : Array Blowed)
   | wreck (wrecks : Array Wreck)

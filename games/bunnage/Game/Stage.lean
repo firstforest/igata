@@ -104,7 +104,7 @@ structure Scene (names : Array Nat) where
   /-- 吐いた炎 -/
   flames : Array Flame
   /-- 落ちた所 -/
-  thuds : Array Vec2
+  thuds : Array Landing
   /-- 次に起きる爆発 -/
   coming : Array Blast
   /-- 抜け出したか -/

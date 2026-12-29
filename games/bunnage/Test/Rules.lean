@@ -277,7 +277,7 @@ def scenarios : Array Scenario := #[
       let some course := (← battle).foresee[0]? | throw "予測線が無い"
       expect course.path.size > 5
       waitFor "落ちる" 80 fun _ cues => cues.any (· matches .thud _)
-      let some spot := (← get).lastCues.findSome? (fun | .thud places => places[0]? | _ => none) | throw "落ちた所が無い"
+      let some spot := (← get).lastCues.findSome? (fun | .thud places => places[0]?.map (·.pos) | _ => none) | throw "落ちた所が無い"
       expect Vec2.dist spot course.goal < 0.01 },
   { name := "掴んだまま二つ目を掴み、離すと二つとも並んで飛ぶ"
     start := field #[thing .pebble 20 0, thing .pebble (-22) 0, thing .pebble 0 26]

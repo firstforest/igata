@@ -300,8 +300,8 @@ def smokeOf (f : Footfall) (look : Grain → Draw Unit) : Spray 34 :=
   { origin := f.foot, count := 1, size := ⟨r * 0.5, r * 0.75⟩, reach := ⟨r * 0.6, r * 1.3⟩, heading := .toward (.zero - f.way) 0.6, turn := ⟨-0.04, 0.04⟩, shortest := 26
     change := .slide .zero ⟨0, -r * 0.5⟩ ++ .grow 1 0, ease := .speedUp, look }
 
-def dustAt (p : Vec2) (look : Grain → Draw Unit) : Spray 22 :=
-  { origin := p, count := 6, size := ⟨7, 11⟩, reach := ⟨16, 32⟩, apart := 6, shortest := 16, change := .slide .zero ⟨0, -6⟩ ++ .grow 1 0, ease := .speedUp, look }
+def dustAt (l : Landing) (look : Grain → Draw Unit) : Spray 22 :=
+  { origin := l.pos, count := 6 + (l.size / 8).toUInt32.toNat, size := ⟨7, 7 + l.size * 0.25⟩, reach := ⟨l.size * 0.9 + 8, l.size * 1.2 + 20⟩, apart := 6, shortest := 16, change := .slide .zero ⟨0, -6⟩ ++ .grow 1 0, ease := .speedUp, look }
 
 def Thing.shardColors : Thing → Color × Array Color
   | .pebble | .rock | .boulder => (stone, #[stoneLight, stoneShade])
@@ -442,7 +442,7 @@ def drawBattle (b : Battle) (fx : Effects) (courses : Array Course := #[]) : Dra
   through eye do
     b.terrain.tiles.draw eye.shown fun s tile => tile.draw b.terrain s
     billow fun look => fx.smoke.spray fun f => [smokeOf f look]
-    billow fun look => fx.dust.spray fun p => [dustAt p look]
+    billow fun look => fx.dust.spray fun l => [dustAt l look]
     for body in b.bodies do if let .prowling p := body then drawIntent p
     let hands := Hands.within b.bodies
     unless hands matches .two .. do

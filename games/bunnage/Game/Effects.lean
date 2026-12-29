@@ -47,7 +47,7 @@ structure Effects where
   /-- 壊れていく物 -/
   wrecks : Trail 26 Wreck := .empty
   /-- 土ぼこり -/
-  dust : Trail 22 Vec2 := .empty
+  dust : Trail 22 Landing := .empty
   /-- 足の煙 -/
   smoke : Trail 34 Footfall := .empty
   /-- 足踏みの輪 -/
@@ -68,7 +68,7 @@ structure Effects where
 def Cue.blows : Cue → Array Blowed | .hit blows => blows | _ => #[]
 def Cue.stuck : Cue → Array Nat | .tooHeavy name => #[name] | _ => #[]
 def Cue.wrecks : Cue → Array Wreck | .wreck wrecks => wrecks | _ => #[]
-def Cue.dust : Cue → Array Vec2 | .thud places => places | .uproot place => (Array.range 6).map fun (k : Nat) => place + Vec2.polar 40 (k.fastFloat * 1.0472) | _ => #[]
+def Cue.dust : Cue → Array Landing | .thud places => places | .uproot place => (Array.range 6).map fun (k : Nat) => { pos := place + Vec2.polar 40 (k.fastFloat * 1.0472), size := 8 } | _ => #[]
 def Cue.rings : Cue → Array Blast | .stomp places => places | .throw _ gust => #[gust] | _ => #[]
 def Cue.blasts : Cue → Array Blast | .blast blasts => blasts | _ => #[]
 def Cue.swing : Cue → Array Nat | .throw weight _ => #[weight] | _ => #[]
