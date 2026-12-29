@@ -19,6 +19,7 @@ def drum : Char → Option Sound
 
 def lairDrum : Char → Option Sound
   | 'D' => some (slide .sine 130 42 0.16 0.3 ++ slide .noise 700 120 0.05 0.12)
+  | 'd' => some (slide .sine 190 90 0.1 0.17)
   | 's' => some (slide .noise 3000 900 0.12 0.1)
   | other => drum other
 
