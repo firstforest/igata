@@ -150,9 +150,18 @@ def drawFrog (frog : Frog) (fx : Effects) (clock : Nat) : Draw Unit :=
     | .falling _ => 4
   drawFrogBody frog.pos frog.facing { size, legs }
 
-def puff : Change := .grow 0.5 1.5 ++ .fade 0.7 0
 def flatten : Change := .slide .zero ⟨0, 26⟩ ++ .fade 1 0
 def soar : Change := .slide .zero ⟨0, -34⟩ ++ .grow 1 1.5 ++ .fade 1 0
+
+def dustAt (foot : Vec2) : Spray 18 :=
+  { origin := foot + ⟨0, -3⟩, count := 9, size := ⟨3, 7⟩, reach := ⟨8, 34⟩, apart := 8, shortest := 9
+    change := .slide .zero ⟨0, -8⟩ ++ .grow 0.6 1.5 ++ .fade 0.8 0, look := fun g => circle g.pos g.size paper }
+
+def Species.color : Species → Color | .ladybug => Game.ladybug | .hopper => Game.hopper
+
+def splashOf (b : Squashed) : Spray 24 :=
+  { origin := b.pos, count := 12, size := ⟨2.5, 5.5⟩, reach := ⟨16, 64⟩, flight := .falling ⟨2, 5.5⟩ 0.36, shortest := 14
+    change := .fade 2.5 0, look := fun g => circle g.pos g.size (g.among b.species.color #[b.species.color, ink]) }
 
 def faintPath (age : Fin steps) : Vec2 := let t := age.val.fastFloat; ⟨0, -7 * t + 0.22 * t * t⟩
 
@@ -172,9 +181,9 @@ def drawTrip (t : Trip) (fx : Effects) (frog : Draw Unit) : Draw Unit := do
     for d in t.drops do if onScreen d.center then drawDrop d.center (t.clock.fastFloat * 0.08 + d.x.fastFloat)
     for (d, age) in fx.gathered do posed (soar.during age .slowDown) d.center do drawDrop d.center 0
     for b in t.bugs do if onScreen b.pos then drawBug b
-    for (b, age) in fx.squashed do posed (flatten.during age .speedUp) b.pos do box (b.pos + ⟨0, 7⟩) ⟨36, 9⟩ (match b.species with | .ladybug => ladybug | .hopper => hopper) 4
-    for (p, age) in fx.dust do
-      for d in [(-12 : Float), 0, 12] do posed (puff.during age .slowDown) (p + ⟨d, -3⟩) do circle (p + ⟨d, -3⟩) 6 paper
+    for (b, age) in fx.squashed do posed (flatten.during age .speedUp) b.pos do box (b.pos + ⟨0, 7⟩) ⟨36, 9⟩ b.species.color 4
+    fx.squashed.spray fun b => [splashOf b]
+    fx.dust.spray fun p => [dustAt p]
     frog
     for (p, age) in fx.fainted do drawFrogBody (p + faintPath age) t.frog.facing { size := ⟨32, 22⟩, legs := 6, smiling := false }
 

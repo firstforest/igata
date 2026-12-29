@@ -167,7 +167,6 @@ def lifted (age : Fin steps) (height : Float) : Vec2 := let t := age.val.fastFlo
 def burstOut : Change := .grow 0.35 1.15 ++ .fade 0.9 0
 def ringOut : Change := .grow 0.2 1 ++ .fade 0.8 0
 def popUp : Change := .slide .zero ⟨0, -34⟩ ++ .fade 1.6 0
-def fallApart (n : Nat) (far : Float) : Change := .slide .zero (Vec2.polar far (n.fastFloat * 0.6981 + 0.4)) ++ .grow 1 0.2 ++ .fade 1 0
 def spinAway : Change := .slide .zero ⟨0, -60⟩ ++ .grow 1 0.4 ++ .fade 1 0
 
 def drawShare (h : Health) (p : Vec2) (width : Float) : Draw Unit := do
@@ -284,15 +283,50 @@ def freshest (t : Trail steps α) : Float := Id.run do
   for (_, age) in t do out := max out (1 - age.val.fastFloat / steps.fastFloat)
   return out
 
+def smokeOf (r : Float) (f : Footfall) : Spray 26 :=
+  { origin := f.foot, count := 4, size := ⟨r * 0.28, r * 0.52⟩, reach := ⟨r * 0.4, r * 1.6⟩, heading := .toward (.zero - f.way) 0.7, apart := r * 0.2, shortest := 14
+    change := .slide .zero ⟨0, -r * 0.7⟩ ++ .grow 0.6 1.5 ++ .fade 0.75 0, look := fun g => circle g.pos g.size paper }
+
+def dustAt (p : Vec2) : Spray 22 :=
+  { origin := p, count := 8, size := ⟨5, 9⟩, reach := ⟨14, 34⟩, apart := 6, shortest := 12, change := .grow 0.5 1.4 ++ .fade 0.8 0, look := fun g => circle g.pos g.size paper }
+
+def Thing.shardColors : Thing → Color × Array Color
+  | .pebble | .rock | .boulder => (stone, #[stoneLight, stoneShade])
+  | .tower => (stoneLight, #[stone, stoneShade])
+  | .branch => (wood, #[bark, leaf])
+  | .tree => (leaf, #[leafLight, leafShade, bark, wood])
+  | .barrel => (crimson, #[wood, ink])
+  | .hut => (straw, #[crimson, bark])
+  | .wall => (cliffTop, #[cliffSide, stone])
+
+def vanishLate : Change := .fade 3 0 ++ .grow 1.2 0.5
+
+def shardsOf (t : Thing) (p : Vec2) : Spray 26 :=
+  let r := t.radius
+  let (color, others) := t.shardColors
+  { origin := p, count := 14, size := ⟨r * 0.25, r * 0.6⟩, reach := ⟨r * 0.8 + 10, r * 2.2 + 40⟩, flight := .tossed ⟨16, r + 46⟩ 18, apart := r * 0.5, turn := ⟨-0.4, 0.4⟩, shortest := 18
+    change := vanishLate, look := fun g => box g.pos ⟨g.size, g.size * 0.7⟩ (g.among color others) 2 g.angle }
+
+def splashOf (s : Species) (p : Vec2) : Spray 26 :=
+  let r := s.radius
+  { origin := p, count := 12, size := ⟨r * 0.2, r * 0.48⟩, reach := ⟨r + 12, r * 2.4 + 34⟩, flight := .tossed ⟨12, r + 40⟩ 20, apart := r * 0.4, shortest := 16
+    change := vanishLate, look := fun g => circle g.pos g.size s.color }
+
+def starsOf (r : Float) (p : Vec2) : Spray 26 :=
+  { origin := p, count := 5, size := ⟨5, 9⟩, reach := ⟨r + 24, r * 2 + 60⟩, turn := ⟨-0.3, 0.3⟩, shortest := 14
+    change := .grow 1.2 0.2 ++ .fade 2 0, look := fun g => polygon 5 g.pos g.size (g.among sun #[paper]) g.angle }
+
+def Wreck.pieces (w : Wreck) : List (Spray 26) :=
+  match w.kind with
+  | .foe s => [splashOf s w.pos, starsOf s.radius w.pos]
+  | .thing t => [shardsOf t w.pos, starsOf t.radius w.pos]
+
 def drawWreck (w : Wreck) (age : Fin steps) : Draw Unit := do
   posed (burstOut.during age .slowDown) w.pos do circle w.pos (w.kind.radius * 1.9) paper 5
   match w.kind with
   | .foe s => posed (spinAway.during age .slowDown) w.pos do drawSpecies w.pos s { dizzy := true }
-  | .thing t =>
-    let shard : Color := match t with | .tree | .branch | .barrel => wood | .hut => crimson | .wall => cliffTop | _ => stone
-    for i in [0:9] do posed ((fallApart i (30 + t.radius * 1.6)).during age .slowDown) w.pos do
-      box w.pos ⟨t.radius * 0.7, t.radius * 0.5⟩ (if i % 3 = 2 then ink else shard) 3 i.fastFloat
-    unless t matches .barrel do posed (popUp.during age .slowDown) w.pos do
+  | .thing .barrel => pure ()
+  | .thing _ => posed (popUp.during age .slowDown) w.pos do
       box (w.pos + ⟨0, -34⟩) ⟨92, 28⟩ (ink.fade 0.75) 14
       text "壊れた！" (w.pos + ⟨0, -34⟩) 18 paper
 
@@ -395,6 +429,7 @@ def drawBattle (b : Battle) (fx : Effects) (courses : Array Course := #[]) : Dra
   through eye do
     b.terrain.tiles.draw eye.shown fun s tile => tile.draw b.terrain s
     for body in b.bodies do if let .prowling p := body then drawIntent p
+    fx.smoke.spray fun f => [smokeOf b.hero.level.radius f]
     let hands := Hands.within b.bodies
     unless hands matches .two .. do
       let ground := b.ground
@@ -415,13 +450,14 @@ def drawBattle (b : Battle) (fx : Effects) (courses : Array Course := #[]) : Dra
       circle b.hero.pos (b.hero.level.radius + 8) ink 7
       circle b.hero.pos (b.hero.level.radius + 7) amber 4
     for body in b.bodies do if let .prowling p := body then drawFire p b.clock
-    for (p, age) in fx.dust do for i in [0:5] do posed ((burstOut ++ .slide .zero (Vec2.polar 24 (i.fastFloat * 1.2566))).during age .slowDown) p do circle p 8 (paper.fade 0.8)
+    fx.dust.spray fun p => [dustAt p]
     let budged := b.bodies.foldRef #[] fun all r body => match stuck.get r, body.heaviness with
       | some age, some (pos, weight) => all.push (age, pos, weight)
       | _, _ => all
     for (age, pos, weight) in budged do posed (popUp.during age .slowDown) pos do
       box (pos + ⟨0, -48⟩) ⟨78, 28⟩ (paper.fade 0.9) 14
       text s!"重さ {weight}" (pos + ⟨0, -48⟩) 19 ink
+    fx.wrecks.spray fun w => if eye.sees w.pos 160 then w.pieces else []
     for (w, age) in fx.wrecks do drawWreck w age
     for (s, age) in fx.rings do posed (ringOut.during age .slowDown) s.pos do circle s.pos s.reach paper 8
     for (s, age) in fx.blasts do

@@ -23,7 +23,7 @@ Lean 4で書く、自分用の2Dブラウザゲームエンジン。始め方と
 - 攻撃など、相手に影響を与えるものは `system … in strike` に、影響を受ける側に共通する規則は `Victim` と `withstand` に足す。書き方は[docs/step.md](docs/step.md)。
 - ゲーム内のUIは `Ui 操作` の値で書き、描画と判定を同じ値から作る。座標で判定しない。書き方は[docs/ui.md](docs/ui.md)。
 - 遊びの操作は、ゲームの `actions` に、キーの名前ではなく操作の内容で名前を付けて並べる。規則は `Input` ではなく `Action` を受け取る。書き方は[docs/actions.md](docs/actions.md)。
-- 見た目だけの動きは、経過から見え方を返す `Motion` か `Change` で書く。経過は演出(`Effects`)が持ち、`Battle` と規則には置かない。書き方は[docs/motion.md](docs/motion.md)。
+- 見た目だけの動きは、経過から見え方を返す `Motion` か `Change` で書く。経過は演出(`Effects`)が持ち、`Battle` と規則には置かない。煙や破片の粒は `Spray` で書き、粒ごとの状態を持たない。書き方は[docs/motion.md](docs/motion.md)。
 - ページを閉じても残すデータは、`World` の1つのフィールドにまとめ、`saves` で指定する。規則では、保存と読み込みを扱わない。書き方は[docs/save.md](docs/save.md)。
 - ゲーム世界の描画は `Draw.through camera do …` の中に書く。指した場所を世界の位置に直すカメラは規則の値だけから作り、遅れて追うだけのカメラは演出に置く。書き方は[docs/camera.md](docs/camera.md)。
 - マス目で表すマップは `TileMap` で書く。マスの種類ごとの性質と描き方は、`_` でまとめずに書く。書き方は[docs/chart.md](docs/chart.md)。

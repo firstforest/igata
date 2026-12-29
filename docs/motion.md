@@ -46,6 +46,33 @@ for (d, age) in fx.dying do drawDying eye d age
 
 戦いが止まっている間は、演出も止まる。
 
+## 粒を飛ばす
+
+煙や破片のようにたくさんの粒が飛ぶ演出は、`Trail` に出た場所を記録し、粒の飛び方を `Spray` で書く。粒は状態として保存せず、出た順番と経過から毎回同じ位置を計算する。実装例は `games/bunnage/Game/Look.lean` の `smokeOf` と `Wreck.pieces`。
+
+```lean
+def dustAt (p : Vec2) : Spray 22 :=
+  { origin := p, count := 8, size := ⟨5, 9⟩, reach := ⟨14, 34⟩, change := .grow 0.5 1.4 ++ .fade 0.8 0
+    look := fun g => circle g.pos g.size paper }
+
+fx.dust.spray fun p => [dustAt p]
+```
+
+`Spray` の長さは `Trail` の長さと同じでなければ、型エラーになる。`⟨最小, 最大⟩` で書く値は、粒ごとにその間でばらつく。
+
+| 書き方 | 内容 |
+|---|---|
+| `origin`、`apart` | 出る場所と、そこからのばらつき |
+| `count`、`size`、`reach` | 粒の数、大きさ、飛ぶ距離 |
+| `heading` | 飛ぶ向き。`.around` は全方向、`.toward 向き 広がり` はその向きの左右 |
+| `flight` | `.level` は地面に沿って進む。`.tossed 高さ 滞空` は見下ろし型のゲームで、跳ねて地面に落ちる。`.falling 初速 重力` は横から見たゲームで、落ち続ける |
+| `change` | 1粒の、出てから消えるまでの見え方 |
+| `shortest` | いちばん早く消える粒の寿命。省略すると、すべて同時に消える |
+| `turn` | 1ステップで回る角度 |
+| `look` | 1粒の描き方。`g.among 色 #[色, …]` で、粒ごとに色を選ぶ |
+
+動きながら出し続けるときは、`Effects.next` で数ステップおきに `Trail` へ足す。実装例は `games/bunnage/Game/Effects.lean` の `footfall`。
+
 ## ボタンが押せる条件
 
 - 動いているものは押せない。`Ui.posed` の中の `button` は、クリックできる範囲を持たない。

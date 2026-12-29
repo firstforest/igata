@@ -16,6 +16,20 @@ def Spree.next (spree : Option Spree) (fallen : Nat) : Option Spree :=
   | some s, 0 => s.left.pred?.map fun left => { s with left }
   | _, _ => some { count := (spree.map (·.count)).getD 0 + fallen, left := Spree.lasting }
 
+/-- 走る足 -/
+structure Footfall where
+  /-- 足元 -/
+  foot : Vec2
+  /-- 走る向き -/
+  way : Vec2
+
+def Battle.footfall (b : Battle) (stride : Vec2) : Array Footfall :=
+  if stride.len > 0.5 && b.clock % 5 = 0 then
+    let r := b.hero.level.radius
+    let side : Float := if b.clock % 10 = 0 then 1 else -1
+    #[{ foot := b.hero.pos + ⟨side * r * 0.45, r * 0.9⟩, way := stride.unit }]
+  else #[]
+
 /-- 演出 -/
 structure Effects where
   /-- 前の主人公の位置 -/
@@ -32,6 +46,8 @@ structure Effects where
   wrecks : Trail 26 Wreck := .empty
   /-- 土ぼこり -/
   dust : Trail 22 Vec2 := .empty
+  /-- 足の煙 -/
+  smoke : Trail 26 Footfall := .empty
   /-- 足踏みの輪 -/
   rings : Trail 20 Blast := .empty
   /-- 爆発の光 -/
@@ -71,6 +87,7 @@ def Effects.next (e : Effects) (after : @& Phase) (cues : @& Array Cue) : Effect
         pops := e.pops.next (strongest 6 (cues.flatMap Cue.blows))
         wrecks := e.wrecks.next (cues.flatMap Cue.wrecks)
         dust := e.dust.next (atMost := 24) (cues.flatMap Cue.dust)
+        smoke := e.smoke.next (b.footfall (b.hero.pos - e.stood))
         rings := e.rings.next (cues.flatMap Cue.rings)
         blasts := e.blasts.next (cues.flatMap Cue.blasts)
         swing := e.swing.next (cues.flatMap Cue.swing)
