@@ -68,7 +68,7 @@ export function serve(project, { port = 5180, onPainted, shot } = {}) {
         if (q.headers.origin && q.headers.origin !== `http://${q.headers.host}`) { r.writeHead(403); return r.end(); }
         const data = await body(q);
         if (url === '/shot') { reply({}); return shot?.done(data); }
-        if (url === '/thumbnail') { const file = thumbnailOf(project.game); fs.writeFileSync(file, data); return reply({ file: inRoot(file) }); }
+        if (url === '/thumbnail') { if (searchParams.get('game') !== project.game) return reply('ほかのゲームの画面です。ページを開き直します。', 'text/plain; charset=utf-8', 409); const file = thumbnailOf(project.game); fs.writeFileSync(file, data); return reply({ file: inRoot(file) }); }
         const j = JSON.parse(data);
         if (url === '/shot-failed') { reply({}); return shot?.fail(new Error(j.text)); }
         if (url === '/tuning') { fs.writeFileSync(tuningFile(project.game), JSON.stringify(j, null, 2) + '\n'); return reply({}); }
