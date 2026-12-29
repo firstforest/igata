@@ -3,7 +3,7 @@ import { Screen, W, H } from './gl.js';
 import { Speaker } from './audio.js';
 import { spokenInput } from './shape.js';
 import { Wardrobe } from './palette.js';
-import { film } from './film.js';
+import { film, SIZE } from './film.js';
 
 const $ = id => document.getElementById(id), canvas = $('canvas'), query = new URLSearchParams(location.search);
 const STEP = 1000 / 60, screen = new Screen(canvas), speaker = new Speaker();
@@ -138,6 +138,16 @@ $('keep').onclick = async () => { const r = await (await post('/replay', session
 $('open').onclick = () => $('file').click();
 $('file').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) try { open(JSON.parse(await f.text())); if (trouble.game.title === unopened) report([]); } catch (e) { report([{ text: String(e.message ?? e) }], unopened); } };
 const hand = (blob, name) => { const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); };
+function picture() {
+  const shapes = session.draw(), { width, height } = canvas; screen.resize(SIZE.width, SIZE.height); screen.draw(shapes);
+  const taken = new Promise((ok, no) => canvas.toBlob(b => b ? ok(b) : no(new Error('画像にできませんでした')))); screen.resize(width, height); screen.draw(shapes); return taken;
+}
+const picturing = use => async () => { if (session?.state && session.goal === undefined) try { const taken = await guard(picture); if (!taken) return; await use(taken); if (trouble.game.title === unpictured) report([]); } catch (e) { report([{ text: String(e.message ?? e) }], unpictured); } };
+$('picture').onclick = picturing(b => hand(b, `${game}-${session.tick}.png`));
+$('thumbnail').onclick = picturing(async b => {
+  const r = await fetch(`/thumbnail?game=${game}`, { method: 'POST', headers: { 'content-type': b.type }, body: b }); if (!r.ok) throw new Error(await r.text());
+  $('thumbnail').textContent = '保存しました'; $('thumbnail').title = (await r.json()).file; setTimeout(() => $('thumbnail').textContent = '一覧の画像にする', 1500);
+});
 let filming = null; const filmOf = (from, to, more) => film({ played: session, from, to, themes: screen.themes, tried: screen.tried, ...more });
 $('film').onclick = async () => {
   if (filming) return filming.abort();
@@ -148,6 +158,7 @@ $('film').onclick = async () => {
 };
 $('span').onchange = () => canvas.focus();
 const stopped = '実行中のエラー';
+const unpictured = '画像を保存できませんでした';
 const unfilmed = '動画を作れませんでした';
 const unsaved = '配色を保存できませんでした';
 const unopened = '記録を開けませんでした';
