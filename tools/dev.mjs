@@ -128,9 +128,9 @@ export async function dev({ game, port, log = console.log, onPainted } = {}) {
     if (tuningProblem) log(tuningProblem);
     const id = `t${++project.serial}`; web.waits.set(id, { t0, what: '調整値', times: {} }); web.send({ kind: 'tuning', id, tuning, tuningProblem });
   }
-  let toldPictures = JSON.stringify([project.state.pictures, project.pictureProblem]);
+  const shownPictures = () => JSON.stringify([project.state.pictures, project.state.pictureProblem]);
   function rehang(onDisk, t0) {
-    project.adoptPictures(onDisk); const { pictures, pictureProblem } = project.state, news = JSON.stringify([pictures, pictureProblem]); if (news === toldPictures) return; toldPictures = news;
+    const before = shownPictures(); project.adoptPictures(onDisk); if (shownPictures() === before) return; const { pictures, pictureProblem } = project.state;
     if (pictureProblem) log(pictureProblem);
     const id = `p${++project.serial}`; web.waits.set(id, { t0, what: '画像', times: {} }); web.send({ kind: 'pictures', id, pictures, pictureProblem });
   }
@@ -143,7 +143,8 @@ export async function dev({ game, port, log = console.log, onPainted } = {}) {
   const picturesMoved = () => { drawnAt ??= performance.now(); clearTimeout(halfDrawn); halfDrawn = setTimeout(lookAtPictures, 10, true); };
   function watchPictures() {
     inPictures?.close(); inPictures = null; picturesMoved(); if (!fs.existsSync(homeOfPictures(game))) return;
-    inPictures = fs.watch(homeOfPictures(game), picturesMoved); inPictures.on('error', () => { inPictures?.close(); inPictures = null; });
+    try { inPictures = fs.watch(homeOfPictures(game), picturesMoved); } catch (e) { if (e.code === 'ENOENT') return; throw e; }
+    inPictures.on('error', () => { inPictures?.close(); inPictures = null; });
   }
   fs.mkdirSync(homeOfPictures(game), { recursive: true }); watchPictures();
   const besideGame = fs.watch(inGame(game), (_, f) => { if (f === path.basename(homeOfPictures(game))) watchPictures(); });

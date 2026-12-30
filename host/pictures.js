@@ -27,7 +27,7 @@ export class Album {
     const listed = pictures.filter(p => p.url), tried = await Promise.allSettled(listed.map(p => this.#open(p)));
     const broken = listed.filter((_, i) => tried[i].status === 'rejected').map(p => `「${p.label}」の画像 ${p.name}.png を開けません。PNGで保存し直します`);
     this.#opened = new Map(listed.flatMap((p, i) => tried[i].status === 'fulfilled' ? [[p.url, tried[i].value]] : [])); if (!this.#opened.size) return { album: { sheets: [], frames: [] }, broken };
-    const { sheets, frameOf } = gather([...this.#opened.values()]);
-    return { album: { sheets, frames: pictures.map(p => this.#opened.has(p.url) ? frameOf(this.#opened.get(p.url)) : null) }, broken };
+    let gathered; try { gathered = gather([...this.#opened.values()]); } catch (e) { return { album: { sheets: [], frames: [] }, broken: [...broken, `画像を並べられません。枚数か大きさを減らします。${e.message}`] }; }
+    const { sheets, frameOf } = gathered; return { album: { sheets, frames: pictures.map(p => this.#opened.has(p.url) ? frameOf(this.#opened.get(p.url)) : null) }, broken };
   }
 }
