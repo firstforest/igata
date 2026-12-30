@@ -53,6 +53,7 @@ structure Part where
   knobs : Array Igata.Model.KnobInfo := #[]
   roles : Array Igata.Model.RoleInfo := #[]
   painted : Array Igata.Model.ThemeInfo := #[]
+  drawn : Array Igata.Model.PictureInfo := #[]
   offers : Array Nat := #[]
   aliases : Array (Name × Name) := #[]
   traits : String := ""
@@ -241,6 +242,7 @@ unsafe def elaborate (plan : Plan) (file : Name) (ictx : Parser.InputContext) (s
     knobs := (Igata.Model.knobs after.env).extract (Igata.Model.knobs before.env).size,
     roles := (Igata.Model.rolesOf after.env).extract (Igata.Model.rolesOf before.env).size,
     painted := (Igata.Model.themesOf after.env).extract (Igata.Model.themesOf before.env).size,
+    drawn := (Igata.Model.picturesOf after.env).extract (Igata.Model.picturesOf before.env).size,
     offers := offers plan before.env after.env, aliases := newAliases before.env after.env,
     traits := toString (repr ((Igata.Model.traits after.env).extract known)),
     joins := opened.map (fun x => (x.name, (x.gathers.map fun (takes, gives) => s!"{takes} {gives}").getD "")) ++ joined.map fun x => (x.goal, x.name.toString),
@@ -366,6 +368,8 @@ def paletteJson (roles : Array Igata.Model.RoleInfo) (painted : Array Igata.Mode
   ("roles", toJson (roles.map fun r => Json.mkObj [("name", r.name), ("label", r.label)])),
   ("themes", toJson (painted.map fun t => Json.mkObj [("name", t.name), ("label", t.label), ("colors", toJson t.colors)]))]
 
+def picturesJson (drawn : Array Igata.Model.PictureInfo) : Json := toJson (drawn.map fun p => Json.mkObj [("name", p.name), ("label", p.label), ("orShapes", p.orShapes)])
+
 def giftsJson (env : Environment) (rule : Igata.Model.SystemInfo) : IO Json := do
   let ctx : Core.Context := { fileName := "<model>", fileMap := default }
   let gifts ← try Prod.fst <$> ((Gives.giftsOf rule).run').toIO ctx { env } catch _ => pure Gives.unread
@@ -401,7 +405,7 @@ def modelJson (env : Environment) : IO Json := do
     let deeds ← t.actions.mapM fun a => return Json.mkObj [("name", a.name.toString), ("label", toJson (← label env (t.name ++ a.name)))]
     let fields ← fieldsOf env `Game (t.name ++ `Self ++ `mk) (some (t.name ++ `Self))
     return Json.mkObj [("name", t.name.toString), ("label", toJson (← label env t.name)), ("fields", toJson (fields.map fieldJson)), ("actions", toJson deeds)]
-  return Json.mkObj [("machines", toJson machines), ("types", toJson types), ("traits", toJson traits), ("stages", toJson stages), ("flows", toJson flows), ("actions", ← actionsJson env), ("knobs", knobsJson (Igata.Model.knobs env)), ("palette", paletteJson (Igata.Model.rolesOf env) (Igata.Model.themesOf env))]
+  return Json.mkObj [("machines", toJson machines), ("types", toJson types), ("traits", toJson traits), ("stages", toJson stages), ("flows", toJson flows), ("actions", ← actionsJson env), ("knobs", knobsJson (Igata.Model.knobs env)), ("palette", paletteJson (Igata.Model.rolesOf env) (Igata.Model.themesOf env)), ("pictures", picturesJson (Igata.Model.picturesOf env))]
 
 def contract : List (Name × String) := [
   (`Game.init, "UInt32 → Game.World"),
@@ -1063,7 +1067,9 @@ def modelMistakes (st : State) (env : Environment) (parts : Array Part) : Array 
       { linesBelowStart := 0, column := 0, severity := "error", text := s!"`{u}` のある `{f}` を読み込んでいません。`import {f}` を足します。" : Note }
     let unlisted := if !p.roles.isEmpty || !p.uses.contains `Igata.Color.ofRole then #[] else
       #[{ linesBelowStart := 0, column := 0, severity := "error", text := "色をじかに作っています。`palette` の色を使います。" : Note }]
-    let all := unimported ++ unlisted ++ nameless ++ dependent ++ astray ++ unused ++ unassembled
+    let unnamed := if !p.drawn.isEmpty || !p.uses.any (fun u => u == `Igata.Picture.ofPlace || u == `Igata.PictureOrShapes.ofPlace) then #[] else
+      #[{ linesBelowStart := 0, column := 0, severity := "error", text := "画像を番号で選んでいます。`pictures` の名前を使います。" : Note }]
+    let all := unimported ++ unlisted ++ unnamed ++ nameless ++ dependent ++ astray ++ unused ++ unassembled
     if all.isEmpty then none else some { p with notes := all }
 
 unsafe def finish (st : State) (fs : Files) (out : System.FilePath) (work : Work) (t0 : Nat) : IO (State × Json) := do
@@ -1081,7 +1087,7 @@ unsafe def finish (st : State) (fs : Files) (out : System.FilePath) (work : Work
   if !mistaken.isEmpty then return (st, failure (← notesOf fs mistaken))
   let settled := st.exact == size
   if settled || st.model.isNull then st := { st with model := ← modelJson env }
-  else st := { st with model := (st.model.setObjVal! "knobs" (knobsJson (parts.flatMap (·.knobs)))).setObjVal! "palette" (paletteJson (parts.flatMap (·.roles)) (parts.flatMap (·.painted))) }
+  else st := { st with model := ((st.model.setObjVal! "knobs" (knobsJson (parts.flatMap (·.knobs)))).setObjVal! "palette" (paletteJson (parts.flatMap (·.roles)) (parts.flatMap (·.painted)))).setObjVal! "pictures" (picturesJson (parts.flatMap (·.drawn))) }
   let mut changed := #[]
   for f in st.files do
     if st.written.contains f && !st.unwritten.contains f then continue

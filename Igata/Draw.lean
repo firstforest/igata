@@ -48,6 +48,17 @@ instance : Append Motion := ⟨fun a b => { seen := fun age => a.seen age ++ b.s
 def pose (m : Motion) (age : Nat) : Pose := m.seen age
 end Motion
 
+inductive Side | left | right
+def Side.along (x : Float) : Side := if x < 0 then .left else .right
+
+structure Stand where
+  foot : Vec2
+  height : Float
+  facing : Side := .right
+  stretch : Float := 1
+  turn : Float := 0
+  flash : Option Color := none
+
 abbrev Draw := StateM FloatArray
 
 namespace Draw
@@ -81,11 +92,12 @@ private def repose (pose : Pose) (pivot : Vec2) (stop i : Nat) (b : FloatArray) 
     let kind := b.get! i
     let glyphs := if kind == 2 then paddedTo10 (b.get! (i + 4)).toUInt32.toNat else 0
     let next := i + 10 + glyphs
-    if kind ≥ 3 then repose pose pivot stop next b else
+    let isPicture := kind == 8
+    if kind ≥ 3 && !isPicture then repose pose pivot stop next b else
       let scaled (b : FloatArray) (k : Nat) : FloatArray := b.set! (i + k) (b.get! (i + k) * pose.scale)
       let p := pose.apply pivot ⟨b.get! (i + 1), b.get! (i + 2)⟩
       let b := scaled ((b.set! (i + 1) p.x).set! (i + 2) p.y) 3
-      let b := if kind == 2 then b else scaled (scaled b 4) 7
+      let b := if kind == 2 || isPicture then b else scaled (scaled b 4) 7
       let b := if kind == 0 then scaled b 6 else b
       repose pose pivot stop next (b.set! (i + 9) (min 1 (b.get! (i + 9) * pose.alpha)))
   else b
@@ -104,6 +116,30 @@ def text (s : String) (p : Vec2) (size : Float) (c : Color) (align : Align := .c
   modify fun b => s.foldl (fun b ch => b.push ch.val.toFloat) b
   modify fun b => (paddedTo10 n - n).fold (fun _ _ b => b.push 0) b
 
+private def pictured (place : Nat) (s : Stand) (instead : Draw Unit) : Draw Unit := do
+  let height := s.height * s.stretch
+  if height > 0 then
+    let center := s.foot - ⟨0, height / 2⟩
+    let across := (match s.facing with | .left => -1 | .right => 1) / (s.stretch * s.stretch)
+    let start := (← get).size
+    let (role, alpha) := match s.flash with | some c => (c.role, c.alpha) | none => (-1, 1)
+    cell 8 center.x center.y height across s.turn place.toFloat 0 role alpha
+    instead
+    modify fun b => b.set! (start + 7) (b.size - start - 10).toFloat
+
 def renderIn [Themed α] (theme : α) (d : Draw Unit) : FloatArray := ((do wear (Themed.place theme); d : Draw Unit) (.emptyWithCapacity 4096)).2
 end Draw
+
+structure Picture where
+  private mk ::
+  private place : Nat
+
+structure PictureOrShapes where
+  private mk ::
+  private place : Nat
+
+def Picture.ofPlace (place : Nat) : Picture := ⟨place⟩
+def PictureOrShapes.ofPlace (place : Nat) : PictureOrShapes := ⟨place⟩
+def Picture.draw (p : Picture) (s : Stand) : Draw Unit := Draw.pictured p.place s (pure ())
+def PictureOrShapes.draw (p : PictureOrShapes) (s : Stand) (shapes : Draw Unit) : Draw Unit := Draw.pictured p.place s shapes
 end Igata

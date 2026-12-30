@@ -52,12 +52,12 @@ async function addSound(reel, heard, signal) {
   for (let i = 0; i < all.length; i += RATE) { signal.throwIfAborted(); const data = all.slice(i, i + RATE); await reel.add(new AudioData({ format: 'f32-planar', sampleRate: RATE, numberOfFrames: data.length, numberOfChannels: 1, timestamp: Math.round(i * 1e6 / RATE), data })); }
 }
 
-export async function film({ played, from, to, themes, tried, signal = new AbortController().signal, onProgress = () => { } }) {
+export async function film({ played, from, to, themes, tried, album, signal = new AbortController().signal, onProgress = () => { } }) {
   const encore = new Encore(played, from, to); let screen, pictures, sounds;
   try {
     const encoding = await encodings();
     while (encore.tick < from) { signal.throwIfAborted(); encore.step(); await breath(); }
-    screen = Object.assign(new Screen(document.createElement('canvas')), { themes, tried }); screen.resize(SIZE.width, SIZE.height);
+    screen = Object.assign(new Screen(document.createElement('canvas')), { themes, tried, album }); screen.resize(SIZE.width, SIZE.height);
     pictures = new Reel(VideoEncoder, encoding.picture); sounds = new Reel(AudioEncoder, encoding.sound);
     await addSound(sounds, await perform(encore, screen, pictures, to - from, { signal, onProgress }), signal);
     const [picture, sound] = await Promise.all([pictures.finish(), sounds.finish()]); signal.throwIfAborted();

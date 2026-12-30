@@ -24,6 +24,7 @@ Lean 4で書く、自分用の2Dブラウザゲームエンジン。始め方と
 - ゲーム内のUIは `Ui 操作` の値で書き、描画と判定を同じ値から作る。座標で判定しない。書き方は[docs/ui.md](docs/ui.md)。
 - 遊びの操作は、ゲームの `actions` に、キーの名前ではなく操作の内容で名前を付けて並べる。規則は `Input` ではなく `Action` を受け取る。書き方は[docs/actions.md](docs/actions.md)。
 - 見た目だけの動きは、経過から見え方を返す `Motion` か `Change` で書く。経過は演出(`Effects`)が持ち、`Battle` と規則には置かない。煙や破片の粒は `Spray` で書き、粒ごとの状態を持たない。書き方は[docs/motion.md](docs/motion.md)。
+- 絵は、図形で描いても画像でも `Draw` にする。画像を使う絵は `pictures` に並べ、図形で代わりに描けるものには `or shapes` を付ける。画像の大きさを規則に使わない。書き方は[docs/picture.md](docs/picture.md)。
 - ページを閉じても残すデータは、`World` の1つのフィールドにまとめ、`saves` で指定する。規則では、保存と読み込みを扱わない。書き方は[docs/save.md](docs/save.md)。
 - ゲーム世界の描画は `Draw.through camera do …` の中に書く。指した場所を世界の位置に直すカメラは規則の値だけから作り、遅れて追うだけのカメラは演出に置く。書き方は[docs/camera.md](docs/camera.md)。
 - マス目で表すマップは `TileMap` で書く。マスの種類ごとの性質と描き方は、`_` でまとめずに書く。書き方は[docs/chart.md](docs/chart.md)。

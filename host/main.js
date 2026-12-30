@@ -3,6 +3,7 @@ import { Screen, W, H } from './gl.js';
 import { Speaker } from './audio.js';
 import { spokenInput } from './shape.js';
 import { Wardrobe } from './palette.js';
+import { Album } from './pictures.js';
 import { film, SIZE } from './film.js';
 
 const $ = id => document.getElementById(id), canvas = $('canvas'), query = new URLSearchParams(location.search);
@@ -148,7 +149,7 @@ $('thumbnail').onclick = picturing(async b => {
   const r = await fetch(`/thumbnail?game=${game}`, { method: 'POST', headers: { 'content-type': b.type }, body: b }); if (!r.ok) throw new Error(await r.text());
   $('thumbnail').textContent = '保存しました'; $('thumbnail').title = (await r.json()).file; setTimeout(() => $('thumbnail').textContent = '一覧の画像にする', 1500);
 });
-let filming = null; const filmOf = (from, to, more) => film({ played: session, from, to, themes: screen.themes, tried: screen.tried, ...more });
+let filming = null; const filmOf = (from, to, more) => film({ played: session, from, to, themes: screen.themes, tried: screen.tried, album: screen.album, ...more });
 $('film').onclick = async () => {
   if (filming) return filming.abort();
   if (session.goal !== undefined) return; const to = session.tick, seconds = +$('span').value, from = seconds ? Math.max(0, to - seconds * 60) : 0; if (from === to) return;
@@ -185,7 +186,7 @@ const shelf = {
 };
 function advance() { const input = nextInput(), before = input && session.toSave(); session.step(input); if (input) shelf.replace(before); }
 
-const trouble = { game: { notes: [] }, tuning: { notes: [] }, shelf: { notes: [] } };
+const trouble = { game: { notes: [] }, tuning: { notes: [] }, shelf: { notes: [] }, pictures: { notes: [] } };
 function report(notes, title = '直前のコードのまま動いています') {
   trouble.game = { title, notes }; showTrouble();
 }
@@ -204,6 +205,21 @@ function showTrouble() {
 const painted = () => new Promise(ok => requestAnimationFrame(() => { const c = new MessageChannel(); c.port1.onmessage = ok; c.port2.postMessage(0); }));
 const bytes = async url => { const r = await fetch(url); if (!r.ok) throw new Error(`${url} を読めません`); return r.arrayBuffer(); };
 const dropOutOfRange = () => { for (const k of knobs) if (!withinRange(k, changed[k.name])) delete changed[k.name]; };
+const album = new Album(bytes); let hung;
+async function readyToHang({ pictures, pictureProblem }) {
+  const news = JSON.stringify([pictures, pictureProblem]); if (news === hung) return () => { };
+  const tell = more => tellPictures(pictures, [pictureProblem, ...more].filter(Boolean).join('\n'));
+  try { const { album: gathered, broken } = await album.gather(pictures); return () => { hung = broken.length ? undefined : news; screen.album = gathered; tell(broken); }; }
+  catch (e) { return () => { hung = undefined; tell([e.message]); }; }
+}
+const hang = async m => { const show = await readyToHang(m); show(); };
+function tellPictures(pictures, problem) {
+  trouble.pictures = { title: '画像を直すまで、使える絵だけで動きます', notes: problem ? [{ text: problem }] : [] }; showTrouble(); showPictures(pictures);
+}
+function showPictures(pictures) {
+  $('drawn').hidden = !pictures.length;
+  $('pictures').replaceChildren(...pictures.flatMap(p => [['dt', p.label], ['dd', `${p.name}.png${p.url ? '' : '(まだ無い)'}`]].map(([tag, words]) => Object.assign(document.createElement(tag), { textContent: words }))));
+}
 let shown, edition, heard;
 const tuningText = m => JSON.stringify([m.tuning, m.tuningProblem]);
 function adoptTuning(m) {
@@ -215,7 +231,8 @@ async function update(m) {
   knobs = m.knobs; if (!session.values || tuningSolved) changed = { ...m.tuning }; dropOutOfRange();
   const at = session.log.length ? session.tick : 0, isFirst = !session.state;
   const interrupted = m.edition !== edition && filming; if (interrupted) interrupted.abort();
-  const kept = await session.load(m.code, bytes, m.fingerprint, tuningValues(knobs, changed));
+  const showNewPictures = await readyToHang(m);
+  const kept = await session.load(m.code, bytes, m.fingerprint, tuningValues(knobs, changed)); showNewPictures();
   crashed = false; if (m.edition !== edition || ![stopped, unfilmed].includes(trouble.game.title)) report([]); if (interrupted) report([{ text: '途中で、コードが変わりました' }], unfilmed); reportTuning(m.tuningProblem); wardrobe.adopt(m.palette); showKnobs(); showActions();
   if (isFirst) shelf.startFrom(session.seed);
   if (kept) guard(() => speaker.follow(session.music(), { rewritten: true }));
@@ -247,10 +264,11 @@ async function start() {
     const es = new EventSource('/events');
     es.onmessage = e => { const m = JSON.parse(e.data); if (m.game && m.game !== game) return location.reload(); inOrder(async () => {
       if (m.kind === 'errors') return report(m.notes);
+      if (m.kind === 'pictures') { await hang(m); guard(paint); await painted(); return post('/painted', { id: m.id, kept: true }); }
       if (m.kind === 'tuning') {
         adoptTuning(m); await painted(); return post('/painted', { id: m.id, kept: true });
       }
-      const news = m.code && m.id !== shown, kept = news && await update(m); if (tuningText(m) !== heard) adoptTuning(m); if (m.quiet) return m.notes.length ? report(m.notes) : undefined;
+      const news = m.code && m.id !== shown, kept = news && await update(m); if (!news && m.pictures) { await hang(m); guard(paint); } if (tuningText(m) !== heard) adoptTuning(m); if (m.quiet) return m.notes.length ? report(m.notes) : undefined;
       const r = await (await post('/painted', { id: m.id, kept })).json(); info.reload = `${(r.total / 1000).toFixed(2)}秒${kept ? '' : '(最初から再生)'}`;
     }); };
   }

@@ -6,6 +6,7 @@ import { inGame, inRoot, thumbnailOf } from './games.mjs';
 import { modelMarkdown } from './model.mjs';
 import { forkPoint, modelAt, nameOfCommit } from './before.mjs';
 import { addTheme, recolor } from './palette.mjs';
+import { homeOfPictures, matchPictures, picturesOnDisk } from './pictures.mjs';
 import { withinRange } from '../host/core.js';
 
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.wasm': 'application/wasm' };
@@ -18,20 +19,24 @@ function readTuning(game) {
 }
 
 export class Project {
-  state = { code: null, notes: [] }; serial = 0; #recent = []; #born = Date.now().toString(36); wasm = new Map(); tuning = {}; #unreadable;
+  state = { code: null, notes: [] }; serial = 0; #recent = []; #born = Date.now().toString(36); wasm = new Map(); tuning = {}; #unreadable; #onDisk = []; #replaced = [];
   constructor(game, { extra, settlesLater } = {}) { this.game = game; this.extra = extra; this.settlesLater = settlesLater; }
-  async start(log, level) { this.adoptTuning(readTuning(this.game)); await buildEngine(log); this.compiler = new Compiler(inGame(this.game), this); try { await this.compiler.start(); return await this.refresh(level); } catch (e) { this.compiler.stop(); throw e; } }
+  async start(log, level) { this.adoptTuning(readTuning(this.game)); this.adoptPictures(picturesOnDisk(this.game)); await buildEngine(log); this.compiler = new Compiler(inGame(this.game), this); try { await this.compiler.start(); return await this.refresh(level); } catch (e) { this.compiler.stop(); throw e; } }
   adoptTuning({ tuning = this.tuning, unreadable }) { this.tuning = tuning; this.#unreadable = unreadable; Object.assign(this.state, this.#tuned()); }
   get tuningProblem() {
     const out = this.model?.knobs.filter(k => k.name in this.tuning && !withinRange(k, this.tuning[k.name])).map(k => `「${k.label}」は ${k.lo} から ${k.hi} まで`);
     return this.#unreadable ?? (out?.length ? `${inRoot(tuningFile(this.game))} の値が範囲の外です。${out.join('、')}` : undefined);
   }
+  adoptPictures(onDisk) { this.#replaced = this.#onDisk; this.#onDisk = onDisk; Object.assign(this.state, this.#pictured()); }
+  #pictured() { return matchPictures(this.game, this.model?.pictures ?? [], this.#onDisk); }
+  get pictureProblem() { return this.#pictured().pictureProblem; }
+  readPicture = url => [...this.#onDisk, ...this.#replaced].find(p => p.url === url)?.bytes;
   #tuned() { return { tuning: this.tuning, tuningProblem: this.tuningProblem }; }
   #publish(r, { sameCode, ...more }) {
     const id = `${this.#born}-${++this.serial}`, bytes = r.wasm ?? r.patch, url = `/game/${id}.wasm`, { code } = this.state; if (bytes) this.wasm.set(url, bytes);
     const now = r.wasm ? { whole: url, patches: [] } : bytes ? { ...code, patches: [...code.patches, url] } : code;
     this.#recent = [...this.#recent, now].slice(-4); const wanted = new Set(this.#recent.flatMap(c => [c.whole, ...c.patches])); for (const u of this.wasm.keys()) if (!wanted.has(u)) this.wasm.delete(u);
-    return this.state = { kind: 'code', id, edition: sameCode ? this.state.edition : id, code: now, fingerprint: r.fingerprint, knobs: r.model.knobs, palette: r.model.palette, notes: [], ...this.#tuned(), ...more };
+    return this.state = { kind: 'code', id, edition: sameCode ? this.state.edition : id, code: now, fingerprint: r.fingerprint, knobs: r.model.knobs, palette: r.model.palette, notes: [], ...this.#tuned(), ...this.#pictured(), ...more };
   }
   async refresh(level) {
     const r = level === 'none' ? await this.compiler.check() : await this.compiler.build(level);
@@ -86,6 +91,7 @@ export function serve(project, { port = 5180, onPainted, shot } = {}) {
       if (url === '/shot-input') return reply(shot?.input ?? {});
       if (url === '/runtime.wasm') return reply(fs.readFileSync(path.join(root, 'runtime/rt.wasm')), types['.wasm']);
       if (project.wasm.has(url)) return reply(project.wasm.get(url), types['.wasm']);
+      const picture = project.readPicture(url); if (picture) return reply(picture, 'image/png');
       const file = path.join(root, 'host', path.normalize(url === '/' ? 'index.html' : url));
       if (file.startsWith(path.join(root, 'host') + path.sep) && fs.existsSync(file)) return reply(fs.readFileSync(file), types[path.extname(file)] ?? 'application/octet-stream');
       r.writeHead(404); r.end();
@@ -102,7 +108,7 @@ export async function dev({ game, port, log = console.log, onPainted } = {}) {
   if (!first.ok) log('型エラーがあります\n' + list(project.state.notes));
   const web = await serve(project, { port, onPainted: p => { log(`反映 ${(p.total / 1000).toFixed(2)}秒  ${p.what}${p.kept ? '' : '  (状態の型が変わったので、最初から再生)'}`); onPainted?.(p); } });
   let since = 0, busy = false, again = false;
-  let told = JSON.stringify([project.tuning, project.tuningProblem]); if (project.tuningProblem) log(project.tuningProblem);
+  let told = JSON.stringify([project.tuning, project.tuningProblem]); for (const problem of [project.tuningProblem, project.pictureProblem]) if (problem) log(problem);
   const settle = () => project.settle().then(q => q && web.send(q)), report = e => log(String(e.message ?? e));
   const finish = r => { if (r.ok) project.refine().then(q => { if (q) web.send(q); return settle(); }).catch(report); else if (r.doubtful) settle().catch(report); };
   async function work() {
@@ -122,6 +128,18 @@ export async function dev({ game, port, log = console.log, onPainted } = {}) {
     if (tuningProblem) log(tuningProblem);
     const id = `t${++project.serial}`; web.waits.set(id, { t0, what: '調整値', times: {} }); web.send({ kind: 'tuning', id, tuning, tuningProblem });
   }
+  let toldPictures = JSON.stringify([project.state.pictures, project.pictureProblem]);
+  function rehang(onDisk, t0) {
+    project.adoptPictures(onDisk); const { pictures, pictureProblem } = project.state, news = JSON.stringify([pictures, pictureProblem]); if (news === toldPictures) return; toldPictures = news;
+    if (pictureProblem) log(pictureProblem);
+    const id = `p${++project.serial}`; web.waits.set(id, { t0, what: '画像', times: {} }); web.send({ kind: 'pictures', id, pictures, pictureProblem });
+  }
+  let halfDrawn, drawnAt = null; fs.mkdirSync(homeOfPictures(game), { recursive: true });
+  const pictureWatcher = fs.watch(homeOfPictures(game), () => {
+    drawnAt ??= performance.now(); clearTimeout(halfDrawn);
+    const look = patient => { try { const onDisk = picturesOnDisk(game); if (patient && onDisk.some(p => !p.whole)) halfDrawn = setTimeout(look, 200, false); else { rehang(onDisk, drawnAt); drawnAt = null; } } catch (e) { if (patient) halfDrawn = setTimeout(look, 200, false); else { drawnAt = null; log(String(e.message ?? e)); } } };
+    halfDrawn = setTimeout(look, 10, true);
+  });
   let timer, halfSaved;
   const watcher = fs.watch(code(game), (_, f) => {
     if (f === 'tuning.json') {
@@ -133,5 +151,5 @@ export async function dev({ game, port, log = console.log, onPainted } = {}) {
   });
   retune(readTuning(game), performance.now()); finish(first); since = performance.now(); work();
   log(`\n  http://localhost:${web.port}\n\n${inRoot(code(game))}/ のファイルを保存すると、すぐ画面に反映されます。止めるには Ctrl+C。`);
-  return { ...web, project, stop() { clearTimeout(halfSaved); watcher.close(); web.close(); project.compiler.stop(); } };
+  return { ...web, project, stop() { clearTimeout(halfSaved); clearTimeout(halfDrawn); watcher.close(); pictureWatcher.close(); web.close(); project.compiler.stop(); } };
 }

@@ -7,7 +7,7 @@ uniform vec2 size; uniform float unit;
 out vec2 p; out vec2 st; flat out vec4 vbox; flat out vec4 vform; flat out vec4 vcolor;
 void main() {
   vec2 c = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.0 - 1.0;
-  float pad = form.w == 2.0 ? 0.0 : 1.5 * unit;
+  float pad = form.w >= 2.0 ? 0.0 : 1.5 * unit;
   vec2 q = c * (box.zw + pad); p = q; st = mix(uv.xy, uv.zw, c * 0.5 + 0.5);
   float s = sin(form.x), k = cos(form.x);
   vec2 at = box.xy + vec2(q.x * k - q.y * s, q.x * s + q.y * k);
@@ -17,8 +17,9 @@ void main() {
 const fragment = `#version 300 es
 precision highp float;
 in vec2 p; in vec2 st; flat in vec4 vbox; flat in vec4 vform; flat in vec4 vcolor;
-uniform sampler2D glyphs; uniform float unit; out vec4 o;
+uniform sampler2D glyphs; uniform sampler2D pictures; uniform float unit; out vec4 o;
 void main() {
+  if (vform.w == 8.0) { vec4 c = texture(pictures, st); o = (vform.y > 0.0 ? vec4(vcolor.rgb * c.a, c.a) : c) * vcolor.a; return; }
   float a;
   if (vform.w == 2.0) a = texture(glyphs, st).a;
   else {
@@ -60,6 +61,20 @@ class Glyphs {
   }
 }
 
+class Sheet {
+  constructor(gl) { this.gl = gl; this.tex = gl.createTexture(); this.show({ sheet: null, frames: [] }); }
+  show(album) { this.album = album; this.dirty = !!album.sheet; }
+  upload() {
+    const { gl } = this; gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.tex);
+    if (this.dirty) {
+      this.dirty = false; gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, this.album.sheet); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, 4); gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    }
+    gl.activeTexture(gl.TEXTURE0);
+  }
+}
+
 export class Screen {
   constructor(canvas) {
     this.canvas = canvas; const gl = this.gl = canvas.getContext('webgl2', { antialias: false, alpha: false, preserveDrawingBuffer: true });
@@ -67,13 +82,15 @@ export class Screen {
     const p = this.program = gl.createProgram();
     for (const [t, s] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]]) { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(h)); gl.attachShader(p, h); }
     gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
-    gl.useProgram(p); this.size = gl.getUniformLocation(p, 'size'); this.unit = gl.getUniformLocation(p, 'unit');
+    gl.useProgram(p); this.size = gl.getUniformLocation(p, 'size'); this.unit = gl.getUniformLocation(p, 'unit'); gl.uniform1i(gl.getUniformLocation(p, 'pictures'), 1);
     this.buffer = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
     for (let i = 0; i < 4; i++) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 4, gl.FLOAT, false, STRIDE * 4, i * 16); gl.vertexAttribDivisor(i, 1); }
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    this.glyphs = new Glyphs(gl); this.data = new Float32Array(STRIDE * 4096); this.pressAreas = [];
+    this.glyphs = new Glyphs(gl); this.sheet = new Sheet(gl); this.data = new Float32Array(STRIDE * 4096); this.pressAreas = [];
     this.themes = []; this.worn = 0; this.tried = null;
   }
+  get album() { return this.sheet.album; }
+  set album(album) { this.sheet.show(album); }
   overPressArea(p) { return this.pressAreas.some(s => Math.abs(p.x - s.x) < s.w && Math.abs(p.y - s.y) < s.h); }
   resize(w, h) { if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; } }
 
@@ -89,6 +106,11 @@ export class Screen {
       if (kind === 4) { clear = [(rgb >>> 16) / 255, (rgb >>> 8 & 255) / 255, (rgb & 255) / 255]; o = 0; continue; }
       if (kind === 5) { this.pressAreas.push({ x: b[i + 1], y: b[i + 2], w: b[i + 3], h: b[i + 4] }); continue; }
       const x = (b[i + 1] - cx) * zoom + W / 2, y = (b[i + 2] - cy) * zoom + H / 2, r = (rgb >>> 16) / 255, g = (rgb >>> 8 & 255) / 255, bl = (rgb & 255) / 255, a = b[i + 9];
+      if (kind === 8) {
+        const frame = this.album.frames[b[i + 6]]; if (!frame) continue;
+        const h = b[i + 3] * zoom / 2, across = b[i + 4], w = h * frame.aspect * Math.abs(across), [left, right] = across < 0 ? [frame.u1, frame.u0] : [frame.u0, frame.u1];
+        room(1); d.set([x, y, w, h, b[i + 5], b[i + 8] < 0 ? 0 : 1, 0, kind, r, g, bl, a, left, frame.v0, right, frame.v1], o); o += STRIDE; i += b[i + 7]; continue;
+      }
       if (kind === 2) {
         const size = b[i + 3] * zoom, n = b[i + 4], list = []; let w = 0;
         for (let k = 0; k < n; k++) { const q = this.glyphs.get(b[i + CELL + k], size * scale); list.push(q); w += q.w; }
@@ -104,7 +126,7 @@ export class Screen {
       d[o + 8] = r; d[o + 9] = g; d[o + 10] = bl; d[o + 11] = a; o += STRIDE;
     }
     gl.viewport(0, 0, this.canvas.width, this.canvas.height); gl.clearColor(...clear, 1); gl.clear(gl.COLOR_BUFFER_BIT);
-    this.glyphs.upload(); gl.uniform2f(this.size, W, H); gl.uniform1f(this.unit, 1 / scale);
+    this.sheet.upload(); this.glyphs.upload(); gl.uniform2f(this.size, W, H); gl.uniform1f(this.unit, 1 / scale);
     gl.bufferData(gl.ARRAY_BUFFER, d.subarray(0, o), gl.STREAM_DRAW); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, o / STRIDE);
     this.shapes = o / STRIDE;
   }
