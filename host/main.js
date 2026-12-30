@@ -63,9 +63,10 @@ function read() {
 }
 const nextInput = () => { if (session.live) return read(); forgetTaps(); return null; };
 
+let galleryWears = 0;
 const arrivalWaiters = [];
 const arrived = () => arrivalWaiters.splice(0).forEach(f => f());
-const paint = () => { const t = performance.now(); screen.draw(session.draw()); info.draw = performance.now() - t; wardrobe.follow(); };
+const paint = () => { const t = performance.now(); screen.draw(session.draw()); info.draw = performance.now() - t; const worn = screen.worn; wardrobe.follow(); if (worn !== galleryWears) { galleryWears = worn; setTimeout(showGallery); } };
 function guard(f) {
   try { return f(); } catch (e) {
     crashed = true; pause(true); session.recover(); report([{ text: `計算が止まりました。最後の控えに戻して止めています。\n${e.message}` }], stopped); $('busy').hidden = true; arrived(); return false;
@@ -188,7 +189,7 @@ const shelf = {
 };
 function advance() { const input = nextInput(), before = input && session.toSave(); session.step(input); if (input) shelf.replace(before); }
 
-const trouble = { game: { notes: [] }, tuning: { notes: [] }, shelf: { notes: [] }, pictures: { notes: [] } };
+const trouble = { game: { notes: [] }, tuning: { notes: [] }, shelf: { notes: [] }, pictures: { notes: [] }, drop: { notes: [] } };
 function report(notes, title = '直前のコードのまま動いています') {
   trouble.game = { title, notes }; showTrouble();
 }
@@ -218,7 +219,7 @@ function tellPictures(pictures, problem) {
   trouble.pictures = { title: '画像を直すまで、使える絵だけで動きます', notes: problem ? [{ text: problem }] : [] }; showTrouble(); listed = pictures;
 }
 const gallery = new Gallery({
-  box: $('drawn'), save: hand, report: problem => report(problem ? [{ text: problem }] : [], undropped),
+  box: $('drawn'), save: hand, report(problem) { trouble.drop = { title: undropped, notes: problem ? [{ text: problem }] : [] }; showTrouble(); },
   async change(url, name, body) { const r = await (await fetch(`${url}?${new URLSearchParams({ game, name })}`, { method: 'POST', body })).json(); if (r.error) throw new Error(r.error); },
 });
 let listed = [], samples = [];

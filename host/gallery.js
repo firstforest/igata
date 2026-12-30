@@ -5,9 +5,11 @@ const THUMB = 112, TEMPLATE = 1024, FINEST = 16;
 const make = (tag, props = {}, ...inner) => { const e = Object.assign(document.createElement(tag), props); e.append(...inner); return e; };
 const pngOf = canvas => new Promise((ok, no) => canvas.toBlob(b => b ? ok(b) : no(new Error('画像にできませんでした')), 'image/png'));
 
+const SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+const isPng = async file => { const head = new Uint8Array(await file.slice(0, SIGNATURE.length).arrayBuffer()); return SIGNATURE.every((v, i) => head[i] === v); };
 async function asPng(file) {
   let image; try { image = await createImageBitmap(file); } catch { throw new Error(`${file.name} を、画像として開けません`); }
-  const shrink = Math.min(1, LONGEST_SIDE / Math.max(image.width, image.height)); if (file.type === 'image/png' && shrink === 1) return file;
+  const shrink = Math.min(1, LONGEST_SIDE / Math.max(image.width, image.height)); if (shrink === 1 && await isPng(file)) return file;
   const canvas = make('canvas', { width: Math.max(1, Math.round(image.width * shrink)), height: Math.max(1, Math.round(image.height * shrink)) }), c = canvas.getContext('2d');
   c.imageSmoothingQuality = 'high'; c.drawImage(image, 0, 0, canvas.width, canvas.height); return pngOf(canvas);
 }
@@ -32,9 +34,9 @@ export class Gallery {
   }
 
   show(pictures, samples, ink) {
-    const news = JSON.stringify([pictures, samples.map(s => s && [...s.shapes]), ink]); if (news === this.#shown) return; this.#shown = news;
-    this.box.hidden = !pictures.length; if (!pictures.length) return; this.#easel ??= new Easel();
-    this.box.replaceChildren(make('h2', { textContent: '絵' }), make('p', { className: 'hint', textContent: '変えたい絵に、画像をドロップします。' }), make('div', { className: 'pictures' }, ...pictures.map((p, i) => this.#card(p, samples[i], ink))));
+    const news = JSON.stringify([pictures, samples.map(s => s && [...s.shapes]), ink]); if (news === this.#shown) return;
+    this.box.hidden = !pictures.length; if (!pictures.length) { this.#shown = news; return; } this.#easel ??= new Easel();
+    this.box.replaceChildren(make('h2', { textContent: '絵' }), make('p', { className: 'hint', textContent: '変えたい絵に、画像をドロップします。' }), make('div', { className: 'pictures' }, ...pictures.map((p, i) => this.#card(p, samples[i], ink)))); this.#shown = news;
   }
 
   #card(picture, sample, ink) {

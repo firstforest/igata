@@ -47,6 +47,7 @@ function edges(cells, i) {
 }
 export function boxOf(cells) {
   const points = []; for (let i = 0; i < cells.length; i += CELL) { points.push(...edges(cells, i)); if (cells[i] === TEXT) i += Math.ceil(cells[i + 4] / CELL) * CELL; }
-  if (!points.length) return null; const xs = points.map(p => p[0]), ys = points.map(p => p[1]), slack = 1e-3;
-  return { left: Math.floor(Math.min(...xs) + slack), top: Math.floor(Math.min(...ys) + slack), right: Math.ceil(Math.max(...xs) - slack), bottom: Math.ceil(Math.max(...ys) - slack) };
+  const xs = points.map(p => p[0]), ys = points.map(p => p[1]), slack = 1e-3;
+  const box = points.length && { left: Math.floor(Math.min(...xs) + slack), top: Math.floor(Math.min(...ys) + slack), right: Math.ceil(Math.max(...xs) - slack), bottom: Math.ceil(Math.max(...ys) - slack) };
+  return box && box.right > box.left && box.bottom > box.top ? box : null;
 }

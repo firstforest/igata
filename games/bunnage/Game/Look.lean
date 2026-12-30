@@ -14,18 +14,18 @@ def foePicture : Species → Picture Face | .slime => slime | .goblin => goblin 
 def drawSpecies (p : Vec2) (s : Species) (f : Face) : Draw Unit :=
   (foePicture s).draw { pos := p, facing := .along f.toward.x, stretch := f.stretch, turn := if f.dizzy then 0.3 else 0, flash := f.flash } f
 
+def Thing.tumbles (t : Thing) : Bool := t matches .branch | .rock | .boulder
+
 def thingPicture : Thing → Picture ThingFace
   | .pebble => pebble | .branch => branch | .rock => rock | .barrel => barrel | .tree => tree | .boulder => boulder | .hut => hut | .wall => wall | .tower => tower
 
-def drawThing (p : Vec2) (t : Thing) (f : ThingFace) : Draw Unit := (thingPicture t).draw { pos := p, turn := f.spin, flash := f.flash } f
+def drawThing (p : Vec2) (t : Thing) (f : ThingFace) : Draw Unit := (thingPicture t).draw { pos := p, turn := if t.tumbles then f.spin else 0, flash := f.flash } f
 
 def drawKind (p : Vec2) (k : Kind) : Draw Unit :=
   match k with | .foe s => drawSpecies p s { toward := ⟨0, 1⟩ } | .thing t => drawThing p t {}
 
 def Thing.heart : Thing → Vec2 | .tree => ⟨0, -22⟩ | .tower => ⟨0, -20⟩ | _ => .zero
 
-
-def Thing.tumbles (t : Thing) : Bool := t matches .branch | .rock | .boulder
 
 def Health.cracks (h : Health) : Nat := if h.now = h.max then 0 else if h.share > 0.7 then 1 else if h.share > 0.4 then 2 else 3
 
