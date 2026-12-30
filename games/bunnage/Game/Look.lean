@@ -7,125 +7,25 @@ open Igata Draw
 
 variable [Tuning]
 
-structure Face where
-  toward : Vec2 := ⟨0, 1⟩
-  dizzy : Bool := false
-  stretch : Float := 1
-  flash : Option Color := none
-
-def Face.tint (f : Face) (c : Color) : Color := f.flash.getD c
-
 def shadow (p : Vec2) (r : Float) (fade : Float := 0.22) : Draw Unit := box (p + ⟨0, r * 0.75⟩) ⟨r * 2.1, r * 0.95⟩ (ink.fade fade) (r * 0.47)
 
-def drawEyes (p : Vec2) (gap size : Float) (f : Face) : Draw Unit := do
-  for side in [(-1 : Float), 1] do
-    let eye := p + ⟨side * gap, 0⟩ + f.toward * (gap * 0.45)
-    if f.dizzy then
-      let d := size * 0.7
-      segment (eye + ⟨-d, -d⟩) (eye + ⟨d, d⟩) 2 ink
-      segment (eye + ⟨-d, d⟩) (eye + ⟨d, -d⟩) 2 ink
-    else
-      circle eye size paper
-      circle (eye + f.toward * (size * 0.4)) (size * 0.55) ink
-
-def Species.color : Species → Color | .slime => sky | .goblin => leaf | .orc => wood | .golem => stone | .dragon => crimson
-
-def pictureOf : Species → PictureOrShapes | .slime => slime | .goblin => goblin | .orc => orc | .golem => golem | .dragon => dragon
-
-def sketchSpecies (p : Vec2) (s : Species) (f : Face) : Draw Unit := do
-  let r := s.radius
-  let skin := f.tint s.color
-  match s with
-  | .slime =>
-    box (p + ⟨0, 2⟩) ⟨r * 2.2, r * 1.75⟩ skin (r * 0.8)
-    circle (p + ⟨-5, -5⟩) 3 (paper.fade 0.7)
-    drawEyes p 5 3.6 f
-  | .goblin =>
-    polygon 3 (p + ⟨-14, -4⟩) 9 skin 3.1416
-    polygon 3 (p + ⟨14, -4⟩) 9 skin 0
-    circle p r skin
-    box (p + ⟨0, 9⟩) ⟨18, 8⟩ (f.tint bark) 3
-    drawEyes (p + ⟨0, -2⟩) 5.5 4 f
-  | .orc =>
-    let dark := f.tint bark
-    circle (p + ⟨-18, 5⟩) 8 dark
-    circle (p + ⟨18, 5⟩) 8 dark
-    circle p r skin
-    drawEyes (p + ⟨0, -5⟩) 7 4.4 f
-    for side in [(-1 : Float), 1] do polygon 3 (p + ⟨side * 7, 7⟩) 6 paper (-1.5708)
-  | .golem =>
-    let dark := f.tint stoneShade
-    box (p + ⟨-29, 6⟩) ⟨17, 26⟩ dark 6
-    box (p + ⟨29, 6⟩) ⟨17, 26⟩ dark 6
-    box p ⟨r * 1.9, r * 1.9⟩ skin 11
-    segment (p + ⟨-14, 12⟩) (p + ⟨-4, 19⟩) 3 dark
-    segment (p + ⟨12, -21⟩) (p + ⟨18, -10⟩) 3 dark
-    for side in [(-1 : Float), 1] do box (p + ⟨side * 10, -4⟩ + f.toward * (4 : Float)) ⟨10, 7⟩ (if f.dizzy then dark else sun) 2
-  | .dragon =>
-    let dark := f.tint crimsonShade
-    for side in [(-1 : Float), 1] do
-      polygon 3 (p + ⟨side * 44, -14⟩) 32 dark (if side < 0 then 3.6 else -0.45)
-      polygon 3 (p + ⟨side * 19, -40⟩) 13 sun (-1.5708)
-    let tail := p - f.toward * (r * 0.9)
-    segment p (tail - f.toward * (22 : Float)) 16 dark
-    circle p r skin
-    circle (p + f.toward * (12 : Float) + ⟨0, 8⟩) (r * 0.55) (f.tint amber)
-    drawEyes (p + ⟨0, -10⟩) 14 8 f
-    for side in [(-1 : Float), 1] do circle (p + f.toward * (18 : Float) + ⟨side * 6, 6⟩) 2.6 ink
+def foePicture : Species → Picture Face | .slime => slime | .goblin => goblin | .orc => orc | .golem => golem | .dragon => dragon
 
 def drawSpecies (p : Vec2) (s : Species) (f : Face) : Draw Unit :=
-  let r := s.radius
-  (pictureOf s).draw { foot := p + ⟨0, r⟩, height := r * 2.4, facing := .along f.toward.x, stretch := f.stretch, turn := if f.dizzy then 0.3 else 0, flash := f.flash } do sketchSpecies p s f
+  (foePicture s).draw { pos := p, facing := .along f.toward.x, stretch := f.stretch, turn := if f.dizzy then 0.3 else 0, flash := f.flash } f
 
-def drawThing (p : Vec2) (t : Thing) (tint : Color → Color := id) (spin : Float := 0) : Draw Unit := do
-  let part (x y : Float) : Vec2 := p + Vec2.turned ⟨x, y⟩ spin
-  match t with
-  | .pebble =>
-    circle p 8 (tint stone)
-    circle (p + ⟨-2, -3⟩) 3 (tint stoneLight)
-  | .branch =>
-    segment (part (-12) 5) (part 12 (-4)) 5 (tint wood)
-    segment (part 1 0) (part 5 (-10)) 4 (tint wood)
-    circle (part 7 (-11)) 4 (tint leaf)
-  | .rock =>
-    polygon 7 p 19 (tint stone) (0.3 + spin)
-    polygon 6 (part (-3) (-4)) 11 (tint stoneLight) (0.1 + spin)
-  | .barrel =>
-    box p ⟨28, 33⟩ (tint crimson) 8
-    box (p + ⟨0, -8⟩) ⟨30, 4⟩ (tint (ink.fade 0.6)) 2
-    box (p + ⟨0, 8⟩) ⟨30, 4⟩ (tint (ink.fade 0.6)) 2
-    circle p 5 (tint sun)
-  | .tree =>
-    box (p + ⟨0, 6⟩) ⟨15, 26⟩ (tint bark) 5
-    circle (p + ⟨-14, -15⟩) 18 (tint leafShade)
-    circle (p + ⟨14, -15⟩) 18 (tint leafShade)
-    circle (p + ⟨0, -30⟩) 22 (tint leaf)
-    circle (p + ⟨-6, -36⟩) 8 (tint leafLight)
-  | .boulder =>
-    polygon 8 p 27 (tint stoneShade) (0.2 + spin)
-    polygon 7 (part (-4) (-6)) 18 (tint stone) (0.5 + spin)
-    segment (part 6 2) (part 14 14) 3 (tint (ink.fade 0.5))
-  | .hut =>
-    box (p + ⟨0, 10⟩) ⟨62, 42⟩ (tint straw) 4
-    box (p + ⟨0, 18⟩) ⟨15, 26⟩ (tint bark) 3
-    polygon 3 (p + ⟨0, -18⟩) 43 (tint crimson) (-1.5708)
-  | .wall =>
-    box (p + ⟨0, -8⟩) ⟨66, 46⟩ (tint cliffTop) 5
-    box (p + ⟨0, 20⟩) ⟨66, 18⟩ (tint cliffSide) 5
-    for d in [((⟨-16, -14⟩ : Vec2)), ⟨14, -4⟩] do circle (p + d) 5 (tint (ink.fade 0.15))
-  | .tower =>
-    box (p + ⟨0, -20⟩) ⟨46, 88⟩ (tint stoneLight) 4
-    for d in [(-18 : Float), 0, 18] do box (p + ⟨d, -68⟩) ⟨12, 14⟩ (tint stoneLight) 2
-    box (p + ⟨0, -34⟩) ⟨10, 18⟩ (tint ink) 5
-    for d in [((⟨-13, -8⟩ : Vec2)), ⟨11, 4⟩, ⟨-9, 14⟩, ⟨13, -50⟩] do box (p + d) ⟨12, 6⟩ (tint stone) 2
+def Thing.tumbles (t : Thing) : Bool := t matches .branch | .rock | .boulder
 
-def drawKind (p : Vec2) (k : Kind) (f : Face := {}) (spin : Float := 0) : Draw Unit :=
-  match k with | .foe s => drawSpecies p s f | .thing t => drawThing p t f.tint spin
+def thingPicture : Thing → Picture ThingFace
+  | .pebble => pebble | .branch => branch | .rock => rock | .barrel => barrel | .tree => tree | .boulder => boulder | .hut => hut | .wall => wall | .tower => tower
+
+def drawThing (p : Vec2) (t : Thing) (f : ThingFace) : Draw Unit := (thingPicture t).draw { pos := p, turn := if t.tumbles then f.spin else 0, flash := f.flash } f
+
+def drawKind (p : Vec2) (k : Kind) : Draw Unit :=
+  match k with | .foe s => drawSpecies p s { toward := ⟨0, 1⟩ } | .thing t => drawThing p t {}
 
 def Thing.heart : Thing → Vec2 | .tree => ⟨0, -22⟩ | .tower => ⟨0, -20⟩ | _ => .zero
 
-
-def Thing.tumbles (t : Thing) : Bool := t matches .branch | .rock | .boulder
 
 def Health.cracks (h : Health) : Nat := if h.now = h.max then 0 else if h.share > 0.7 then 1 else if h.share > 0.4 then 2 else 3
 
@@ -137,9 +37,9 @@ def drawCracks (p : Vec2) (t : Thing) (h : Health) (spin : Float := 0) : Draw Un
     let bends := [along 0.1 0, along 0.4 0.45, along 0.65 (-0.1), along 0.95 0.2]
     for (a, b) in bends.zip (bends.drop 1) do segment a b thick (ink.fade 0.8)
 
-def drawWorn (p : Vec2) (t : Thing) (h : Health) (tint : Color → Color := id) (spin : Float := 0) : Draw Unit := do
-  drawThing p t tint spin
-  drawCracks p t h (if t.tumbles then spin else 0)
+def drawWorn (p : Vec2) (t : Thing) (h : Health) (f : ThingFace := {}) : Draw Unit := do
+  drawThing p t f
+  drawCracks p t h (if t.tumbles then f.spin else 0)
 
 def Route.spin : Route → Float | .straight | .bounces => 0 | .rolls => 0.22 | .returns => 0.5 | .circles => 0.3
 
@@ -185,7 +85,7 @@ def drawShare (h : Health) (p : Vec2) (width : Float) : Draw Unit := do
 
 def shareOf (h : Health) (p : Vec2) (width : Float) : Draw Unit := if h.now ≠ h.max then drawShare h p width else pure ()
 
-def alarmed (clock : Nat) (c : Color) : Color := if clock / 6 % 2 = 0 then omen else c
+def alarm (clock : Nat) : Option Color := if clock / 6 % 2 = 0 then some omen else none
 
 def Species.hop (s : Species) (clock seed : Nat) : Float :=
   (clock.fastFloat * (match s with | .slime => 0.16 | .goblin => 0.3 | _ => 0.14) + seed.fastFloat).sin.abs
@@ -243,7 +143,7 @@ def drawHeld (h : Body.Held names) (hero : Hero) (clock : Nat) (ceiling : Float)
     rect (p + ⟨-width / 2, -kind.radius - 16⟩) ⟨width, 6⟩ (ink.fade 0.5) 3
     rect (p + ⟨-width / 2, -kind.radius - 16⟩) ⟨max 6 (width * left.val.fastFloat / most.fastFloat), 6⟩ sky 3
   | .thing thing =>
-    drawWorn p thing h.health (if last then alarmed clock else id)
+    drawWorn p thing h.health { flash := if last then alarm clock else none }
     drawShare h.health ⟨p.x, max (ceiling + 4) (p.y - kind.tall - 16)⟩ (min 44 (kind.radius * 2))
 
 def drawFlying (f : Body.Flying names) (clock : Nat) : Draw Unit := do
@@ -262,7 +162,7 @@ def drawFlying (f : Body.Flying names) (clock : Nat) : Draw Unit := do
   match f.kind with
   | .foe s => drawSpecies p s { toward := f.speed.unit, dizzy := true }
   | .thing t =>
-    drawWorn p t f.health id (clock.fastFloat * f.route.spin)
+    drawWorn p t f.health { spin := clock.fastFloat * f.route.spin }
     shareOf f.health (p + ⟨0, -t.tall - 16⟩) 34
 
 def drawHero (h : Hero) (clock : Nat) (carrying : Bool) (walking : Bool) (swing growing : Float) : Draw Unit := do
@@ -271,24 +171,8 @@ def drawHero (h : Hero) (clock : Nat) (carrying : Bool) (walking : Bool) (swing 
   let blink := h.guard.any fun g => g.val / 4 % 2 == 1
   let hop : Vec2 := if walking then ⟨0, -3 * (clock.fastFloat * 0.35).sin.abs⟩ else .zero
   let p := h.pos + hop
-  let skin := if blink then paper else amber
-  let across : Vec2 := ⟨-h.facing.y, h.facing.x⟩
   let step := if walking then (clock.fastFloat * 0.35).sin * 4 else 0
-  for side in [(-1 : Float), 1] do
-    let foot := p + ⟨side * r * 0.45, r * 0.85 + side * step * 0.5⟩
-    box foot ⟨r * 0.6, r * 0.42⟩ skin 4
-    box foot ⟨r * 0.6, r * 0.42⟩ (ink.fade 0.4) 4
-  for side in [(-1 : Float), 1] do
-    let hand := if carrying then p + ⟨side * r * 0.95, -r * 0.85⟩ else p + across * (side * r * 1.05) + h.facing * (r * (0.25 + 1.1 * swing))
-    segment (p + ⟨side * r * 0.6, 0⟩) hand (r * 0.42) skin
-    segment (p + ⟨side * r * 0.6, 0⟩) hand (r * 0.42) (ink.fade 0.12)
-    circle hand (r * 0.36) skin
-  circle p r skin
-  box (p + ⟨0, r * 0.62⟩) ⟨r * 1.5, r * 0.5⟩ berry (r * 0.25)
-  box (p + ⟨0, -r * 0.62⟩) ⟨r * 1.35, r * 0.28⟩ berry (r * 0.12)
-  drawEyes (p + ⟨0, -r * 0.12⟩) (r * 0.36) (r * 0.22) { toward := h.facing }
-  circle (p + ⟨-r * 0.55, r * 0.2⟩) (r * 0.13) (berry.fade 0.45)
-  circle (p + ⟨r * 0.55, r * 0.2⟩) (r * 0.13) (berry.fade 0.45)
+  hero.draw { pos := p, facing := .along h.facing.x, scale := r / Level.first.radius, flash := if blink then some paper else none } { radius := r, toward := h.facing, carrying, step, swing, blinks := blink }
 
 def freshest (t : Trail steps α) : Float := Id.run do
   let mut out := 0
@@ -349,7 +233,7 @@ def Wreck.pieces (w : Wreck) : List (Spray 26) :=
 def drawWreck (w : Wreck) (age : Fin steps) : Draw Unit := do
   posed (burstOut.during age .slowDown) w.pos do circle w.pos (w.kind.radius * 1.9) paper 5
   match w.kind with
-  | .foe s => posed (spinAway.during age .slowDown) w.pos do drawSpecies w.pos s { dizzy := true }
+  | .foe s => posed (spinAway.during age .slowDown) w.pos do drawSpecies w.pos s { toward := ⟨0, 1⟩, dizzy := true }
   | .thing .barrel => pure ()
   | .thing _ => posed (popUp.during age .slowDown) w.pos do
       box (w.pos + ⟨0, -34⟩) ⟨92, 28⟩ (ink.fade 0.75) 14
@@ -546,7 +430,7 @@ def titleCast : List (Kind × Vec2) := [
 def drawTitle : Draw Unit := do
   for (kind, p) in titleCast do
     shadow p kind.radius
-    drawKind p kind {}
+    drawKind p kind
 
 def drawWorld (w : World) : Draw Unit := do
   clear grassland

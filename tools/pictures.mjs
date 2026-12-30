@@ -21,7 +21,6 @@ export function matchPictures(game, declared, onDisk) {
   const at = file => inRoot(path.join(homeOfPictures(game), file)), names = declared.map(d => d.name);
   const pictures = declared.map(d => { const found = onDisk.find(p => p.name === d.name); return { ...d, url: found?.usable ? found.url : null }; });
   const problems = [
-    ...declared.filter(d => !d.orShapes && !onDisk.some(p => p.name === d.name)).map(d => `「${d.label}」の画像 ${at(`${d.name}.png`)} がありません`),
     ...onDisk.map(p => p.name === p.file ? `${at(p.file)} は使えません。PNGで保存し、拡張子を小文字の .png にします`
       : !names.includes(p.name) ? `${at(p.file)} は、\`pictures\` に名前がありません。${names.length ? `使える名前: ${names.join('、')}` : ''}`
       : !p.whole ? `${at(p.file)} を読めません。PNGで保存し直します`
@@ -29,3 +28,15 @@ export function matchPictures(game, declared, onDisk) {
   ];
   return { pictures, pictureProblem: problems.length ? problems.join('\n') : undefined };
 }
+
+const setAside = (game, name) => {
+  const file = path.join(homeOfPictures(game), `${name}.png`); if (!fs.existsSync(file)) return;
+  const aside = path.join(homeOfPictures(game), 'old'), mark = createHash('sha256').update(fs.readFileSync(file)).digest('hex').slice(0, 8); fs.mkdirSync(aside, { recursive: true }); fs.renameSync(file, path.join(aside, `${name}-${mark}.png`));
+};
+function mustBeListed(names, name) { if (!names.includes(name)) throw new Error(`${name} という絵は、\`pictures\` にありません`); }
+
+export function replacePicture(game, names, name, bytes) {
+  mustBeListed(names, name); if (!isWholePng(bytes) || !fits(bytes)) throw new Error(`縦も横も${LONGEST_SIDE}ピクセルまでのPNGにします`);
+  setAside(game, name); fs.mkdirSync(homeOfPictures(game), { recursive: true }); fs.writeFileSync(path.join(homeOfPictures(game), `${name}.png`), bytes);
+}
+export function removePicture(game, names, name) { mustBeListed(names, name); setAside(game, name); }

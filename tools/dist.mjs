@@ -5,7 +5,7 @@ import { root } from './build.mjs';
 import { inGame, thumbnailOf } from './games.mjs';
 
 const dir = path.join(root, 'dist'), host = f => path.join(root, 'host', f);
-const shared = ['core.js', 'gl.js', 'audio.js', 'main.js', 'palette.js', 'pictures.js', 'film.js', 'mp4.js', 'style.css', 'model.css', 'model.js', 'shape.js', 'compare.js', 'dagre.min.js', 'dagre.LICENSE.txt'];
+const shared = ['core.js', 'gl.js', 'audio.js', 'main.js', 'palette.js', 'pictures.js', 'gallery.js', 'film.js', 'mp4.js', 'style.css', 'model.css', 'model.js', 'shape.js', 'compare.js', 'dagre.min.js', 'dagre.LICENSE.txt'];
 const escaped = text => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;');
 const digest = (...parts) => parts.reduce((h, d) => h.update(d), createHash('sha256')).digest('hex').slice(0, 12);
 const write = (name, data) => fs.writeFileSync(path.join(dir, name), data);

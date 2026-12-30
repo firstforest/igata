@@ -1,6 +1,6 @@
 # Igata
 
-ありえない状態を型で防ぐことを第一に考えた、2Dブラウザゲームエンジンです。ゲームはLean 4で書きます。GUIエディタはなく、図形、色、音もコードで表現します。自分で描いた画像も使えます。
+ありえない状態を型で防ぐことを第一に考えた、2Dブラウザゲームエンジンです。ゲームはLean 4で書きます。GUIエディタはなく、図形、色、音もコードで表現します。自分で描いた画像に替えることもできます。
 
 [ブラウザでゲームを遊ぶ](https://firstforest.github.io/igata/)
 
@@ -145,7 +145,7 @@ miseを使わずにインストールしたLeanを使う場合は、そのフォ
 | `Game/Phase.lean` | 場面の状態遷移と、ゲーム内で起きる出来事の一覧 |
 | `Game/Actions.lean` | 操作と入力の割り当て |
 | `Game/Tuning.lean`、`Game/Palette.lean` | 調整値、配色 |
-| `Game/Pictures.lean`、`pictures/` | 画像を使う絵の一覧、画像 |
+| `Game/Pictures.lean`、`pictures/` | 画像に替えられる絵と図形での描き方、画像 |
 | `Game/Step.lean` | 1ステップごとの更新処理 |
 | `Game/Effects.lean`、`Game/World.lean` | 演出の状態、ゲーム全体の状態 |
 | `Game/Screen.lean`、`Game/Look.lean`、`Game/Hear.lean` | ゲーム内のUI、描画、音 |

@@ -368,7 +368,7 @@ def paletteJson (roles : Array Igata.Model.RoleInfo) (painted : Array Igata.Mode
   ("roles", toJson (roles.map fun r => Json.mkObj [("name", r.name), ("label", r.label)])),
   ("themes", toJson (painted.map fun t => Json.mkObj [("name", t.name), ("label", t.label), ("colors", toJson t.colors)]))]
 
-def picturesJson (drawn : Array Igata.Model.PictureInfo) : Json := toJson (drawn.map fun p => Json.mkObj [("name", p.name), ("label", p.label), ("orShapes", p.orShapes)])
+def picturesJson (drawn : Array Igata.Model.PictureInfo) : Json := toJson (drawn.map fun p => Json.mkObj [("name", p.name), ("label", p.label)])
 
 def giftsJson (env : Environment) (rule : Igata.Model.SystemInfo) : IO Json := do
   let ctx : Core.Context := { fileName := "<model>", fileMap := default }
@@ -1067,7 +1067,7 @@ def modelMistakes (st : State) (env : Environment) (parts : Array Part) : Array 
       { linesBelowStart := 0, column := 0, severity := "error", text := s!"`{u}` のある `{f}` を読み込んでいません。`import {f}` を足します。" : Note }
     let unlisted := if !p.roles.isEmpty || !p.uses.contains `Igata.Color.ofRole then #[] else
       #[{ linesBelowStart := 0, column := 0, severity := "error", text := "色をじかに作っています。`palette` の色を使います。" : Note }]
-    let unnamed := if !p.drawn.isEmpty || !p.uses.any (fun u => u == `Igata.Picture.ofPlace || u == `Igata.PictureOrShapes.ofPlace) then #[] else
+    let unnamed := if !p.drawn.isEmpty || !p.uses.contains `Igata.Picture.drawnBy then #[] else
       #[{ linesBelowStart := 0, column := 0, severity := "error", text := "画像を番号で選んでいます。`pictures` の名前を使います。" : Note }]
     let all := unimported ++ unlisted ++ unnamed ++ nameless ++ dependent ++ astray ++ unused ++ unassembled
     if all.isEmpty then none else some { p with notes := all }

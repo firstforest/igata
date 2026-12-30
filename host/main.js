@@ -3,7 +3,8 @@ import { Screen, W, H } from './gl.js';
 import { Speaker } from './audio.js';
 import { spokenInput } from './shape.js';
 import { Wardrobe } from './palette.js';
-import { Album } from './pictures.js';
+import { Album, boxOf, samplesOf } from './pictures.js';
+import { Gallery } from './gallery.js';
 import { film, SIZE } from './film.js';
 
 const $ = id => document.getElementById(id), canvas = $('canvas'), query = new URLSearchParams(location.search);
@@ -62,9 +63,10 @@ function read() {
 }
 const nextInput = () => { if (session.live) return read(); forgetTaps(); return null; };
 
+let galleryWears = 0;
 const arrivalWaiters = [];
 const arrived = () => arrivalWaiters.splice(0).forEach(f => f());
-const paint = () => { const t = performance.now(); screen.draw(session.draw()); info.draw = performance.now() - t; wardrobe.follow(); };
+const paint = () => { const t = performance.now(); screen.draw(session.draw()); info.draw = performance.now() - t; const worn = screen.worn; wardrobe.follow(); if (worn !== galleryWears) { galleryWears = worn; setTimeout(showGallery); } };
 function guard(f) {
   try { return f(); } catch (e) {
     crashed = true; pause(true); session.recover(); report([{ text: `計算が止まりました。最後の控えに戻して止めています。\n${e.message}` }], stopped); $('busy').hidden = true; arrived(); return false;
@@ -129,7 +131,7 @@ function showKnobs() {
 const showActions = () => $('actions').replaceChildren(...session.actions.filter(a => !/\.(right|up|down)$/.test(a.name)).flatMap(a => [['dt', a.label], ['dd', a.sources.map(spokenInput).join('、')]].map(([tag, words]) => { const e = document.createElement(tag); e.textContent = words; return e; })));
 const post = (url, body) => fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
 const wardrobe = new Wardrobe({
-  box: $('palette'), screen, repaint: () => { if (session?.state) guard(paint); },
+  box: $('palette'), screen, repaint: () => { if (session?.state) guard(paint); showGallery(); },
   async send(url, body) { const r = await (await post(url, body)).json(); report(r.error ? [{ text: r.error }] : [], unsaved); return !r.error; },
 });
 $('store').onclick = () => post('/tuning', changed);
@@ -149,7 +151,7 @@ $('thumbnail').onclick = picturing(async b => {
   const r = await fetch(`/thumbnail?game=${game}`, { method: 'POST', headers: { 'content-type': b.type }, body: b }); if (!r.ok) throw new Error(await r.text());
   $('thumbnail').textContent = '保存しました'; $('thumbnail').title = (await r.json()).file; setTimeout(() => $('thumbnail').textContent = '一覧の画像にする', 1500);
 });
-let filming = null; const filmOf = (from, to, more) => film({ played: session, from, to, themes: screen.themes, tried: screen.tried, album: screen.album, ...more });
+let filming = null; const filmOf = (from, to, more) => film({ played: session, from, to, themes: screen.themes, tried: screen.tried, album: screen.album, boxes: screen.boxes, ...more });
 $('film').onclick = async () => {
   if (filming) return filming.abort();
   if (session.goal !== undefined) return; const to = session.tick, seconds = +$('span').value, from = seconds ? Math.max(0, to - seconds * 60) : 0; if (from === to) return;
@@ -162,6 +164,7 @@ const stopped = '実行中のエラー';
 const unpictured = '画像を保存できませんでした';
 const unfilmed = '動画を作れませんでした';
 const unsaved = '配色を保存できませんでした';
+const undropped = '絵を変えられませんでした';
 const unopened = '記録を開けませんでした';
 function open(data) { session.open(data); shelf.ignore(); setLoop(null); changed = Object.fromEntries(knobs.map((k, i) => [k.name, session.values[i]])); showKnobs(); pause(false); paint(); status(); }
 let game; const recordOfThisGame = () => `igata ${game}`;
@@ -186,7 +189,7 @@ const shelf = {
 };
 function advance() { const input = nextInput(), before = input && session.toSave(); session.step(input); if (input) shelf.replace(before); }
 
-const trouble = { game: { notes: [] }, tuning: { notes: [] }, shelf: { notes: [] }, pictures: { notes: [] } };
+const trouble = { game: { notes: [] }, tuning: { notes: [] }, shelf: { notes: [] }, pictures: { notes: [] }, drop: { notes: [] }, gallery: { notes: [] } };
 function report(notes, title = '直前のコードのまま動いています') {
   trouble.game = { title, notes }; showTrouble();
 }
@@ -211,13 +214,21 @@ async function readyToHang({ pictures, pictureProblem }) {
   const { album: gathered, broken } = await album.gather(pictures);
   return () => { hung = broken.length ? undefined : news; screen.album = gathered; tellPictures(pictures, [pictureProblem, ...broken].filter(Boolean).join('\n')); };
 }
-const hang = async m => { const show = await readyToHang(m); show(); if (session.state) guard(paint); };
+const hang = async m => { const show = await readyToHang(m); show(); if (session.state) guard(paint); setTimeout(showGallery); };
 function tellPictures(pictures, problem) {
-  trouble.pictures = { title: '画像を直すまで、使える絵だけで動きます', notes: problem ? [{ text: problem }] : [] }; showTrouble(); showPictures(pictures);
+  trouble.pictures = { title: '画像を直すまで、使える絵だけで動きます', notes: problem ? [{ text: problem }] : [] }; showTrouble(); listed = pictures;
 }
-function showPictures(pictures) {
-  $('drawn').hidden = !pictures.length;
-  $('pictures').replaceChildren(...pictures.flatMap(p => [['dt', p.label], ['dd', `${p.name}.png${p.url ? '' : '(まだ無い)'}`]].map(([tag, words]) => Object.assign(document.createElement(tag), { textContent: words }))));
+function reportDrop(problem) { trouble.drop = { title: undropped, notes: problem ? [{ text: problem }] : [] }; showTrouble(); }
+const gallery = new Gallery({
+  box: $('drawn'), save: hand, report: reportDrop,
+  async change(url, name, body) { const r = await (await fetch(`${url}?${new URLSearchParams({ game, name })}`, { method: 'POST', body })).json(); if (r.error) throw new Error(r.error); },
+});
+let listed = [], samples = [];
+function measurePictures() { samples = samplesOf(session.pictures()).map(shapes => ({ shapes, box: boxOf(shapes) })); screen.boxes = samples.map(s => s.box); }
+function showGallery() {
+  if (window.IGATA || query.has('shot') || !session?.state) return;
+  const notes = []; try { gallery.show(listed, samples, screen.themes[screen.tried ?? screen.worn] ?? []); } catch (e) { notes.push({ text: String(e.message ?? e) }); }
+  trouble.gallery = { title: '絵の一覧を出せませんでした', notes }; showTrouble();
 }
 let shown, edition, heard;
 const tuningText = m => JSON.stringify([m.tuning, m.tuningProblem]);
@@ -230,14 +241,14 @@ async function update(m) {
   knobs = m.knobs; if (!session.values || tuningSolved) changed = { ...m.tuning }; dropOutOfRange();
   const at = session.log.length ? session.tick : 0, isFirst = !session.state;
   const interrupted = m.edition !== edition && filming; if (interrupted) interrupted.abort();
-  const showNewPictures = await readyToHang(m);
-  const kept = await session.load(m.code, bytes, m.fingerprint, tuningValues(knobs, changed)); showNewPictures();
+  const showNewPictures = await readyToHang(m); if (m.edition !== edition) reportDrop(null);
+  const kept = await session.load(m.code, bytes, m.fingerprint, tuningValues(knobs, changed)); showNewPictures(); measurePictures();
   crashed = false; if (m.edition !== edition || ![stopped, unfilmed].includes(trouble.game.title)) report([]); if (interrupted) report([{ text: '途中で、コードが変わりました' }], unfilmed); reportTuning(m.tuningProblem); wardrobe.adopt(m.palette); showKnobs(); showActions();
   if (isFirst) shelf.startFrom(session.seed);
   if (kept) guard(() => speaker.follow(session.music(), { rewritten: true }));
   if (!kept && at) await go(at);
   else if (loop && !m.quiet) session.seek(loop.from);
-  shown = m.id; edition = m.edition; guard(paint); await painted();
+  shown = m.id; edition = m.edition; guard(paint); await painted(); setTimeout(showGallery);
   if (m.sound && session.game.cueCount()) speaker.play(session.sounds());
   return kept;
 }
@@ -264,7 +275,7 @@ async function start() {
     const es = new EventSource('/events');
     es.onmessage = e => { const m = JSON.parse(e.data); if (m.game && m.game !== game) return location.reload(); inOrder(async () => {
       if (m.kind === 'errors') return report(m.notes);
-      if (m.kind === 'pictures') { await hang(m); await painted(); return post('/painted', { id: m.id, kept: true }); }
+      if (m.kind === 'pictures') { reportDrop(null); await hang(m); await painted(); return post('/painted', { id: m.id, kept: true }); }
       if (m.kind === 'tuning') {
         adoptTuning(m); await painted(); return post('/painted', { id: m.id, kept: true });
       }

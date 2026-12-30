@@ -31,3 +31,23 @@ export class Album {
     const { sheets, frameOf } = gathered; return { album: { sheets, frames: pictures.map(p => this.#opened.has(p.url) ? frameOf(this.#opened.get(p.url)) : null) }, broken };
   }
 }
+
+const CELL = 10, BOX = 0, POLYGON = 1, TEXT = 2;
+export function samplesOf(gallery) {
+  const samples = []; for (let i = 0, next; i < gallery.length; i = next) { next = i + CELL + gallery[i + 7]; samples[gallery[i + 6]] = gallery.subarray(i + CELL, next); }
+  return samples;
+}
+
+function edges(cells, i) {
+  const [kind, x, y, w, h, turn, round] = cells.subarray(i, i + CELL), c = Math.abs(Math.cos(turn)), s = Math.abs(Math.sin(turn));
+  if (kind === BOX) { const r = Math.min(round, w, h), a = c * (w - r) + s * (h - r) + r, b = s * (w - r) + c * (h - r) + r; return [[x - a, y - b], [x + a, y + b]]; }
+  if (kind === POLYGON) return Array.from({ length: round }, (_, k) => turn + k * 2 * Math.PI / round).map(t => [x + w * Math.cos(t), y + w * Math.sin(t)]);
+  if (kind === TEXT) return [[x - w * h * turn / 2, y - w * 0.7], [x + w * h * (1 - turn / 2), y + w * 0.7]];
+  return [];
+}
+export function boxOf(cells) {
+  const points = []; for (let i = 0; i < cells.length; i += CELL) { points.push(...edges(cells, i)); if (cells[i] === TEXT) i += Math.ceil(cells[i + 4] / CELL) * CELL; }
+  const xs = points.map(p => p[0]), ys = points.map(p => p[1]), slack = 1e-3;
+  const box = points.length && { left: Math.floor(Math.min(...xs) + slack), top: Math.floor(Math.min(...ys) + slack), right: Math.ceil(Math.max(...xs) - slack), bottom: Math.ceil(Math.max(...ys) - slack) };
+  return box && box.right > box.left && box.bottom > box.top ? box : null;
+}

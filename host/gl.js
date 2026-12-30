@@ -78,8 +78,8 @@ class Sheet {
 }
 
 export class Screen {
-  constructor(canvas) {
-    this.canvas = canvas; const gl = this.gl = canvas.getContext('webgl2', { antialias: false, alpha: false, preserveDrawingBuffer: true });
+  constructor(canvas, { seeThrough = false } = {}) {
+    this.canvas = canvas; this.seeThrough = seeThrough; const gl = this.gl = canvas.getContext('webgl2', { antialias: false, alpha: seeThrough, preserveDrawingBuffer: true });
     if (!gl) throw new Error('WebGL2が使えません');
     const p = this.program = gl.createProgram();
     for (const [t, s] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]]) { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(h)); gl.attachShader(p, h); }
@@ -89,7 +89,7 @@ export class Screen {
     for (let i = 0; i < 4; i++) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 4, gl.FLOAT, false, STRIDE * 4, i * 16); gl.vertexAttribDivisor(i, 1); }
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     this.glyphs = new Glyphs(gl); this.sheet = new Sheet(gl); this.data = new Float32Array(STRIDE * 4096); this.pressAreas = [];
-    this.themes = []; this.worn = 0; this.tried = null;
+    this.themes = []; this.boxes = []; this.worn = 0; this.tried = null;
   }
   get album() { return this.sheet.album; }
   set album(album) { this.sheet.show(album); }
@@ -109,9 +109,9 @@ export class Screen {
       if (kind === 5) { this.pressAreas.push({ x: b[i + 1], y: b[i + 2], w: b[i + 3], h: b[i + 4] }); continue; }
       const x = (b[i + 1] - cx) * zoom + W / 2, y = (b[i + 2] - cy) * zoom + H / 2, r = (rgb >>> 16) / 255, g = (rgb >>> 8 & 255) / 255, bl = (rgb & 255) / 255, a = b[i + 9];
       if (kind === 8) {
-        const frame = this.album.frames[b[i + 6]]; if (!frame) continue;
-        const h = b[i + 3] * zoom / 2, across = b[i + 4], w = h * frame.aspect * Math.abs(across), [left, right] = across < 0 ? [frame.u1, frame.u0] : [frame.u0, frame.u1];
-        room(1); d.set([x, y, w, h, b[i + 5], b[i + 8] < 0 ? 0 : 1, frame.layer, kind, r, g, bl, a, left, frame.v0, right, frame.v1], o); o += STRIDE; i += b[i + 7]; continue;
+        const frame = this.album.frames[b[i + 6]], box = this.boxes[b[i + 6]]; if (!frame || !box) continue;
+        const size = b[i + 3] * zoom, side = Math.sign(b[i + 4]), stretch = Math.abs(b[i + 4]), tall = (box.bottom - box.top) * size / 2, h = tall * stretch, w = tall * frame.aspect / stretch, [left, right] = side < 0 ? [frame.u1, frame.u0] : [frame.u0, frame.u1];
+        room(1); d.set([x + side * (box.left + box.right) / 2 * size, y + box.bottom * size - h, w, h, b[i + 5], b[i + 8] < 0 ? 0 : 1, frame.layer, kind, r, g, bl, a, left, frame.v0, right, frame.v1], o); o += STRIDE; i += b[i + 7]; continue;
       }
       if (kind === 2) {
         const size = b[i + 3] * zoom, n = b[i + 4], list = []; let w = 0;
@@ -127,7 +127,7 @@ export class Screen {
       d[o + 5] = kind === 1 ? b[i + 6] : b[i + 6] * zoom; d[o + 6] = b[i + 7] * zoom; d[o + 7] = kind;
       d[o + 8] = r; d[o + 9] = g; d[o + 10] = bl; d[o + 11] = a; o += STRIDE;
     }
-    gl.viewport(0, 0, this.canvas.width, this.canvas.height); gl.clearColor(...clear, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.viewport(0, 0, this.canvas.width, this.canvas.height); gl.clearColor(...clear, this.seeThrough ? 0 : 1); gl.clear(gl.COLOR_BUFFER_BIT);
     this.sheet.upload(); this.glyphs.upload(); gl.uniform2f(this.size, W, H); gl.uniform1f(this.unit, 1 / scale);
     gl.bufferData(gl.ARRAY_BUFFER, d.subarray(0, o), gl.STREAM_DRAW); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, o / STRIDE);
     this.shapes = o / STRIDE;
