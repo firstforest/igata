@@ -214,17 +214,21 @@ async function readyToHang({ pictures, pictureProblem }) {
   const { album: gathered, broken } = await album.gather(pictures);
   return () => { hung = broken.length ? undefined : news; screen.album = gathered; tellPictures(pictures, [pictureProblem, ...broken].filter(Boolean).join('\n')); };
 }
-const hang = async m => { const show = await readyToHang(m); show(); if (session.state) guard(paint); setTimeout(showGallery); };
+const hang = async m => { const show = await readyToHang(m); reportDrop(null); show(); if (session.state) guard(paint); setTimeout(showGallery); };
 function tellPictures(pictures, problem) {
   trouble.pictures = { title: '画像を直すまで、使える絵だけで動きます', notes: problem ? [{ text: problem }] : [] }; showTrouble(); listed = pictures;
 }
+function reportDrop(problem) { trouble.drop = { title: undropped, notes: problem ? [{ text: problem }] : [] }; showTrouble(); }
 const gallery = new Gallery({
-  box: $('drawn'), save: hand, report(problem) { trouble.drop = { title: undropped, notes: problem ? [{ text: problem }] : [] }; showTrouble(); },
+  box: $('drawn'), save: hand, report: reportDrop,
   async change(url, name, body) { const r = await (await fetch(`${url}?${new URLSearchParams({ game, name })}`, { method: 'POST', body })).json(); if (r.error) throw new Error(r.error); },
 });
 let listed = [], samples = [];
 function measurePictures() { samples = samplesOf(session.pictures()).map(shapes => ({ shapes, box: boxOf(shapes) })); screen.boxes = samples.map(s => s.box); }
-const showGallery = () => { if (!window.IGATA && !query.has('shot') && session?.state) gallery.show(listed, samples, screen.themes[screen.tried ?? screen.worn] ?? []); };
+function showGallery() {
+  if (window.IGATA || query.has('shot') || !session?.state) return;
+  try { gallery.show(listed, samples, screen.themes[screen.tried ?? screen.worn] ?? []); } catch (e) { reportDrop(`絵の一覧を出せません。${e.message}`); }
+}
 let shown, edition, heard;
 const tuningText = m => JSON.stringify([m.tuning, m.tuningProblem]);
 function adoptTuning(m) {
@@ -236,7 +240,7 @@ async function update(m) {
   knobs = m.knobs; if (!session.values || tuningSolved) changed = { ...m.tuning }; dropOutOfRange();
   const at = session.log.length ? session.tick : 0, isFirst = !session.state;
   const interrupted = m.edition !== edition && filming; if (interrupted) interrupted.abort();
-  const showNewPictures = await readyToHang(m);
+  const showNewPictures = await readyToHang(m); if (m.edition !== edition) reportDrop(null);
   const kept = await session.load(m.code, bytes, m.fingerprint, tuningValues(knobs, changed)); showNewPictures(); measurePictures();
   crashed = false; if (m.edition !== edition || ![stopped, unfilmed].includes(trouble.game.title)) report([]); if (interrupted) report([{ text: '途中で、コードが変わりました' }], unfilmed); reportTuning(m.tuningProblem); wardrobe.adopt(m.palette); showKnobs(); showActions();
   if (isFirst) shelf.startFrom(session.seed);
