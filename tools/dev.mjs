@@ -6,7 +6,7 @@ import { inGame, inRoot, thumbnailOf } from './games.mjs';
 import { modelMarkdown } from './model.mjs';
 import { forkPoint, modelAt, nameOfCommit } from './before.mjs';
 import { addTheme, recolor } from './palette.mjs';
-import { homeOfPictures, matchPictures, picturesOnDisk } from './pictures.mjs';
+import { homeOfPictures, matchPictures, picturesOnDisk, removePicture, replacePicture } from './pictures.mjs';
 import { withinRange } from '../host/core.js';
 
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.wasm': 'application/wasm' };
@@ -74,6 +74,11 @@ export function serve(project, { port = 5180, onPainted, shot } = {}) {
         const data = await body(q);
         if (url === '/shot') { reply({}); return shot?.done(data); }
         if (url === '/thumbnail') { if (searchParams.get('game') !== project.game) return reply('ほかのゲームの画面です。ページを開き直します。', 'text/plain; charset=utf-8', 409); const file = thumbnailOf(project.game); fs.writeFileSync(file, data); return reply({ file: inRoot(file) }); }
+        if (url === '/picture' || url === '/no-picture') {
+          if (searchParams.get('game') !== project.game) return reply({ error: 'ほかのゲームの画面です。ページを開き直します。' });
+          const names = (project.model?.pictures ?? []).map(p => p.name), name = searchParams.get('name');
+          try { if (url === '/picture') replacePicture(project.game, names, name, data); else removePicture(project.game, names, name); return reply({}); } catch (e) { return reply({ error: e.message }); }
+        }
         const j = JSON.parse(data);
         if (url === '/shot-failed') { reply({}); return shot?.fail(new Error(j.text)); }
         if (url === '/tuning') { fs.writeFileSync(tuningFile(project.game), JSON.stringify(j, null, 2) + '\n'); return reply({}); }

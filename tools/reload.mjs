@@ -235,14 +235,17 @@ themes Theme where
 `) }), swap('Look', 'import Game.World', 'import Game.World\nimport Game.Palette'), swap('Look', '@[export game_draw]', 'def paint : Draw Unit := do Draw.clear ground; Draw.circle ⟨0, 0⟩ 5 line\n\n@[export game_draw]'),
   swap('Look', '#[w.ward1.score.toFloat, Tuning.speed.val].foldl .push .empty', '(Draw.renderIn Theme.day paint).push w.ward1.score.toFloat'));
 
-const hung = both(dyed, files => ({ ...files, Pictures: file(['Igata'], `/-- 絵 -/
+const hung = both(dyed, files => ({ ...files, Pictures: file(['Igata', 'Game.Palette'], `structure Face where
+  size : Float := 5
+
+/-- 絵 -/
 pictures where
   /-- 猫 -/
-  cat
+  cat (f : Face) := fun p => Draw.circle p f.size line
   /-- 犬 -/
-  dog or shapes
+  dog (f : Face) := fun p => Draw.circle p 7 line
 `) }), swap('Look', 'import Game.Palette', 'import Game.Palette\nimport Game.Pictures'),
-  swap('Look', 'Draw.circle ⟨0, 0⟩ 5 line', 'cat.draw { foot := ⟨9, 9⟩, height := 8 }; dog.draw { foot := ⟨5, 5⟩, height := 9 } do Draw.circle ⟨0, 0⟩ 5 line'));
+  swap('Look', 'Draw.circle ⟨0, 0⟩ 5 line', 'cat.draw { pos := ⟨9, 9⟩, scale := 8 } {}; dog.draw { pos := ⟨5, 5⟩ } {}'));
 
 const changes = [
   { name: '役割の色', before: dyed, change: swap('Palette', '0xffffff', '0xeeeeee'), checked: 1 },
@@ -256,13 +259,14 @@ const changes = [
   { name: '役割の番号から色を作る', before: dyed, change: swap('Look', '5 line', '5 (Color.ofRole 1)'), wrong: ['Look', '色をじかに'] },
   { name: 'モデルに色の役割を持つ', before: dyed, change: both(swap('World', 'import Game.Use', 'import Game.Use\nimport Game.Palette'), swap('World', 'inductive Cue', 'def lone : Color := line\n\ninductive Cue')) },
   { name: 'パレットの色を透かす', before: dyed, change: swap('Look', '5 line', '5 (line.fade 0.5)'), moves: true },
-  { name: '絵を足す', before: hung, change: both(swap('Pictures', '  cat\n', '  cat\n  /-- 鳥 -/\n  bird\n'), swap('Look', 'cat.draw', 'bird.draw')), moves: true },
-  { name: '絵の置き方', before: hung, change: swap('Look', 'height := 8', 'height := 8, facing := .left'), checked: 1, moves: true },
-  { name: '図形で描く方をやめる', before: hung, change: swap('Pictures', 'dog or shapes', 'dog'), wrong: ['Look', 'FloatArray'] },
+  { name: '絵を足す', before: hung, change: both(swap('Pictures', '  /-- 犬 -/', '  /-- 鳥 -/\n  bird (f : Face) := fun p => Draw.box p ⟨3, 4⟩ line\n  /-- 犬 -/'), swap('Look', 'cat.draw', 'bird.draw')), moves: true },
+  { name: '絵の置き方', before: hung, change: swap('Look', 'scale := 8', 'scale := 8, facing := .left'), checked: 1, moves: true },
+  { name: '図形の無い絵', before: hung, change: swap('Pictures', 'cat (f : Face) := fun p => Draw.circle p f.size line', 'cat'), wrong: ['Pictures', '('] },
   { name: '絵に無い名前で描く', before: hung, change: swap('Look', 'cat.draw', 'cow.draw'), wrong: ['Look', 'cow'] },
-  { name: '同じ名前の絵', before: hung, change: swap('Pictures', '  dog or shapes', '  cat'), wrong: ['Pictures', 'もう書いてある'] },
+  { name: '同じ名前の絵', before: hung, change: swap('Pictures', '  dog (f', '  cat (f'), wrong: ['Pictures', 'もう書いてある'] },
   { name: '表示名の無い絵', before: hung, change: swap('Pictures', '  /-- 猫 -/\n', ''), wrong: ['Pictures', '表示名'] },
-  { name: '番号で絵を選ぶ', before: hung, change: swap('Look', 'cat.draw', '(Picture.ofPlace 0).draw'), wrong: ['Look', '画像を番号で'] },
+  { name: '普段の様子が決まらない絵', before: hung, change: swap('Pictures', 'size : Float := 5', 'size : Float'), wrong: ['Pictures', 'size'] },
+  { name: '番号で絵を選ぶ', before: hung, change: swap('Look', 'cat.draw', '(Picture.drawnBy 0 fun (_ : Face) p => Draw.circle p 5 line).draw'), wrong: ['Look', '画像を番号で'] },
   { name: '段の規則の中身', before: staged, change: swap('Use', 'emit other', 'emit (other + 1)'), checked: 1, moves: true },
   { name: '段の規則を足す', before: staged, change: swap('Use', 'assemble sum', `${third}assemble sum`), moves: true },
   { name: '段の規則を消す', before: staged, change: swap('Use', '/-- 2つ目 -/\nsystem second in sum reads other := emit other\n\n', ''), moves: true },

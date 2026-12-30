@@ -2,3 +2,4 @@
 .lake/
 dist/
 lake-manifest.json
+games/*/pictures/old/

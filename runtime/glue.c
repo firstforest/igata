@@ -40,6 +40,9 @@ X(hear) double *hear(void) { lean_inc(cues); return lean_float_array_cptr(keep(&
 #define ABSENT_UNLESS_GAME_PLAYS extern
 ABSENT_UNLESS_GAME_PLAYS O game_music(O, O);
 X(music) double *music(O s) { lean_inc(s); lean_inc(tuning); return lean_float_array_cptr(keep(&flat, game_music(tuning, s))); }
+#define ABSENT_UNLESS_GAME_HAS_PICTURES extern
+ABSENT_UNLESS_GAME_HAS_PICTURES O game_pictures(O);
+X(pictures) double *pictures(void) { return lean_float_array_cptr(keep(&flat, game_pictures(lean_box(0)))); }
 #define ABSENT_OUTSIDE_TEST extern
 ABSENT_OUTSIDE_TEST O test_scenario(O, uint32_t), test_broken(O, O, O, O);
 static O words;
