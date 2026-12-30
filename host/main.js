@@ -252,6 +252,7 @@ async function start() {
   window.igata = { session, go, pause, screen, get info() { return { ...info, step: average }; } };
   if (first.code) await update(first); if (first.notes?.length) report(first.notes); reportTuning(first.tuningProblem); heard = tuningText(first);
   if (query.has('shot')) {
+    const [unhung] = trouble.pictures.notes; if (unhung) throw new Error(unhung.text);
     const data = await (await fetch('/shot-input')).json(); pause(true); session.open(data.replay); const shot = b => fetch('/shot', { method: 'POST', headers: { 'content-type': b.type }, body: b });
     if (data.film) { session.seek(data.film.to); return void await shot(await filmOf(data.film.from, data.film.to)); }
     session.seek(data.tick); paint(); canvas.toBlob(shot); return;
