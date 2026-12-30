@@ -212,7 +212,7 @@ const album = new Album(bytes); let hung;
 async function readyToHang({ pictures, pictureProblem }) {
   const news = JSON.stringify([pictures, pictureProblem]); if (news === hung) return () => { };
   const { album: gathered, broken } = await album.gather(pictures);
-  return () => { reportDrop(null); hung = broken.length ? undefined : news; screen.album = gathered; tellPictures(pictures, [pictureProblem, ...broken].filter(Boolean).join('\n')); };
+  return () => { hung = broken.length ? undefined : news; screen.album = gathered; tellPictures(pictures, [pictureProblem, ...broken].filter(Boolean).join('\n')); };
 }
 const hang = async m => { const show = await readyToHang(m); show(); if (session.state) guard(paint); setTimeout(showGallery); };
 function tellPictures(pictures, problem) {
@@ -275,7 +275,7 @@ async function start() {
     const es = new EventSource('/events');
     es.onmessage = e => { const m = JSON.parse(e.data); if (m.game && m.game !== game) return location.reload(); inOrder(async () => {
       if (m.kind === 'errors') return report(m.notes);
-      if (m.kind === 'pictures') { await hang(m); await painted(); return post('/painted', { id: m.id, kept: true }); }
+      if (m.kind === 'pictures') { reportDrop(null); await hang(m); await painted(); return post('/painted', { id: m.id, kept: true }); }
       if (m.kind === 'tuning') {
         adoptTuning(m); await painted(); return post('/painted', { id: m.id, kept: true });
       }
