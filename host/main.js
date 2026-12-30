@@ -189,7 +189,7 @@ const shelf = {
 };
 function advance() { const input = nextInput(), before = input && session.toSave(); session.step(input); if (input) shelf.replace(before); }
 
-const trouble = { game: { notes: [] }, tuning: { notes: [] }, shelf: { notes: [] }, pictures: { notes: [] }, drop: { notes: [] } };
+const trouble = { game: { notes: [] }, tuning: { notes: [] }, shelf: { notes: [] }, pictures: { notes: [] }, drop: { notes: [] }, gallery: { notes: [] } };
 function report(notes, title = '直前のコードのまま動いています') {
   trouble.game = { title, notes }; showTrouble();
 }
@@ -212,9 +212,9 @@ const album = new Album(bytes); let hung;
 async function readyToHang({ pictures, pictureProblem }) {
   const news = JSON.stringify([pictures, pictureProblem]); if (news === hung) return () => { };
   const { album: gathered, broken } = await album.gather(pictures);
-  return () => { hung = broken.length ? undefined : news; screen.album = gathered; tellPictures(pictures, [pictureProblem, ...broken].filter(Boolean).join('\n')); };
+  return () => { reportDrop(null); hung = broken.length ? undefined : news; screen.album = gathered; tellPictures(pictures, [pictureProblem, ...broken].filter(Boolean).join('\n')); };
 }
-const hang = async m => { const show = await readyToHang(m); reportDrop(null); show(); if (session.state) guard(paint); setTimeout(showGallery); };
+const hang = async m => { const show = await readyToHang(m); show(); if (session.state) guard(paint); setTimeout(showGallery); };
 function tellPictures(pictures, problem) {
   trouble.pictures = { title: '画像を直すまで、使える絵だけで動きます', notes: problem ? [{ text: problem }] : [] }; showTrouble(); listed = pictures;
 }
@@ -227,7 +227,8 @@ let listed = [], samples = [];
 function measurePictures() { samples = samplesOf(session.pictures()).map(shapes => ({ shapes, box: boxOf(shapes) })); screen.boxes = samples.map(s => s.box); }
 function showGallery() {
   if (window.IGATA || query.has('shot') || !session?.state) return;
-  try { gallery.show(listed, samples, screen.themes[screen.tried ?? screen.worn] ?? []); } catch (e) { reportDrop(`絵の一覧を出せません。${e.message}`); }
+  const notes = []; try { gallery.show(listed, samples, screen.themes[screen.tried ?? screen.worn] ?? []); } catch (e) { notes.push({ text: String(e.message ?? e) }); }
+  trouble.gallery = { title: '絵の一覧を出せませんでした', notes }; showTrouble();
 }
 let shown, edition, heard;
 const tuningText = m => JSON.stringify([m.tuning, m.tuningProblem]);
