@@ -232,7 +232,7 @@ themes Theme where
   night where
     ground := 0x101010
     line := 0xffffff
-`) }), swap('Look', 'import Game.World', 'import Game.World\nimport Game.Palette'), swap('Look', '@[export game_draw]', 'def paint : Draw Unit := do Draw.clear ground; Draw.circle ⟨0, 0⟩ 5 line\n\n@[export game_draw]'),
+`) }), swap('Look', 'import Game.World', 'import Game.World\nimport Game.Palette'), swap('Look', '@[export game_draw]', 'def paint : Draw Unit := do Draw.clear ground; Draw.freehand do Draw.circle ⟨0, 0⟩ 5 line\n\n@[export game_draw]'),
   swap('Look', '#[w.ward1.score.toFloat, Tuning.speed.val].foldl .push .empty', '(Draw.renderIn Theme.day paint).push w.ward1.score.toFloat'));
 
 const hung = both(dyed, files => ({ ...files, Pictures: file(['Igata', 'Game.Palette'], `structure Face where
@@ -245,7 +245,7 @@ pictures where
   /-- 犬 -/
   dog (f : Face) := fun p => Draw.circle p 7 line
 `) }), swap('Look', 'import Game.Palette', 'import Game.Palette\nimport Game.Pictures'),
-  swap('Look', 'Draw.circle ⟨0, 0⟩ 5 line', 'cat.draw { pos := ⟨9, 9⟩, scale := 8 } {}; dog.draw { pos := ⟨5, 5⟩ } {}'));
+  swap('Look', 'Draw.freehand do Draw.circle ⟨0, 0⟩ 5 line', 'cat.draw { pos := ⟨9, 9⟩, scale := 8 } {}; dog.draw { pos := ⟨5, 5⟩ } {}'));
 
 const changes = [
   { name: '役割の色', before: dyed, change: swap('Palette', '0xffffff', '0xeeeeee'), checked: 1 },
@@ -263,6 +263,7 @@ const changes = [
   { name: '絵の置き方', before: hung, change: swap('Look', 'scale := 8', 'scale := 8, facing := .left'), checked: 1, moves: true },
   { name: '図形の無い絵', before: hung, change: swap('Pictures', 'cat (f : Face) := fun p => Draw.circle p f.size line', 'cat'), wrong: ['Pictures', '('] },
   { name: '絵に無い名前で描く', before: hung, change: swap('Look', 'cat.draw', 'cow.draw'), wrong: ['Look', 'cow'] },
+  { name: '絵に並べない図形', before: dyed, change: swap('Look', 'Draw.freehand do Draw.circle', 'Draw.circle'), wrong: ['Look', 'Sketch'] },
   { name: '同じ名前の絵', before: hung, change: swap('Pictures', '  dog (f', '  cat (f'), wrong: ['Pictures', 'もう書いてある'] },
   { name: '表示名の無い絵', before: hung, change: swap('Pictures', '  /-- 猫 -/\n', ''), wrong: ['Pictures', '表示名'] },
   { name: '普段の様子が決まらない絵', before: hung, change: swap('Pictures', 'size : Float := 5', 'size : Float'), wrong: ['Pictures', 'size'] },

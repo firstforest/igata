@@ -7,7 +7,7 @@ open Igata Draw
 
 variable [Tuning]
 
-def shadow (p : Vec2) (r : Float) (fade : Float := 0.22) : Draw Unit := box (p + ⟨0, r * 0.75⟩) ⟨r * 2.1, r * 0.95⟩ (ink.fade fade) (r * 0.47)
+def shadow (p : Vec2) (r : Float) (fade : Float := 0.22) : Draw Unit := freehand do box (p + ⟨0, r * 0.75⟩) ⟨r * 2.1, r * 0.95⟩ (ink.fade fade) (r * 0.47)
 
 def foePicture : Species → Picture Face | .slime => slime | .goblin => goblin | .orc => orc | .golem => golem | .dragon => dragon
 
@@ -26,10 +26,9 @@ def drawKind (p : Vec2) (k : Kind) : Draw Unit :=
 
 def Thing.heart : Thing → Vec2 | .tree => ⟨0, -22⟩ | .tower => ⟨0, -20⟩ | _ => .zero
 
-
 def Health.cracks (h : Health) : Nat := if h.now = h.max then 0 else if h.share > 0.7 then 1 else if h.share > 0.4 then 2 else 3
 
-def drawCracks (p : Vec2) (t : Thing) (h : Health) (spin : Float := 0) : Draw Unit := do
+def drawCracks (p : Vec2) (t : Thing) (h : Health) (spin : Float := 0) : Draw Unit := freehand do
   let r := t.radius
   let thick := max 1.5 (r * 0.11)
   for i in [0:h.cracks] do
@@ -51,18 +50,18 @@ def Region.color : Region → Color
   | .nest => nestGround
 
 def Tile.draw (terrain : @& Terrain) (s : Spot) : Tile → Draw Unit
-  | .grass => do
+  | .grass => freehand do
     unless s.region matches .field do box p whole s.region.color
     if n % 5 = 0 then
       for d in [(-5 : Float), 0, 5] do segment (p + ⟨d, 4⟩) (p + ⟨d * 1.6, -4⟩) 2 (leafShade.fade 0.4)
     if n % 23 = 0 && s.region matches .field | .forest | .village then
       circle (p + ⟨13, 9⟩) 4 paper
       circle (p + ⟨13, 9⟩) 1.8 sun
-  | .dug => do
+  | .dug => freehand do
     unless s.region matches .field do box p whole s.region.color
     box p ⟨tile * 0.94, tile * 0.94⟩ (cliffSide.fade 0.45) 9
     for (d, r) in [((⟨-11, 6⟩ : Vec2), (4 : Float)), (⟨9, -9⟩, 3), (⟨13, 12⟩, 5)] do circle (p + d) r (cliffTop.fade 0.8)
-  | .cliff => do
+  | .cliff => freehand do
     box p whole cliffTop
     if (s.beside 0 1).any fun below => !terrain.tiles[below].isCliff then
       rect (p + ⟨-tile / 2, tile / 2 - 14⟩) ⟨tile + 1, 15⟩ cliffSide
@@ -79,7 +78,7 @@ def ringOut : Change := .grow 0.2 1 ++ .fade 0.8 0
 def popUp : Change := .slide .zero ⟨0, -34⟩ ++ .fade 1.6 0
 def spinAway : Change := .slide .zero ⟨0, -60⟩ ++ .grow 1 0.4 ++ .fade 1 0
 
-def drawShare (h : Health) (p : Vec2) (width : Float) : Draw Unit := do
+def drawShare (h : Health) (p : Vec2) (width : Float) : Draw Unit := freehand do
   rect (p + ⟨-width / 2, 0⟩) ⟨width, 6⟩ (ink.fade 0.5) 3
   rect (p + ⟨-width / 2, 0⟩) ⟨max 6 (width * h.share), 6⟩ (if h.weak then sun else berry) 3
 
@@ -92,7 +91,7 @@ def Species.hop (s : Species) (clock seed : Nat) : Float :=
 def Species.hopHeight : Species → Float | .slime => 7 | .goblin => 4 | _ => 2
 def Species.squash : Species → Float | .slime => 0.24 | .goblin => 0.1 | _ => 0.04
 
-def drawIntent (p : Body.Prowling names) : Draw Unit :=
+def drawIntent (p : Body.Prowling names) : Draw Unit := freehand <|
   match p.mind with
   | .windup w =>
     let k := 1 - w.left.val.fastFloat / 44
@@ -102,7 +101,7 @@ def drawIntent (p : Body.Prowling names) : Draw Unit :=
     | .breath => for i in [0:5] do segment p.pos (p.pos + Vec2.polar (245 * k) (w.aim.angle + (i.fastFloat - 2) * 0.17)) 10 (ember.fade 0.3)
   | _ => pure ()
 
-def drawFire (p : Body.Prowling names) (clock : Nat) : Draw Unit :=
+def drawFire (p : Body.Prowling names) (clock : Nat) : Draw Unit := freehand <|
   match p.mind with
   | .attack a => if a.blow = .breath then
       for i in [0:16] do
@@ -124,7 +123,7 @@ def drawProwler (p : Body.Prowling names) (name clock : Nat) (hero : Vec2) (lit 
   let hop := if dizzy then 0 else p.species.hop clock name
   let at_ := p.pos + tremble + ⟨0, -p.species.hopHeight * hop⟩
   drawSpecies at_ p.species { toward, dizzy, stretch := if dizzy then 1 else 1 + p.species.squash * (hop - 0.5), flash := if lit then some paper else none }
-  if dizzy then for i in [0:3] do polygon 5 (at_ + ⟨0, -p.species.radius - 9⟩ + Vec2.polar 13 (clock.fastFloat * 0.12 + i.fastFloat * 2.094)) 5 sun
+  if dizzy then for i in [0:3] do freehand do polygon 5 (at_ + ⟨0, -p.species.radius - 9⟩ + Vec2.polar 13 (clock.fastFloat * 0.12 + i.fastFloat * 2.094)) 5 sun
   shareOf p.health (p.pos + ⟨0, -p.species.radius - 16⟩) (max 30 (p.species.radius * 1.8))
 
 def liftHeight (kind : Kind) (hero : Hero) : Float := hero.level.radius + kind.radius * 0.9 + 6
@@ -140,8 +139,9 @@ def drawHeld (h : Body.Held names) (hero : Hero) (clock : Nat) (ceiling : Float)
     drawSpecies p species { toward := ⟨0, -0.4⟩, dizzy := true }
     let most := species.patience + 60 * (h.load.grip.val - h.load.weight)
     let width := 44
-    rect (p + ⟨-width / 2, -kind.radius - 16⟩) ⟨width, 6⟩ (ink.fade 0.5) 3
-    rect (p + ⟨-width / 2, -kind.radius - 16⟩) ⟨max 6 (width * left.val.fastFloat / most.fastFloat), 6⟩ sky 3
+    freehand do
+      rect (p + ⟨-width / 2, -kind.radius - 16⟩) ⟨width, 6⟩ (ink.fade 0.5) 3
+      rect (p + ⟨-width / 2, -kind.radius - 16⟩) ⟨max 6 (width * left.val.fastFloat / most.fastFloat), 6⟩ sky 3
   | .thing thing =>
     drawWorn p thing h.health { flash := if last then alarm clock else none }
     drawShare h.health ⟨p.x, max (ceiling + 4) (p.y - kind.tall - 16)⟩ (min 44 (kind.radius * 2))
@@ -157,7 +157,7 @@ def drawFlying (f : Body.Flying names) (clock : Nat) : Draw Unit := do
       | .bounces => 6 + 20 * (f.left.val.fastFloat * 0.3).sin.abs
     | .blown => 34 * (f.left.val.fastFloat * 0.224).sin.abs
   shadow f.pos (f.kind.radius * 0.9) 0.18
-  for i in [1:4] do circle (f.pos + ⟨0, -arc⟩ - f.speed * (i.fastFloat * 1.6)) (f.kind.radius * (0.8 - 0.17 * i.fastFloat)) (paper.fade (0.4 - 0.1 * i.fastFloat))
+  for i in [1:4] do freehand do circle (f.pos + ⟨0, -arc⟩ - f.speed * (i.fastFloat * 1.6)) (f.kind.radius * (0.8 - 0.17 * i.fastFloat)) (paper.fade (0.4 - 0.1 * i.fastFloat))
   let p := f.pos + ⟨0, -arc + 2 * (clock.fastFloat * 0.8).sin⟩
   match f.kind with
   | .foe s => drawSpecies p s { toward := f.speed.unit, dizzy := true }
@@ -179,24 +179,24 @@ def freshest (t : Trail steps α) : Float := Id.run do
   for (_, age) in t do out := max out (1 - age.val.fastFloat / steps.fastFloat)
   return out
 
-def lobes (g : Grain) (draw : Vec2 → Float → Draw Unit) : Draw Unit := do
+def lobes (g : Grain) (draw : Vec2 → Float → Sketch Unit) : Sketch Unit := do
   for i in [0:3] do draw (g.pos + Vec2.polar (g.size * 0.5) (g.angle + i.fastFloat * 2.0944)) (g.size * (0.7 - 0.08 * i.fastFloat))
 
-def puffRim (g : Grain) : Draw Unit := lobes g fun p r => circle p (r + 2) stoneShade
-def puffShade (g : Grain) : Draw Unit := lobes g fun p r => circle p r stoneLight
-def puffLight (g : Grain) : Draw Unit := lobes g fun p r => circle (p + ⟨r * -0.08, r * -0.22⟩) (r * 0.84) paper
+def puffRim (g : Grain) : Sketch Unit := lobes g fun p r => circle p (r + 2) stoneShade
+def puffShade (g : Grain) : Sketch Unit := lobes g fun p r => circle p r stoneLight
+def puffLight (g : Grain) : Sketch Unit := lobes g fun p r => circle (p + ⟨r * -0.08, r * -0.22⟩) (r * 0.84) paper
 
-def billow (puffs : (Grain → Draw Unit) → Draw Unit) : Draw Unit := do
+def billow (puffs : (Grain → Sketch Unit) → Draw Unit) : Draw Unit := do
   puffs puffRim
   puffs puffShade
   puffs puffLight
 
-def smokeOf (f : Footfall) (look : Grain → Draw Unit) : Spray 34 :=
+def smokeOf (f : Footfall) (look : Grain → Sketch Unit) : Spray 34 :=
   let r := f.size
   { origin := f.foot, count := 1, size := ⟨r * 0.5, r * 0.75⟩, reach := ⟨r * 0.6, r * 1.3⟩, heading := .toward (.zero - f.way) 0.6, turn := ⟨-0.04, 0.04⟩, shortest := 26
     change := .slide .zero ⟨0, -r * 0.5⟩ ++ .grow 1 0, ease := .speedUp, look }
 
-def dustAt (l : Landing) (look : Grain → Draw Unit) : Spray 22 :=
+def dustAt (l : Landing) (look : Grain → Sketch Unit) : Spray 22 :=
   { origin := l.pos, count := 6 + (l.size / 8).toUInt32.toNat, size := ⟨7, 7 + l.size * 0.25⟩, reach := ⟨l.size * 0.9 + 8, l.size * 1.2 + 20⟩, apart := 6, shortest := 16, change := .slide .zero ⟨0, -6⟩ ++ .grow 1 0, ease := .speedUp, look }
 
 def Thing.shardColors : Thing → Color × Array Color
@@ -231,12 +231,12 @@ def Wreck.pieces (w : Wreck) : List (Spray 26) :=
   | .thing t => [shardsOf t w.pos, starsOf t.radius w.pos]
 
 def drawWreck (w : Wreck) (age : Fin steps) : Draw Unit := do
-  posed (burstOut.during age .slowDown) w.pos do circle w.pos (w.kind.radius * 1.9) paper 5
+  posed (burstOut.during age .slowDown) w.pos do freehand do circle w.pos (w.kind.radius * 1.9) paper 5
   match w.kind with
   | .foe s => posed (spinAway.during age .slowDown) w.pos do drawSpecies w.pos s { toward := ⟨0, 1⟩, dizzy := true }
   | .thing .barrel => pure ()
   | .thing _ => posed (popUp.during age .slowDown) w.pos do
-      box (w.pos + ⟨0, -34⟩) ⟨92, 28⟩ (ink.fade 0.75) 14
+      freehand do box (w.pos + ⟨0, -34⟩) ⟨92, 28⟩ (ink.fade 0.75) 14
       text "壊れた！" (w.pos + ⟨0, -34⟩) 18 paper
 
 def quakeOf (fx : Effects) (clock : Nat) : Vec2 := Id.run do
@@ -273,7 +273,7 @@ def Body.layer (b : Battle) (eye : Camera) (flash : Crowd names (Option (Fin 7))
 
 def Battle.shaken (b : Battle) (fx : Effects) : Camera := { b.camera with focus := b.camera.focus + quakeOf fx b.clock }
 
-def edged (p : Vec2) (r : Float) (outline : Float := 0) : Draw Unit := do
+def edged (p : Vec2) (r : Float) (outline : Float := 0) : Draw Unit := freehand do
   circle p (r + 1.5) (ink.fade 0.8) (if outline > 0 then outline + 3 else 0)
   circle p r paper outline
 
@@ -296,7 +296,7 @@ def drawTags (tags : List Tag) : Draw Unit := do
   let mut left : Float := 8
   for tag in tags do
     let p : Vec2 := ⟨left + tag.width / 2, 519⟩
-    box p ⟨tag.width, tag.size + 11⟩ (ink.fade 0.7) (tag.size / 2 + 5)
+    freehand do box p ⟨tag.width, tag.size + 11⟩ (ink.fade 0.7) (tag.size / 2 + 5)
     text tag.words p tag.size tag.color
     left := left + tag.width + 6
 
@@ -330,7 +330,7 @@ def drawAim (b : Battle) (fx : Effects) (courses : Array Course) : Draw Unit := 
     edged place.vec 12 3
     edged place.vec 2.5
 
-def drawUprootable (terrain : @& Terrain) (w : Wall) (strength : Float) : Draw Unit := do
+def drawUprootable (terrain : @& Terrain) (w : Wall) (strength : Float) : Draw Unit := freehand do
   for s in w.heart :: w.beside do box (terrain.tiles.center s) ⟨36, 36⟩ (paper.fade strength) 8
 
 def drawBattle (b : Battle) (fx : Effects) (courses : Array Course := #[]) : Draw Unit := do
@@ -343,9 +343,9 @@ def drawBattle (b : Battle) (fx : Effects) (courses : Array Course := #[]) : Dra
     let hands := Hands.within b.bodies
     unless hands matches .two .. do
       let ground := b.ground
-      if hands matches .empty then for s in ground.graspable b.hero do circle s.pos (s.radius + 7) (paper.fade 0.35) 2
+      if hands matches .empty then for s in ground.graspable b.hero do freehand do circle s.pos (s.radius + 7) (paper.fade 0.35) 2
       match ground.choose b.hero .button none with
-      | some (.body s) => if s.weight ≤ b.hero.level.val then circle s.pos (s.radius + 7) (paper.fade 0.75) 3
+      | some (.body s) => if s.weight ≤ b.hero.level.val then freehand do circle s.pos (s.radius + 7) (paper.fade 0.75) 3
       | some (.wall u) => drawUprootable b.terrain u.wall (if b.aiming.mouse.isSome then 0.25 else 0.5)
       | none => pure ()
       if let some (.wall u) := (b.aiming.mouse.map eye.toWorld).bind fun place => ground.choose b.hero .mouse (some place) then drawUprootable b.terrain u.wall 0.6
@@ -357,34 +357,35 @@ def drawBattle (b : Battle) (fx : Effects) (courses : Array Course := #[]) : Dra
     let layers := hero ++ b.bodies.foldRef #[] fun all r body => match body.layer b eye flash stuck r with | some l => all.push l | none => all
     for l in layers.qsort (fun x y => x.depth < y.depth) do l.look
     if b.bodies.any (·.hides b.hero) then
-      circle b.hero.pos (b.hero.level.radius + 8) ink 7
-      circle b.hero.pos (b.hero.level.radius + 7) amber 4
+      freehand do
+        circle b.hero.pos (b.hero.level.radius + 8) ink 7
+        circle b.hero.pos (b.hero.level.radius + 7) amber 4
     for body in b.bodies do if let .prowling p := body then drawFire p b.clock
     let budged := b.bodies.foldRef #[] fun all r body => match stuck.get r, body.heaviness with
       | some age, some (pos, weight) => all.push (age, pos, weight)
       | _, _ => all
     for (age, pos, weight) in budged do posed (popUp.during age .slowDown) pos do
-      box (pos + ⟨0, -48⟩) ⟨78, 28⟩ (paper.fade 0.9) 14
+      freehand do box (pos + ⟨0, -48⟩) ⟨78, 28⟩ (paper.fade 0.9) 14
       text s!"重さ {weight}" (pos + ⟨0, -48⟩) 19 ink
     fx.wrecks.spray fun w => if eye.sees w.pos 160 then w.pieces else []
     for (w, age) in fx.wrecks do drawWreck w age
-    for (s, age) in fx.rings do posed (ringOut.during age .slowDown) s.pos do circle s.pos s.reach paper 8
+    for (s, age) in fx.rings do posed (ringOut.during age .slowDown) s.pos do freehand do circle s.pos s.reach paper 8
     for (s, age) in fx.blasts do
-      posed (burstOut.during age .slowDown) s.pos do
+      posed (burstOut.during age .slowDown) s.pos do freehand do
         circle s.pos s.reach ember
         circle s.pos (s.reach * 0.6) sun
     for (h, age) in fx.pops do posed (popUp.during age .slowDown) h.pos do
       let size := 17 + 3 * h.power.fastFloat.log2
-      circle (h.pos + ⟨0, -26⟩) (size * 0.85) (ink.fade 0.6)
+      freehand do circle (h.pos + ⟨0, -26⟩) (size * 0.85) (ink.fade 0.6)
       text (toString h.power) (h.pos + ⟨0, -26⟩) size sun
 
-def drawGauge (p : Vec2) (width share : Float) (c : Color) : Draw Unit := do
+def drawGauge (p : Vec2) (width share : Float) (c : Color) : Draw Unit := freehand do
   rect p ⟨width, 16⟩ (ink.fade 0.55) 8
   if share > 0 then rect (p + ⟨2, 2⟩) ⟨max 12 ((width - 4) * min 1 share), 12⟩ c 6
 
 def Verdict.healthLeft (v : Verdict) (h : Health) : Nat := match v with | .won => h.now.val | .lost => 0
 
-def drawPlaque (p size : Vec2) : Draw Unit := box p size (ink.fade 0.6) 12
+def drawPlaque (p size : Vec2) : Draw Unit := freehand do box p size (ink.fade 0.6) 12
 
 def drawSpree (spree : Spree) (cheer : Float) : Draw Unit := do
   let size := min 74 (34 + 5 * spree.count.fastFloat.log2) * (1 + 0.18 * cheer)
@@ -398,7 +399,7 @@ def drawSpree (spree : Spree) (cheer : Float) : Draw Unit := do
 
 def drawHud (b : Battle) (fx : Effects) (health : Nat) : Draw Unit := do
   let h := b.hero
-  circle ⟨46, 44⟩ 30 (ink.fade 0.6)
+  freehand do circle ⟨46, 44⟩ 30 (ink.fade 0.6)
   text (toString h.level.val) ⟨46, 44⟩ 34 sun
   drawGauge ⟨84, 24⟩ 210 (health.fastFloat / h.health.max.val.fastFloat) berry
   drawGauge ⟨84, 46⟩ 210 (if h.level.next?.isSome then h.xp.fastFloat / h.level.toNext.fastFloat else 1) sky

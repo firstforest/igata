@@ -1,5 +1,6 @@
 import Game.World
 import Game.Screen
+import Game.Pictures
 namespace Game
 open Igata Draw
 
@@ -15,7 +16,7 @@ def drawHills (eye : Camera) (depth gap height : Float) (c : Color) : Draw Unit 
     for i in [0:8] do
       let k := first + i.fastFloat
       let size := height * (1 + 0.28 * (k * 2.4).sin)
-      circle ⟨k * gap, 640 - size * 0.35⟩ size c
+      freehand do circle ⟨k * gap, 640 - size * 0.35⟩ size c
 
 def drawClouds (eye : Camera) (clock : Nat) : Draw Unit := do
   let view := farther eye 0.08
@@ -25,7 +26,7 @@ def drawClouds (eye : Camera) (clock : Nat) : Draw Unit := do
     for i in [0:5] do
       let k := first + i.fastFloat
       let p : Vec2 := ⟨k * 330 - drift, 90 + 40 * (k * 1.7).sin⟩
-      for (d, r) in [((⟨-34, 6⟩ : Vec2), (22 : Float)), (⟨0, -6⟩, 32), (⟨36, 6⟩, 24)] do circle (p + d) r (paper.fade 0.75)
+      cloud.draw { pos := p } {}
 
 def drawSky (eye : Camera) (clock : Nat) : Draw Unit := do
   drawClouds eye clock
@@ -38,101 +39,34 @@ def drawTile (field : Field) (x y : Int) : Draw Unit := do
   match field.tileAt x y with
   | .air => pure ()
   | .soil =>
-    box p ⟨tile + 1, tile + 1⟩ soil
-    if bare then
-      box (p + ⟨0, -14⟩) ⟨tile + 1, 14⟩ grass
-      for i in [0:3] do circle (p + ⟨-13 + 13 * i.fastFloat, -7⟩) 6.5 grass
-    else circle (p + ⟨if (x + y) % 2 = 0 then -8 else 9, if x % 3 = 0 then 8 else -6⟩) 3 bark
-  | .branch =>
-    box (p + ⟨0, -13⟩) ⟨tile + 2, 13⟩ bark 5
-    circle (p + ⟨-8, -20⟩) 5 grass
-    circle (p + ⟨10, -5⟩) 5 grass
-  | .thorn =>
-    for i in [0:3] do polygon 3 (p + ⟨-13 + 13 * i.fastFloat, 11⟩) 12 (if bare then thorn else deepThorn) (-1.5708)
-  | .mushroom =>
-    box (p + ⟨0, 8⟩) ⟨18, 26⟩ paper 6
-    box (p + ⟨0, -9⟩) ⟨44, 22⟩ mushroom 11
-    for d in [(-12 : Float), 1, 13] do circle (p + ⟨d, -11⟩) 3.5 paper
+    if bare then grassySoil.draw { pos := p } {}
+    else buriedSoil.draw { pos := p } { at_ := ⟨if (x + y) % 2 = 0 then -8 else 9, if x % 3 = 0 then 8 else -6⟩ }
+  | .branch => twig.draw { pos := p } {}
+  | .thorn => spikes.draw { pos := p } { covered := !bare }
+  | .mushroom => toadstool.draw { pos := p } {}
 
 def drawField (field : Field) (eye : Camera) : Draw Unit := do
   let seen := eye.shown
   for x in cells seen.corner.x seen.farCorner.x do
     for y in cells seen.corner.y seen.farCorner.y do drawTile field x y
 
-def drawLift (l : Lift) (clock : Nat) : Draw Unit := do
-  let p := l.pos clock
-  box (p + ⟨0, 7⟩) ⟨tile * 2, 14⟩ leaf 7
-  segment (p + ⟨-32, 5⟩) (p + ⟨32, 5⟩) 2 (paper.fade 0.6)
-  for d in [(-18 : Float), 0, 18] do segment (p + ⟨d, 5⟩) (p + ⟨d + 7, 11⟩) 2 (paper.fade 0.4)
+def drawDrop (p : Vec2) (sway : Float) : Draw Unit := dewdrop.draw { pos := p + ⟨0, 3 * sway.sin⟩ } {}
 
-def drawDrop (p : Vec2) (sway : Float) : Draw Unit := do
-  let p := p + ⟨0, 3 * sway.sin⟩
-  polygon 3 (p + ⟨0, -6⟩) 8 water (-1.5708)
-  circle (p + ⟨0, 2⟩) 7.5 water
-  circle (p + ⟨-2.5, 1⟩) 2.2 (paper.fade 0.9)
+def drawBud (spot : Spot) (share : Float) : Draw Unit :=
+  if share > 0 then flower.draw { pos := spot.center } { share } else closedBud.draw { pos := spot.center } {}
 
-def drawBud (spot : Spot) (open_ : Float) : Draw Unit := do
-  let p := spot.center
-  segment (p + ⟨0, 20⟩) (p + ⟨0, -14⟩) 4 leaf
-  circle (p + ⟨7, 6⟩) 5 leaf
-  if open_ > 0 then
-    for i in [0:6] do circle (p + ⟨0, -20⟩ + Vec2.polar (10 * open_) (i.fastFloat * 1.0472)) (4 + 4 * open_) petal
-    circle (p + ⟨0, -20⟩) 6 pollen
-  else box (p + ⟨0, -20⟩) ⟨12, 18⟩ bud 6
+def drawPond (spot : Spot) (clock : Nat) : Draw Unit := pond.draw { pos := spot.center + ⟨0, 18⟩ } { shift := 6 * (clock.fastFloat * 0.05).sin }
 
-def drawPond (spot : Spot) (clock : Nat) : Draw Unit := do
-  let p := spot.center + ⟨0, 18⟩
-  box p ⟨100, 18⟩ water 9
-  box (p + ⟨6 * (clock.fastFloat * 0.05).sin, -3⟩) ⟨56, 4⟩ (paper.fade 0.5) 2
-  segment (p + ⟨38, 0⟩) (p + ⟨38, -52⟩) 4 leaf
-  box (p + ⟨38, -56⟩) ⟨10, 26⟩ bark 5
-  segment (p + ⟨30, 0⟩) (p + ⟨24, -40⟩) 3 leaf
-  box (p + ⟨-30, -8⟩) ⟨26, 8⟩ grass 4
-
-def drawBugBody (p : Vec2) (species : Species) (side : LeftRight) (crouch : Float) : Draw Unit := do
-  let s := side.sign
-  match species with
-  | .ladybug =>
-    circle (p + ⟨s * 11, 3⟩) 7 ink
-    box p ⟨28, 22⟩ ladybug 11
-    box (p + ⟨0, 9⟩) ⟨26, 6⟩ ink 3
-    segment (p + ⟨0, -10⟩) (p + ⟨0, 6⟩) 2 ink
-    circle (p + ⟨-7, -2⟩) 3 ink
-    circle (p + ⟨7, -2⟩) 3 ink
-  | .hopper =>
-    let knee := -16 + 8 * crouch
-    segment (p + ⟨-s * 4, 2⟩) (p + ⟨-s * 13, knee⟩) 4 hopperLeg
-    segment (p + ⟨-s * 13, knee⟩) (p + ⟨-s * 15, 11⟩) 4 hopperLeg
-    box (p + ⟨0, 2⟩) ⟨30, 13⟩ hopper 6
-    circle (p + ⟨s * 13, -1⟩) 7 hopper
-    circle (p + ⟨s * 15, -3⟩) 2.5 ink
+def drawHopper (pos : Vec2) (side : LeftRight) (crouch : Float) : Draw Unit := grasshopper.draw { pos, facing := side } { side, crouch }
 
 def drawBug (b : Bug) : Draw Unit :=
   match b with
-  | .ladybug l => drawBugBody l.pos .ladybug l.facing 0
-  | .hopper (.crouching c) => drawBugBody c.pos .hopper c.facing 1
-  | .hopper (.leaping l) => drawBugBody l.pos .hopper l.facing 0
+  | .ladybug l => beetle.draw { pos := l.pos, facing := l.facing } { side := l.facing }
+  | .hopper (.crouching c) => drawHopper c.pos c.facing 1
+  | .hopper (.leaping l) => drawHopper l.pos l.facing 0
 
-structure Stance where
-  size : Vec2
-  legs : Float
-  smiling : Bool := true
-
-def drawFrogBody (p : Vec2) (side : LeftRight) (stance : Stance) : Draw Unit := do
-  let s := side.sign
-  let size := stance.size
-  let foot := p.y + Frog.half.y
-  let body : Vec2 := ⟨p.x, foot - size.y / 2 - stance.legs⟩
-  for d in [(-9 : Float), 9] do
-    segment ⟨p.x + d, body.y + size.y * 0.3⟩ ⟨p.x + d * 1.2, foot - 2⟩ 6 frogShade
-    box ⟨p.x + d * 1.2 + s * 3, foot - 2⟩ ⟨13, 5⟩ frogShade 2.5
-  box body size frogSkin (min size.x size.y / 2)
-  box (body + ⟨s * 3, size.y * 0.18⟩) ⟨size.x * 0.6, size.y * 0.5⟩ belly (size.y * 0.22)
-  for d in [(-7 : Float), 8] do
-    let eye := body + ⟨s * 3 + d, -size.y / 2 - 1⟩
-    circle eye 6.5 frogSkin
-    circle eye 4.5 paper
-    if stance.smiling then circle (eye + ⟨s * 1.5, 0⟩) 2.4 ink else segment (eye + ⟨-2, 0⟩) (eye + ⟨2, 0⟩) 1.6 ink
+def drawFrogBody (pos : Vec2) (stance : Stance) : Draw Unit :=
+  frog.draw { pos, facing := stance.side, stretch := stance.size.y / ({} : Stance).size.y } stance
 
 def stretchedBy (fx : Effects) : Float := Id.run do
   let mut out := 0
@@ -148,7 +82,7 @@ def drawFrog (frog : Frog) (fx : Effects) (clock : Nat) : Draw Unit :=
     | .standing s => if s.run.abs > 0.5 then 2 + 3 * (clock.fastFloat * 0.45).sin.abs else 1 + 0.6 * (clock.fastFloat * 0.07).sin
     | .rising _ => 7
     | .falling _ => 4
-  drawFrogBody frog.pos frog.facing { size, legs }
+  drawFrogBody frog.pos { side := frog.facing, size, legs }
 
 def flatten : Change := .slide .zero ⟨0, 26⟩ ++ .fade 1 0
 def soar : Change := .slide .zero ⟨0, -34⟩ ++ .grow 1 1.5 ++ .fade 1 0
@@ -172,7 +106,7 @@ def drawTrip (t : Trip) (fx : Effects) (frog : Draw Unit) : Draw Unit := do
   through fx.eye do
     if onScreen course.goal.center then drawPond course.goal t.clock
     drawField course.field fx.eye
-    for l in course.field.lifts do drawLift l t.clock
+    for l in course.field.lifts do raft.draw { pos := l.pos t.clock } {}
     let blooming (bud : Spot) : Option Float := Id.run do
       let mut out := none
       for (spot, age) in fx.blooms do if spot = bud then out := some (min 1 (age.val.fastFloat / 18))
@@ -181,17 +115,17 @@ def drawTrip (t : Trip) (fx : Effects) (frog : Draw Unit) : Draw Unit := do
     for d in t.drops do if onScreen d.center then drawDrop d.center (t.clock.fastFloat * 0.08 + d.x.fastFloat)
     for (d, age) in fx.gathered do posed (soar.during age .slowDown) d.center do drawDrop d.center 0
     for b in t.bugs do if onScreen b.pos then drawBug b
-    for (b, age) in fx.squashed do posed (flatten.during age .speedUp) b.pos do box (b.pos + ⟨0, 7⟩) ⟨36, 9⟩ b.species.color 4
+    for (b, age) in fx.squashed do posed (flatten.during age .speedUp) b.pos do freehand do box (b.pos + ⟨0, 7⟩) ⟨36, 9⟩ b.species.color 4
     fx.squashed.spray fun b => [splashOf b]
     fx.dust.spray fun p => [dustAt p]
     frog
-    for (p, age) in fx.fainted do drawFrogBody (p + faintPath age) t.frog.facing { size := ⟨32, 22⟩, legs := 6, smiling := false }
+    for (p, age) in fx.fainted do drawFrogBody (p + faintPath age) { side := t.frog.facing, size := ⟨32, 22⟩, legs := 6, smiling := false }
 
 def dance (left : Pos) : Vec2 := ⟨0, -26 * (left.val.fastFloat * 0.16).sin.abs⟩
 
 def drawHome : Draw Unit := do
   drawSky { focus := ⟨500, 270⟩, zoom } 0
-  rect ⟨0, 500⟩ ⟨960, 40⟩ grass
+  freehand do rect ⟨0, 500⟩ ⟨960, 40⟩ grass
 
 def drawWorld (w : World) : Draw Unit := do
   clear sky
@@ -201,7 +135,7 @@ def drawWorld (w : World) : Draw Unit := do
   | .fainted f => drawTrip f.trip w.effects (pure ())
   | .arrived a =>
     let frog := a.trip.frog
-    drawTrip a.trip w.effects do drawFrogBody (frog.pos + dance a.left) frog.facing { size := ⟨30, 26⟩, legs := 4 }
+    drawTrip a.trip w.effects do drawFrogBody (frog.pos + dance a.left) { side := frog.facing, size := ⟨30, 26⟩, legs := 4 }
     text "池についた！" ⟨480, 170⟩ 54 leaf
   | .cleared c => drawHome; c.screen.draw
 

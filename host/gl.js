@@ -111,7 +111,8 @@ export class Screen {
       if (kind === 8) {
         const frame = this.album.frames[b[i + 6]], box = this.boxes[b[i + 6]]; if (!frame || !box) continue;
         const size = b[i + 3] * zoom, side = Math.sign(b[i + 4]), stretch = Math.abs(b[i + 4]), tall = (box.bottom - box.top) * size / 2, h = tall * stretch, w = tall * frame.aspect / stretch, [left, right] = side < 0 ? [frame.u1, frame.u0] : [frame.u0, frame.u1];
-        room(1); d.set([x + side * (box.left + box.right) / 2 * size, y + box.bottom * size - h, w, h, b[i + 5], b[i + 8] < 0 ? 0 : 1, frame.layer, kind, r, g, bl, a, left, frame.v0, right, frame.v1], o); o += STRIDE; i += b[i + 7]; continue;
+        const turn = b[i + 5], cos = Math.cos(turn), sin = Math.sin(turn), aside = side * (box.left + box.right) / 2 * size, down = box.bottom * size - h;
+        room(1); d.set([x + aside * cos - down * sin, y + aside * sin + down * cos, w, h, turn, b[i + 8] < 0 ? 0 : 1, frame.layer, kind, r, g, bl, a, left, frame.v0, right, frame.v1], o); o += STRIDE; i += b[i + 7]; continue;
       }
       if (kind === 2) {
         const size = b[i + 3] * zoom, n = b[i + 4], list = []; let w = 0;

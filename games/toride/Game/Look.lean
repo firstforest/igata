@@ -15,12 +15,12 @@ def drawWorld (w : World) : Draw Unit := do
     p.battle.screen.draw
   | .over o =>
     drawField o.battle w.effects
-    rect .zero ⟨screenW, screenH⟩ (ink.fade 0.7)
+    freehand do rect .zero ⟨screenW, screenH⟩ (ink.fade 0.7)
     o.screen.draw
 where
   drawKeepEmblem : Draw Unit := do
     for (x, side) in [(130.0, Side.mine), (830.0, .theirs)] do
-      for (k, kind) in [(0.0, Kind.soldier .sword), (1.0, .soldier .bow), (2.0, .soldier .sword)] do drawBody ⟨x, 230 + 40 * k⟩ kind side.color
+      for (k, kind) in [(0.0, Kind.soldier .sword), (1.0, .soldier .bow), (2.0, .soldier .sword)] do drawLooking (side.troop kind) ⟨x, 230 + 40 * k⟩ none
 
 @[export game_draw] def look [Tuning] (w : World) : FloatArray := renderIn Theme.plain (drawWorld w)
 end Game

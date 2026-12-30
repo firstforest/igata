@@ -37,7 +37,7 @@ inductive PlayAct | leave
 def Phase.Playing.screen (p : Phase.Playing) : Pinned PlayAct Unit :=
   let t := p.trip
   let readout (width : Float) (label : String) : Ui PlayAct Unit := picture ⟨width, 44⟩ fun center => do
-    Draw.box center ⟨width, 36⟩ (paper.fade 0.85) 18
+    Draw.freehand do Draw.box center ⟨width, 36⟩ (paper.fade 0.85) 18
     Draw.text label center 17 ink
   do
     pinned .topLeft (margin := 12) do

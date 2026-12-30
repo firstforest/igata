@@ -26,7 +26,7 @@ structure HeroFace where
   swing : Float := 0
   blinks : Bool := false
 
-def drawEyes (p : Vec2) (gap size : Float) (f : Face) : Draw Unit := do
+def drawEyes (p : Vec2) (gap size : Float) (f : Face) : Sketch Unit := do
   for side in [(-1 : Float), 1] do
     let eye := p + ⟨side * gap, 0⟩ + f.toward * (gap * 0.45)
     if f.dizzy then
@@ -39,7 +39,7 @@ def drawEyes (p : Vec2) (gap size : Float) (f : Face) : Draw Unit := do
 
 def Species.color : Species → Color | .slime => sky | .goblin => leaf | .orc => wood | .golem => stone | .dragon => crimson
 
-def sketchSpecies (s : Species) (f : Face) (p : Vec2) : Draw Unit := do
+def sketchSpecies (s : Species) (f : Face) (p : Vec2) : Sketch Unit := do
   let r := s.radius
   let skin := f.tint s.color
   match s with
@@ -80,7 +80,7 @@ def sketchSpecies (s : Species) (f : Face) (p : Vec2) : Draw Unit := do
     drawEyes (p + ⟨0, -10⟩) 14 8 f
     for side in [(-1 : Float), 1] do circle (p + f.toward * (18 : Float) + ⟨side * 6, 6⟩) 2.6 ink
 
-def sketchThing (t : Thing) (f : ThingFace) (p : Vec2) : Draw Unit := do
+def sketchThing (t : Thing) (f : ThingFace) (p : Vec2) : Sketch Unit := do
   let part (x y : Float) : Vec2 := p + Vec2.turned ⟨x, y⟩ f.spin
   match t with
   | .pebble =>
@@ -122,7 +122,7 @@ def sketchThing (t : Thing) (f : ThingFace) (p : Vec2) : Draw Unit := do
     box (p + ⟨0, -34⟩) ⟨10, 18⟩ (f.tint ink) 5
     for d in [((⟨-13, -8⟩ : Vec2)), ⟨11, 4⟩, ⟨-9, 14⟩, ⟨13, -50⟩] do box (p + d) ⟨12, 6⟩ (f.tint stone) 2
 
-def sketchHero (f : HeroFace) (p : Vec2) : Draw Unit := do
+def sketchHero (f : HeroFace) (p : Vec2) : Sketch Unit := do
   let r := f.radius
   let skin := if f.blinks then paper else amber
   let across : Vec2 := ⟨-f.toward.y, f.toward.x⟩

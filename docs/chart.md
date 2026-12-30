@@ -39,11 +39,11 @@ def land : TileMap cols rows Ground := { tileSize := 36, tiles := room.tiles }
 描き方は、描画側のファイルに種類ごとに書く。`_` でまとめずに書いておくと、種類を追加したときに、書き忘れた箇所が型エラーになる。
 
 ```lean
-def Ground.draw (s : Spot cols rows) : Ground → Draw Unit
+def Ground.sketch (s : Spot cols rows) : Ground → Sketch Unit
   | .grass => pure ()
   | .rock => box (land.center s) ⟨36, 36⟩ stone
 
-land.draw camera.shown fun s ground => ground.draw s
+land.draw camera.shown fun s ground => freehand (ground.sketch s)
 ```
 
 | 書き方 | 内容 |

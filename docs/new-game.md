@@ -13,7 +13,7 @@
 | `Game.heard` | `Array Cue → FloatArray` |
 | `Game.dump` | `World → String` |
 
-ページを閉じても残すデータは `saves World.フィールド名` で、再生する曲は `plays 関数名` で、画像に替えられる絵は `pictures` で指定します。
+ページを閉じても残すデータは `saves World.フィールド名` で、再生する曲は `plays 関数名` で、登場する絵は `pictures` で指定します。`pictures` に並べない図形は、`freehand` で囲まないとエラーになります([絵の描き方](picture.md))。
 
 `dev` の画面の「一覧の画像にする」で、いま映っている画面が `thumbnail.png` に保存され、公開ページの一覧に出ます。
 
