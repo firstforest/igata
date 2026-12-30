@@ -1,23 +1,19 @@
 import Game.World
 import Game.Actions
-import Game.Palette
+import Game.Pictures
 namespace Game
 open Igata Ui
-
-def Side.color : Side → Color | .mine => mineInk | .theirs => theirsInk
-def Side.deep : Side → Color | .mine => mineDeep | .theirs => theirsDeep
-def Side.shine : Side → Color | .mine => mineShine | .theirs => theirsShine
 
 def Tally.share (t : Tally) (side : Side) : Float := (t.get side).fastFloat / t.whole.fastFloat
 def Tally.percent (t : Tally) (side : Side) : String :=
   let tenths := t.get side * 1000 / t.whole
   s!"{tenths / 10}.{tenths % 10}%"
 
-def gauge (width share : Float) (tint : Color) (center : Vec2) : Draw Unit := do
+def gauge (width share : Float) (tint : Color) (center : Vec2) : Draw Unit := Draw.freehand do
   Draw.box center ⟨width, 18⟩ (paper.fade 0.18) 9
   if share > 0 then Draw.rect (center - ⟨width / 2, 9⟩) ⟨max 18 (width * share), 18⟩ tint 9
 
-def tug (size : Vec2) (tally : Tally) (center : Vec2) : Draw Unit := do
+def tug (size : Vec2) (tally : Tally) (center : Vec2) : Draw Unit := Draw.freehand do
   Draw.box center size bareFloor
   let corner := center - size * (0.5 : Float)
   let theirs := size.x * tally.share .theirs
@@ -61,8 +57,9 @@ def Phase.Playing.screen (p : Phase.Playing) : Pinned PlayAct Unit := do
   if let .burst b := p.round.painters.mine then
     pinned .bottom (margin := 66) do
       picture ⟨300, 48⟩ fun center => do
-        Draw.box center ⟨300, 48⟩ theirsInk 16
-        Draw.box center ⟨296, 44⟩ ink 14
+        Draw.freehand do
+          Draw.box center ⟨300, 48⟩ theirsInk 16
+          Draw.box center ⟨296, 44⟩ ink 14
         Draw.text s!"はじけた！ あと{(b.left.val + 59) / 60}秒で戻る" center 18 paper
   pinned .topRight (margin := 12) do
     shortcut .again .again do

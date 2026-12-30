@@ -1,5 +1,6 @@
 import Game.World
 import Game.Screen
+import Game.Pictures
 namespace Game
 open Igata Draw
 
@@ -8,7 +9,7 @@ variable [Tuning]
 def eyeOn (hero : Vec2) : Camera := { focus := hero, zoom }
 def onScreen [Located α] (eye : Vec2) (a : α) : Bool := (eyeOn eye).sees (Located.pos a) (margin := 20)
 
-def drawGround (seen : Area) : Draw Unit := do
+def drawGround (seen : Area) : Draw Unit := freehand do
   let gap := 80
   let first (low : Float) : Float := (low / gap).floor
   let count (length : Float) : Nat := (length / gap).toUInt32.toNat + 3
@@ -16,54 +17,46 @@ def drawGround (seen : Area) : Draw Unit := do
     for j in [0:count seen.size.y] do
       box ⟨(first seen.corner.x + i.fastFloat) * gap, (first seen.corner.y + j.fastFloat - 0.5) * gap⟩ ⟨3, 3⟩ speck 1
 
-def ailmentTint [Victim α] (a : α) (base : Color) : Color :=
-  if Burnable.burning a then flame
-  else if Freezable.frozen a then ice
-  else if Poisonable.poisoned a then toxic
-  else base
+def ailment [Victim α] (a : α) : Option Color :=
+  if Burnable.burning a then some flame
+  else if Freezable.frozen a then some ice
+  else if Poisonable.poisoned a then some toxic
+  else none
 
-def foeTint (e : Enemy.Alive) (lit : Bool) (base : Color) : Color := if lit then paper else ailmentTint e base
+def ailmentDye : Float := 0.5
 
-def drawBody (pos : Vec2) (body : Body) (face : Float) (tint : Color → Color) : Draw Unit := do
+def Act.posture : Act → Posture
+  | .windup w => .bracing (1 - w.left.val.fastFloat / 36)
+  | .dash d => .rushing d.dir.angle
+  | .rest _ => .resting
+  | .approach _ => .walking
+
+def Spit.swollen : Spit → Float | .swell s => 1 - s.left.val.fastFloat / 30 | .prowl _ => 0
+
+def drawBody (pos : Vec2) (body : Body) (toward : Float) (flash : Option Color) (dyed : Float := 1) : Draw Unit :=
+  let stand : Stand := { pos, facing := .along toward.cos, flash := flash.map (·.fade dyed) }
+  let face : Face := { toward, flash }
   match body with
-  | .grunt =>
-    circle pos 11 (tint berry)
-    circle (pos + Vec2.polar 4 face) 3.5 ink
-  | .swift =>
-    polygon 3 pos 13 (tint amber) face
-  | .brute act =>
-    match act with
-    | .windup w =>
-      let k := 1 - w.left.val.fastFloat / 36
-      box pos ⟨34 - 6 * k, 34 + 6 * k⟩ (tint alarm) 6 face
-    | .dash d => box pos ⟨46, 26⟩ (tint flare) 8 d.dir.angle
-    | .rest _ => box pos ⟨32, 32⟩ (tint dusk) 6 face
-    | .approach _ => box pos ⟨34, 34⟩ (tint crimson) 6 face
-    circle (pos + Vec2.polar 7 face) 5 ink
-  | .spitter spit =>
-    let swell := match spit with | .swell s => 1 - s.left.val.fastFloat / 30 | .prowl _ => 0
-    circle pos (13 + 7 * swell) (tint moss)
-    circle (pos + Vec2.polar (8 + 5 * swell) face) (4 + 3 * swell) ink
-  | .mender =>
-    circle pos 13 (tint paper)
-    box pos ⟨14, 4⟩ rose
-    box pos ⟨4, 14⟩ rose
-  | .bomb =>
-    circle pos 13 (tint slate)
-    circle (pos + ⟨0, -13⟩) 4 gold
+  | .grunt => grunt.draw stand face
+  | .swift => swift.draw stand face
+  | .brute act => brute.draw stand { face with posture := act.posture }
+  | .spitter spit => spitter.draw { stand with scale := 1 + 0.5 * spit.swollen } { face with swell := spit.swollen }
+  | .mender => mender.draw stand face
+  | .bomb => bomb.draw stand face
 
-def drawOmen (e : Enemy.Alive) : Draw Unit :=
+def drawOmen (e : Enemy.Alive) : Draw Unit := freehand <|
   match e.body with
   | .brute (.windup w) => segment e.pos (e.pos + w.aim * (156 * (1 - w.left.val.fastFloat / 36))) 22 (rose.fade 0.22)
   | _ => pure ()
 
 def drawFoe (hero : Vec2) (e : Enemy.Alive) (lit : Bool) : Draw Unit := do
   drawOmen e
-  drawBody e.pos e.body (hero - e.pos).angle (foeTint e lit)
+  let toward := (hero - e.pos).angle
+  if lit then drawBody e.pos e.body toward (some paper) else drawBody e.pos e.body toward (ailment e) ailmentDye
 
-def drawFuse (f : Fuse) : Draw Unit := circle f.pos (12 + f.left.val.fastFloat) (gold.fade 0.7)
+def drawFuse (f : Fuse) : Draw Unit := freehand do circle f.pos (12 + f.left.val.fastFloat) (gold.fade 0.7)
 
-def drawSpear (s : Spear names) : Draw Unit := segment (s.pos - s.dir * (22 : Float)) (s.pos + s.dir * (22 : Float)) 6 paper
+def drawSpear (s : Spear names) : Draw Unit := spear.draw { pos := s.pos, turn := s.dir.angle } { dir := s.dir }
 
 def collapse : Change := .grow 1.3 0.3 ++ .fade 1 0
 def ringOut : Change := .grow 0.3 1.3 ++ .fade 1 0
@@ -71,29 +64,29 @@ def shardOut (goal : Vec2) : Change := .slide .zero goal ++ .grow 1 0
 
 def drawDying (hero : Vec2) (d : Enemy.Fallen) (age : Fin steps) : Draw Unit := do
   let r := match d.was with | .brute _ => 34 | .spitter _ => 24 | .bomb => 26 | _ => 18
-  posed (collapse.during age .speedUp) d.pos do drawBody d.pos d.was (hero - d.pos).angle fun _ => paper
-  posed (ringOut.during age .slowDown) d.pos do circle d.pos r paper 4
+  posed (collapse.during age .speedUp) d.pos do drawBody d.pos d.was (hero - d.pos).angle (some paper)
+  posed (ringOut.during age .slowDown) d.pos do freehand do circle d.pos r paper 4
   for i in [0:5] do
     let goal := Vec2.polar (r * 1.6) (i.fastFloat * 1.2566 + d.pos.x)
-    posed ((shardOut goal).during age .slowDown) d.pos do circle d.pos 4 rose
+    posed ((shardOut goal).during age .slowDown) d.pos do freehand do circle d.pos 4 rose
 
 def drawShot (s : Shot names) : Draw Unit := do
-  let c := if s.hit.chill then ice else if s.hit.venom > 0 then toxic else gold
-  segment (s.pos - s.dir * (14 : Float)) s.pos 4 (c.fade 0.35)
-  circle s.pos 5 c
+  let (bullet, c) := if s.hit.chill then (iceBullet, ice) else if s.hit.venom > 0 then (toxicBullet, toxic) else (bullet, gold)
+  freehand do segment (s.pos - s.dir * (14 : Float)) s.pos 4 (c.fade 0.35)
+  bullet.draw { pos := s.pos } {}
 
-def drawPool (p : Pool) : Draw Unit := do
+def drawPool (p : Pool) : Draw Unit := freehand do
   let k := min 1 (p.left.val.fastFloat / 60)
   circle p.pos poolRadius (toxic.fade (0.22 * k))
   circle p.pos (poolRadius * 0.7) (toxic.fade (0.18 * k))
 
 def drawGlob (g : Glob) : Draw Unit := do
-  segment (g.pos - g.dir * (12 : Float)) g.pos 8 (toxic.fade 0.3)
-  circle g.pos 7 toxic
+  freehand do segment (g.pos - g.dir * (12 : Float)) g.pos 8 (toxic.fade 0.3)
+  glob.draw { pos := g.pos } {}
 
 def remaining (age : Fin steps) : Float := (steps - age.val).fastFloat / steps.fastFloat
 
-def drawGlow (glow : Glow) (age : Fin steps) : Draw Unit := do
+def drawGlow (glow : Glow) (age : Fin steps) : Draw Unit := freehand do
   let k := remaining age
   match glow with
   | .bolt path =>
@@ -112,15 +105,14 @@ def drawPop (p : Pop) (age : Fin steps) : Draw Unit :=
 def drawHero (b : Battle) : Draw Unit := do
   let h := b.hero
   let blink := match h.guard with | some g => g.val / 4 % 2 == 1 | none => false
-  circle (h.pos + ⟨0, 13⟩) 10 (ink.fade 0.5)
+  freehand do circle (h.pos + ⟨0, 13⟩) 10 (ink.fade 0.5)
   unless blink do
-    circle h.pos 13 (ailmentTint h mint)
-    circle (h.pos + h.facing * (5 : Float) + ⟨0, -2⟩) 4 ink
+    hero.draw { pos := h.pos, facing := .along h.facing.x, flash := (ailment h).map (·.fade ailmentDye) } { toward := h.facing.angle, flash := ailment h }
   let n := h.arsenal.blades.val
   for i in [0:n] do
     let p := h.pos + Vec2.polar 78 (b.clock.fastFloat * 0.07 + i.fastFloat * 6.2832 / n.fastFloat)
-    polygon 4 p 15 paper (b.clock.fastFloat * 0.3)
-    circle p 5 mint
+    let angle := b.clock.fastFloat * 0.3
+    blade.draw { pos := p, turn := angle } { angle }
 
 def drawBattle (b : Battle) (fx : Effects) : Draw Unit := do
   let eye := b.hero.pos
@@ -128,7 +120,7 @@ def drawBattle (b : Battle) (fx : Effects) : Draw Unit := do
     drawGround (eyeOn eye).shown
     for p in b.props.pools do drawPool p
     for g in b.props.gems do
-      if onScreen eye g then polygon 4 g.pos (if g.worth.val > 1 then 9 else 5) (if g.worth.val > 1 then gold else mint) (b.clock.fastFloat * 0.04)
+      if onScreen eye g then (if g.worth.val > 1 then bigGem else gem).draw { pos := g.pos } { angle := b.clock.fastFloat * 0.04 }
     for (d, age) in fx.dying do
       if onScreen eye d then drawDying eye d age
     let flash := fx.flash.lit b.names
@@ -142,7 +134,7 @@ def drawBattle (b : Battle) (fx : Effects) : Draw Unit := do
     for (glow, age) in fx.glows do drawGlow glow age
     for (p, age) in fx.pops do drawPop p age
 
-def drawBar (p : Vec2) (w k : Float) (c : Color) : Draw Unit := do
+def drawBar (p : Vec2) (w k : Float) (c : Color) : Draw Unit := freehand do
   rect p ⟨w, 10⟩ (paper.fade 0.15) 5
   if k > 0 then rect p ⟨max 10 (w * k), 10⟩ c 5
 
@@ -158,26 +150,30 @@ def drawHud (b : Battle) : Draw Unit := do
   text s!"たおした数 {b.kills}" ⟨940, 24⟩ 16 paper .right
   text s!"敵 {b.names.size}  弾 {b.props.shots.size}" ⟨940, 46⟩ 13 (paper.fade 0.6) .right
 
+def drawTitle : Draw Unit := freehand do
+  for i in [0:12] do circle (center + Vec2.polar 190 (i.fastFloat * 0.5236)) 10 (berry.fade 0.8)
+  circle center 26 mint
+
+def drawVeil : Draw Unit := freehand do rect .zero ⟨960, 540⟩ (ink.fade 0.7)
+
 def drawWorld (w : World) : Draw Unit := do
   clear ground
   match w.phase with
   | .title s =>
-    for i in [0:12] do
-      circle (center + Vec2.polar 190 (i.fastFloat * 0.5236)) 10 (berry.fade 0.8)
-    circle center 26 mint
+    drawTitle
     s.screen.draw
   | .playing s => drawBattle s.battle w.effects; drawHud s.battle
   | .dealing s =>
     drawBattle s.battle w.effects; drawHud s.battle
-    posed (dim.pose s.age.val) center do rect .zero ⟨960, 540⟩ (ink.fade 0.7)
+    posed (dim.pose s.age.val) center do drawVeil
     s.screen.draw
   | .choosing s =>
     drawBattle s.battle w.effects; drawHud s.battle
-    rect .zero ⟨960, 540⟩ (ink.fade 0.7)
+    drawVeil
     (s.screen (unfold.pose w.effects.detail.steps)).draw
   | .over s =>
     drawBattle s.battle w.effects; drawHud s.battle
-    rect .zero ⟨960, 540⟩ (ink.fade 0.7)
+    drawVeil
     s.screen.draw
 
 @[export game_draw] def look [Tuning] (w : World) : FloatArray := renderIn Theme.night (drawWorld w)

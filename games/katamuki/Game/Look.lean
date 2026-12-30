@@ -7,7 +7,7 @@ variable [Tuning]
 
 def drawBehind (board : Board) : Draw Unit := do
   drawBoard { center, size := 60 } board
-  rect .zero ⟨960, 540⟩ (ground.fade 0.72)
+  freehand do rect .zero ⟨960, 540⟩ (ground.fade 0.72)
 
 def drawWorld (w : World) : Draw Unit := do
   clear ground

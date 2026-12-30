@@ -28,7 +28,7 @@ elab_rules : command
       let name := n.getId.toString (escape := false)
       if name.toList.any ("/\\:.".toList.contains ·) then throwErrorAt n "絵の名前は、ファイルの名前になるので、記号を入れない"
       if names.contains name then throwErrorAt n "`{name}` は、もう書いてある"
-      elabCommand (← `(command| $[$d:docComment]? def $n : Picture $t := Picture.drawnBy $(quote names.size) fun ($a : $t) => ($shapes : Vec2 → Draw Unit)))
+      elabCommand (← `(command| $[$d:docComment]? def $n : Picture $t := Picture.drawnBy $(quote names.size) fun ($a : $t) => ($shapes : Vec2 → Sketch Unit)))
       names := names.push name
       samples := samples.push (← `(Picture.sample $n ({} : $t)))
       modifyEnv (pictureExt.addEntry · { name, label })

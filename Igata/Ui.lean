@@ -71,7 +71,7 @@ def picture (size : Vec2) (look : (center : Vec2) → Draw Unit) : Ui Act Unit :
 
 def frame (size : Vec2) (fill edge : Color) (round : Float := 0) (inner : Ui Act Unit) : Ui Act Unit :=
   add { size, place center :=
-    let back : Draw Unit := do
+    let back : Draw Unit := Draw.freehand do
       Draw.box center size fill round
       Draw.box center size edge round (outline := 2)
     .join #[{ look := back, spots := #[], solid := #[(center, size)] }, (line .down 0 inner).place center] }

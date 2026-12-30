@@ -5,11 +5,11 @@ open Igata Draw
 
 variable [Tuning]
 
-def drawInk (canvas : @& Canvas) : Draw Unit := do
+def drawInk (canvas : @& Canvas) : Draw Unit := freehand do
   let streaks := canvas.streaks
   let spill : Float := 5
   let high := canvas.cellSize + spill
-  let band (s : Streak) (drop : Float) (tint : Color) : Draw Unit := do
+  let band (s : Streak) (drop : Float) (tint : Color) : Sketch Unit := do
     let left := canvas.center s.first
     let right := canvas.center s.last
     box (Vec2.mix left right 0.5 + ⟨0, drop⟩) ⟨right.x - left.x + high, high⟩ tint (high / 2)
@@ -24,8 +24,8 @@ def drawInk (canvas : @& Canvas) : Draw Unit := do
 def drawWalls (plan : Plan) : Draw Unit := do
   let walls := (Spot.all : List Block).filter (plan.blocks[·] = .wall)
   let middle (b : Block) : Vec2 := ⟨(b.x.val.fastFloat + 0.5) * blockSize, (b.y.val.fastFloat + 0.5) * blockSize⟩
-  for b in walls do box (middle b + ⟨0, 5⟩) ⟨blockSize + 1, blockSize + 1⟩ wallSide
-  for b in walls do box (middle b - ⟨0, 4⟩) ⟨blockSize + 1, blockSize + 1⟩ wallTop
+  for b in walls do wallFoot.draw { pos := middle b + ⟨0, 5⟩ } {}
+  for b in walls do wallCap.draw { pos := middle b - ⟨0, 4⟩ } {}
 
 def splash : Change := .grow 0.5 1.25 ++ .fade 0.8 0
 def spread : Change := .grow 0.4 1.6 ++ .fade 0.8 0
@@ -33,35 +33,31 @@ def spread : Change := .grow 0.4 1.6 ++ .fade 0.8 0
 def drawDrop (d : Drop) : Draw Unit := do
   let share := d.left.val.fastFloat / d.flight.val.fastFloat
   let height := 4 * share * (1 - share) * 5 * d.flight.val.fastFloat.sqrt
-  circle d.pos 5 (ink.fade 0.22)
-  circle (d.pos - ⟨0, height⟩) 8.5 d.side.deep
-  circle (d.pos - ⟨0, height + 1⟩) 7 d.side.color
+  freehand do circle d.pos 5 (ink.fade 0.22)
+  let picture := match d.side with | .mine => myDrop | .theirs => theirDrop
+  picture.draw { pos := d.pos - ⟨0, height⟩ } {}
 
-def drawStain (side : Side) (body : Vec2) (stain : Stain) : Draw Unit := do
+def drawStain (side : Side) (body : Vec2) (stain : Stain) : Draw Unit := freehand do
   let marks : List (Float × Float × Float) := [(7, -5, 5), (-8, 3, 5.5), (2, 9, 5), (-5, -9, 4.5), (9, 5, 4.5), (0, 0, 7)]
   let shown := (stain.share * (marks.length.fastFloat + 0.5)).toUInt32.toNat
   for (x, y, size) in marks.take (if stain = .clean then 0 else shown + 1) do circle (body + ⟨x, y⟩) size side.other.color
 
+def standing (pos toward : Vec2) (flash : Option Color) : Stand :=
+  let facing := LeftRight.along toward.x
+  { pos, facing, turn := match facing with | .left => (.zero - toward : Vec2).angle | .right => toward.angle, flash }
+
 def drawPainter (side : Side) (p : Painter) (kicked smeared : Bool) : Draw Unit :=
   match p with
   | .standing s => do
-    let body := s.pos - s.facing * (if kicked then 2.5 else 0 : Float)
-    circle (s.pos + ⟨0, 5⟩) 15 (ink.fade 0.3)
-    segment body (body + s.facing * (22 : Float)) 11 ink
-    segment (body + s.facing * (6 : Float)) (body + s.facing * (20 : Float)) 6 paper
-    if smeared then circle body 19 side.other.deep
-    circle body 15 ink
-    circle body 12.5 paper
-    circle body (3 + 8 * s.tank.share) side.color
-    circle (body - ⟨3, 4⟩) 2.5 (paper.fade 0.8)
-    drawStain side body s.stain
-  | .submerged s => do
-    circle s.pos 15 (side.deep.fade 0.45)
-    circle (s.pos - ⟨0, 2⟩) 11 (side.shine.fade 0.55)
-    circle (s.pos + s.facing * (6 : Float) - ⟨0, 2⟩) 3 paper
+    let picture := match side with | .mine => myPainter | .theirs => theirPainter
+    picture.draw (standing s.pos s.facing (if smeared then some side.other.deep else none)) { toward := s.facing, kicked, smeared, tank := s.tank.share }
+    drawStain side (s.pos - s.facing * kickback kicked) s.stain
+  | .submerged s =>
+    let picture := match side with | .mine => mySwimmer | .theirs => theirSwimmer
+    picture.draw (standing s.pos s.facing none) { toward := s.facing }
   | .burst _ => pure ()
 
-def drawBurst (side : Side) (place : Vec2) (age : Fin n) : Draw Unit := do
+def drawBurst (side : Side) (place : Vec2) (age : Fin n) : Draw Unit := freehand do
   let t := age.val.fastFloat / n.fastFloat
   let far := 130 * (1 - (1 - t) * (1 - t))
   circle place far (paper.fade (0.9 * (1 - t))) 6
@@ -81,16 +77,16 @@ def drawRound (r : Round) (fx : Effects) : Draw Unit := do
       if (p matches .submerged _) = diving then drawPainter side p (among fx.kick side) (among fx.smears side)
   through r.camera do
     drawInk r.canvas
-    for ((side, place), age) in fx.ripples do posed (spread.during age .slowDown) place do circle place 15 side.shine 2.5
-    for (ring, age) in fx.rings do posed (splash.during age .slowDown) ring.center do circle ring.center ring.radius paper 3
+    for ((side, place), age) in fx.ripples do posed (spread.during age .slowDown) place do freehand do circle place 15 side.shine 2.5
+    for (ring, age) in fx.rings do posed (splash.during age .slowDown) ring.center do freehand do circle ring.center ring.radius paper 3
     draw true
     drawWalls atelier
     draw false
     for d in r.drops do drawDrop d
     for ((side, place), age) in fx.bursts do drawBurst side place age
-  rect .zero ⟨screenW, boardTop⟩ ink
+  freehand do rect .zero ⟨screenW, boardTop⟩ ink
 
-def drawTitleInk : Draw Unit := do
+def drawTitleInk : Draw Unit := freehand do
   for (x, y, size, side) in [(90.0, 90.0, 120.0, Side.mine), (215.0, 40.0, 50.0, .mine), (60.0, 235.0, 38.0, .mine), (870.0, 450.0, 120.0, .theirs), (745.0, 505.0, 50.0, .theirs), (905.0, 300.0, 38.0, .theirs)] do
     circle ⟨x, y + 6⟩ size side.deep
     circle ⟨x, y⟩ size side.color

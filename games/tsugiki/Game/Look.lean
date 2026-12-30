@@ -1,6 +1,7 @@
 import Game.Move
 import Game.Screen
 import Game.Strike
+import Game.Pictures
 namespace Game
 open Igata Draw
 
@@ -8,7 +9,7 @@ variable [Tuning]
 
 def eyeOn (hero : Vec2) : Camera := { focus := hero + ⟨60, 0⟩, zoom }
 
-def drawGround (seen : Area) : Draw Unit := do
+def drawGround (seen : Area) : Draw Unit := freehand do
   let gap := 80
   let first (low : Float) : Float := (low / gap).floor
   let count (length : Float) : Nat := (length / gap).toUInt32.toNat + 3
@@ -18,32 +19,30 @@ def drawGround (seen : Area) : Draw Unit := do
       segment p (p + ⟨3, -7⟩) 2 grass
       segment p (p + ⟨-3, -5⟩) 2 grass
 
-def Body.color : Body → Color | .grunt => berry | .swift => amber | .brute => crimson
+def drawSecret (pos : Vec2) (radius : Float) : Draw Unit := secret.draw { pos, scale := radius / ({} : Rounded).radius } { radius }
 
-def drawBody (pos : Vec2) (body : Body) (face : Float) (color : Color) : Draw Unit := do
-  match body with
-  | .grunt => circle pos body.radius color
-  | .swift => polygon 3 pos (body.radius + 3) color face
-  | .brute => box pos ⟨42, 42⟩ color 9 face
-  circle (pos + Vec2.polar (body.radius * 0.4) face) (body.radius * 0.28) ink
+def bodyPicture : Body → Picture Face | .grunt => grunt | .swift => swift | .brute => brute
+
+def drawBody (pos : Vec2) (body : Body) (toward : Float) (flash : Option Color) : Draw Unit :=
+  (bodyPicture body).draw { pos, facing := .along toward.cos, flash } { toward, flash }
 
 def drawFoe (hero : Vec2) (clock : Nat) (e : Enemy.Alive) (lit : Bool) : Draw Unit := do
   if e.cargo.isSome then
-    circle e.pos (34 + 3 * (clock.fastFloat * 0.1).sin) (bloomed.fade 0.35)
-    drawBody e.pos e.body (hero - e.pos).angle (if lit then paper else e.body.color)
+    freehand do circle e.pos (34 + 3 * (clock.fastFloat * 0.1).sin) (bloomed.fade 0.35)
+    drawBody e.pos e.body (hero - e.pos).angle (if lit then some paper else none)
     drawSecret (e.pos + ⟨0, -34⟩) 13
-  else drawBody e.pos e.body (hero - e.pos).angle (if lit then paper else e.body.color)
+  else drawBody e.pos e.body (hero - e.pos).angle (if lit then some paper else none)
 
 def collapse : Change := .grow 1.3 0.3 ++ .fade 1 0
 def ringOut : Change := .grow 0.3 1.4 ++ .fade 1 0
 
 def drawDying (hero : Vec2) (d : Enemy.Fallen) (age : Fin steps) : Draw Unit := do
-  posed (collapse.during age .speedUp) d.pos do drawBody d.pos d.was (hero - d.pos).angle paper
-  posed (ringOut.during age .slowDown) d.pos do circle d.pos (d.was.radius * 1.6) paper 3
+  posed (collapse.during age .speedUp) d.pos do drawBody d.pos d.was (hero - d.pos).angle (some paper)
+  posed (ringOut.during age .slowDown) d.pos do freehand do circle d.pos (d.was.radius * 1.6) paper 3
 
 def remaining (age : Fin steps) : Float := (steps - age.val).fastFloat / steps.fastFloat
 
-def drawGlow (glow : Glow) (age : Fin steps) : Draw Unit := do
+def drawGlow (glow : Glow) (age : Fin steps) : Draw Unit := freehand do
   let k := remaining age
   match glow with
   | .bolt path =>
@@ -59,19 +58,14 @@ def drawPop (p : Pop) (age : Fin steps) : Draw Unit :=
 def drawHero (b : Battle) (a : Arsenal) : Draw Unit := do
   let h := b.hero
   let blink := match h.guard with | some g => g.val / 4 % 2 == 1 | none => false
-  circle (h.pos + ⟨0, 13⟩) 10 (ink.fade 0.5)
+  freehand do circle (h.pos + ⟨0, 13⟩) 10 (ink.fade 0.5)
   unless blink do
-    circle h.pos 13 leaf
-    circle (h.pos + h.facing * (5 : Float) + ⟨0, -2⟩) 4 ink
+    hero.draw { pos := h.pos, facing := .along h.facing.x } { toward := h.facing.angle }
   for i in [0:a.blades] do
-    polygon 4 (bladePosition h a.blades b.clock i) 14 steel (b.clock.fastFloat * 0.3)
+    let angle := b.clock.fastFloat * 0.3
+    blade.draw { pos := bladePosition h a.blades b.clock i, turn := angle } { angle }
 
-def drawFruit (p : Vec2) : Draw Unit := do
-  circle p 9 fruitRed
-  segment (p + ⟨0, -8⟩) (p + ⟨4, -15⟩) 3 leaf
-
-/-- 画面の外にある物の向き -/
-def drawPointer (hero goal : Vec2) (color : Color) : Draw Unit := do
+def drawPointer (hero goal : Vec2) (color : Color) : Draw Unit := freehand do
   let place := (eyeOn hero).toScreen goal
   unless 0 < place.x && place.x < canopyEdge && 0 < place.y && place.y < screenH do
     let dir := (goal - hero).unit
@@ -84,8 +78,8 @@ def drawBattle (b : Battle) (fx : Effects) : Draw Unit := do
   through eye do
     drawGround eye.shown
     for g in b.props.gems do
-      if eye.sees g.pos 20 then polygon 4 g.pos (if g.worth.val > 1 then 9 else 5) dew (b.clock.fastFloat * 0.04)
-    for f in b.props.fruits do drawFruit f.pos
+      if eye.sees g.pos 20 then (if g.worth.val > 1 then bigGem else gem).draw { pos := g.pos } { angle := b.clock.fastFloat * 0.04 }
+    for f in b.props.fruits do fruit.draw { pos := f.pos } {}
     for (d, age) in fx.dying do
       if eye.sees d.pos 20 then drawDying hero d age
     let flash := fx.flash.lit b.names
@@ -94,10 +88,10 @@ def drawBattle (b : Battle) (fx : Effects) : Draw Unit := do
     for (glow, age) in fx.glows do drawGlow glow age
     drawHero b a
     for s in b.props.shots do
-      segment (s.pos - s.dir * (14 : Float)) s.pos 4 (steel.fade 0.35)
-      circle s.pos shotRadius steel
+      freehand do segment (s.pos - s.dir * (14 : Float)) s.pos 4 (steel.fade 0.35)
+      bullet.draw { pos := s.pos } {}
     for l in b.props.loots do
-      circle l.pos (24 + 4 * (b.clock.fastFloat * 0.12).sin) (bloomed.fade 0.4)
+      freehand do circle l.pos (24 + 4 * (b.clock.fastFloat * 0.12).sin) (bloomed.fade 0.4)
       drawSecret l.pos 15
     for (p, age) in fx.pops do drawPop p age
   for f in b.props.fruits do drawPointer hero f.pos fruitRed
@@ -121,8 +115,9 @@ def drawNews (fx : Effects) : Draw Unit := do
 def drawHud (b : Battle) : Draw Unit := do
   let h := b.hero.health
   let k := h.now.val.fastFloat / h.max.val.fastFloat
-  rect ⟨16, 16⟩ ⟨200, 14⟩ (ink.fade 0.6) 7
-  rect ⟨16, 16⟩ ⟨max 14 (200 * k), 14⟩ blood 7
+  freehand do
+    rect ⟨16, 16⟩ ⟨200, 14⟩ (ink.fade 0.6) 7
+    rect ⟨16, 16⟩ ⟨max 14 (200 * k), 14⟩ blood 7
   text s!"{h.now.val} / {h.max.val}" ⟨116, 24⟩ 12 paper
   text (clockText b.clock) ⟨402, 28⟩ 28 paper
   text s!"{shortNumber b.kills}体" ⟨790, 26⟩ 18 paper .right
@@ -138,7 +133,7 @@ def drawWorld (w : World) : Draw Unit := do
     r.screen.draw
   | .over o =>
     drawBattle o.battle w.effects; drawHud o.battle
-    rect .zero ⟨960, 540⟩ (ink.fade 0.75)
+    freehand do rect .zero ⟨960, 540⟩ (ink.fade 0.75)
     (o.screen w.kept).draw
 
 @[export game_draw] def look [Tuning] (w : World) : FloatArray := renderIn Theme.endesga32 (drawWorld w)

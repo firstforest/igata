@@ -1,6 +1,6 @@
 # 絵の描き方
 
-絵は、コードの図形で描く。お絵かきソフトで描いた画像を置くと、その絵だけが画像に替わる。どちらも `Draw Unit` なので、`posed`、カメラ、重ねる順は同じように効く。
+絵は、コードの図形で描く。お絵かきソフトで描いた画像を置くと、その絵だけが画像に替わる。どちらも同じ `draw` で描くので、`posed`、カメラ、重ねる順は同じように効く。
 
 ## 画像に替える
 
@@ -24,7 +24,7 @@
 
 ## 絵を足す
 
-実装例は `games/bunnage/Game/Pictures.lean`。画像に替えられる絵を `pictures` に並べ、図形での描き方を書く。
+実装例は `games/bunnage/Game/Pictures.lean`。主人公、敵、物、地形など、登場するものはすべて `pictures` に並べ、図形での描き方を書く。並べた絵は、どのゲームでも画像に替えられる。
 
 ```lean
 structure Face where
@@ -37,7 +37,7 @@ pictures where
   slime (f : Face) := sketchSlime f
 ```
 
-- `sketchSlime f` は `Vec2 → Draw Unit`。受け取った位置を基準に描く。
+- `sketchSlime f` は `Vec2 → Sketch Unit`。受け取った位置を基準に描く。
 - 一覧と下絵には、`Face` の初期値で描いた絵が出る。画像の大きさと位置も、この絵から決まる。初期値の無いフィールドがあると、エラーになる。
 
 描く側は、画像の置き方と、図形に渡す値を書く。
@@ -52,9 +52,19 @@ slime.draw { pos := p, facing := .along f.toward.x, flash := f.flash } f
 | `facing` | `.left` で左右を反転する |
 | `scale` | 初期値の絵に対する倍率 |
 | `stretch` | 縦に伸ばす倍率。伸ばした分だけ細くなり、下端の位置は変わらない |
-| `turn` | 画像の中央を軸に回す角度 |
-| `flash` | 画像の形を、この色で塗りつぶす |
+| `turn` | `pos` を軸に回す角度 |
+| `flash` | 画像の形を、この色で塗りつぶす。`fade 0.5` を付けると、半分だけ混ぜる |
 
 `pos` のほかは、画像だけに効く。
 
 画像の大きさは規則から読めない。当たり判定は、規則の値で決める。
+
+## 並べない図形
+
+`circle`、`box`、`rect`、`polygon`、`segment` は `Sketch Unit` で、画面(`Draw Unit`)にそのまま置くと型エラーになる。照準、ゲージ、爆風など、大きさや形がその場の値で変わり、画像に替えられないものだけを `freehand` で囲む。
+
+```lean
+freehand do circle p reach (paper.fade 0.4) 3
+```
+
+`Spray` の粒と `Ui` の枠は、囲まなくてよい。

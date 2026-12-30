@@ -38,7 +38,7 @@ structure Spray (steps : Nat) where
   count : Nat
   size : Span
   reach : Span
-  look : Grain → Draw Unit
+  look : Grain → Sketch Unit
   heading : Heading := .around
   flight : Flight := .level
   apart : Float := 0
@@ -57,7 +57,7 @@ private def flown (flight : Flight) (luck : Float) (age life : Nat) : Float × F
   | .tossed height airborne => let t := share airborne.val; (t, 4 * within height * t * (1 - t))
   | .falling rise gravity => let t := age.fastFloat; (share life, within rise * t - gravity * t * t / 2)
 
-private def grain (s : Spray steps) (age : Fin steps) : Rand (Draw Unit) := do
+private def grain (s : Spray steps) (age : Fin steps) : Rand (Sketch Unit) := do
   let life := s.shortest + ((← Rand.unit) * (steps - s.shortest + 1).fastFloat).toUInt32.toNat
   let start := s.origin + Vec2.polar (s.apart * (← Rand.unit).sqrt) (← Rand.range 0 6.2832)
   let way ← s.heading.pick
@@ -69,7 +69,7 @@ private def grain (s : Spray steps) (age : Fin steps) : Rand (Draw Unit) := do
   let pos := start + Vec2.polar (reach * along) way - ⟨0, height⟩
   return if age.val < life then Draw.posed ((s.change.over life s.ease).pose age.val) pos (s.look { pos, size, angle, luck }) else pure ()
 
-private def draw (s : Spray steps) (age : Fin steps) (seed : UInt32) : Draw Unit := do
+private def draw (s : Spray steps) (age : Fin steps) (seed : UInt32) : Draw Unit := Draw.freehand do
   let mut rng : Rng := ⟨seed⟩
   for _ in [0:s.count] do
     let (one, next) := (s.grain age).run rng

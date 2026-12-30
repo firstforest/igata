@@ -32,15 +32,15 @@ where
     | _, .under side .here => some side
     | _, .under _ rest => last rest
 
-def twigLine (center stem : Vec2) (color : Color) (flows : List Influence := []) : Draw Unit := do
+def twigLine (center stem : Vec2) (color : Color) (flows : List Influence := []) : Draw Unit :=
   let dir := stem.unit
   let start := center + stem - dir * (19 : Float)
   let stop := center + dir * (19 : Float)
-  if flows.isEmpty then Draw.segment start stop 3 color else drawFlow start stop 3 flows
+  if flows.isEmpty then Draw.freehand do Draw.segment start stop 3 color else drawFlow start stop 3 flows
 
 def drawTimes (sap : Sap) (center : Vec2) : Draw Unit := do
   if sap.times > 1 then
-    Draw.box center ⟨22, 15⟩ bloomed 7
+    Draw.freehand do Draw.box center ⟨22, 15⟩ bloomed 7
     Draw.text s!"×{sap.times}" center 12 ink
 
 /-- 見ている部品と、この場所の部品の関わり -/
@@ -56,13 +56,14 @@ def cell (g : Garden) (hand : Hand) (width : Float) (spot : Spot) : Ui TendAct U
     button (.graft spot part) do
       picture size fun center => do
         twigLine center stem (leaf.fade 0.7) (sap.flows part)
-        Draw.circle center 13 ground
-        Draw.circle center 13 leaf 2.5
+        Draw.freehand do
+          Draw.circle center 13 ground
+          Draw.circle center 13 leaf 2.5
         Draw.text "+" center 18 leaf
         drawTimes sap (center + ⟨5, -20⟩)
   | .bud, _ => picture size fun center => do
       twigLine center stem (bark.fade 0.3)
-      Draw.circle center 5 (leaf.fade 0.6)
+      Draw.freehand do Draw.circle center 5 (leaf.fade 0.6)
   | .grafted p, _ =>
     let act : TendAct := match hand with
       | .holding part => .graft spot part
@@ -73,19 +74,20 @@ def cell (g : Garden) (hand : Hand) (width : Float) (spot : Spot) : Ui TendAct U
     button act do
       picture size fun center => do
         twigLine center stem bark (sap.flows p)
-        if hand = .regarding spot then Draw.circle center 22 paper
-        for (tie, inner) in ties.zipIdx do Draw.circle center (24 - 4 * inner.toFloat) tie.color 3.5
+        Draw.freehand do
+          if hand = .regarding spot then Draw.circle center 22 paper
+          for (tie, inner) in ties.zipIdx do Draw.circle center (24 - 4 * inner.toFloat) tie.color 3.5
         drawPart p center 17 panel p.skill.color
         if p.skill = .mimic then
-          Draw.circle (center + ⟨14, 13⟩) 9 echo
+          Draw.freehand do Draw.circle (center + ⟨14, 13⟩) 9 echo
           Draw.text (sap.skill p).emblem (center + ⟨14, 13⟩) 12 paper
         drawTimes sap (center + ⟨5, -20⟩)
-        if aside then Draw.circle center 25 (ground.fade 0.65)
+        if aside then Draw.freehand do Draw.circle center 25 (ground.fade 0.65)
 
 def treeUi (g : Garden) (hand : Hand) : Ui TendAct Unit :=
   column (gap := 0) do
     picture ⟨treeWidth, rootHeight⟩ fun center => do
-      Draw.circle center 14 bark
+      Draw.freehand do Draw.circle center 14 bark
       Draw.text "根" center 14 paper
     for depth in [0, 1, 2, 3] do
       let spots := Spot.row depth

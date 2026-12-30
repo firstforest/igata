@@ -104,6 +104,7 @@ deriving DecidableEq, Repr
 namespace LeftRight
 def dir : LeftRight → Dir | .left => .left | .right => .right
 def sign : LeftRight → Float | .left => -1 | .right => 1
+def along (x : Float) : LeftRight := if x < 0 then .left else .right
 def opposite : LeftRight → LeftRight | .left => .right | .right => .left
 end LeftRight
 
