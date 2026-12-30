@@ -28,7 +28,7 @@ export class Project {
     return this.#unreadable ?? (out?.length ? `${inRoot(tuningFile(this.game))} の値が範囲の外です。${out.join('、')}` : undefined);
   }
   adoptPictures(onDisk) { this.#replaced = this.#onDisk; this.#onDisk = onDisk; Object.assign(this.state, this.#pictured()); }
-  #pictured() { return matchPictures(this.game, this.model?.pictures ?? [], this.#onDisk); }
+  #pictured() { return this.model ? matchPictures(this.game, this.model.pictures, this.#onDisk) : { pictures: [], pictureProblem: undefined }; }
   get pictureProblem() { return this.#pictured().pictureProblem; }
   readPicture = url => [...this.#onDisk, ...this.#replaced].find(p => p.url === url)?.bytes;
   #tuned() { return { tuning: this.tuning, tuningProblem: this.tuningProblem }; }
@@ -134,12 +134,19 @@ export async function dev({ game, port, log = console.log, onPainted } = {}) {
     if (pictureProblem) log(pictureProblem);
     const id = `p${++project.serial}`; web.waits.set(id, { t0, what: '画像', times: {} }); web.send({ kind: 'pictures', id, pictures, pictureProblem });
   }
-  let halfDrawn, drawnAt = null; fs.mkdirSync(homeOfPictures(game), { recursive: true });
-  const pictureWatcher = fs.watch(homeOfPictures(game), () => {
-    drawnAt ??= performance.now(); clearTimeout(halfDrawn);
-    const look = patient => { try { const onDisk = picturesOnDisk(game); if (patient && onDisk.some(p => !p.whole)) halfDrawn = setTimeout(look, 200, false); else { rehang(onDisk, drawnAt); drawnAt = null; } } catch (e) { if (patient) halfDrawn = setTimeout(look, 200, false); else { drawnAt = null; log(String(e.message ?? e)); } } };
-    halfDrawn = setTimeout(look, 10, true);
-  });
+  let halfDrawn, drawnAt = null, inPictures;
+  function lookAtPictures(patient) {
+    try { const onDisk = picturesOnDisk(game); if (patient && onDisk.some(p => !p.whole)) return void (halfDrawn = setTimeout(lookAtPictures, 200, false)); rehang(onDisk, drawnAt); }
+    catch (e) { if (patient) return void (halfDrawn = setTimeout(lookAtPictures, 200, false)); log(String(e.message ?? e)); }
+    drawnAt = null;
+  }
+  const picturesMoved = () => { drawnAt ??= performance.now(); clearTimeout(halfDrawn); halfDrawn = setTimeout(lookAtPictures, 10, true); };
+  function watchPictures() {
+    inPictures?.close(); inPictures = null; picturesMoved(); if (!fs.existsSync(homeOfPictures(game))) return;
+    inPictures = fs.watch(homeOfPictures(game), picturesMoved); inPictures.on('error', () => { inPictures?.close(); inPictures = null; });
+  }
+  fs.mkdirSync(homeOfPictures(game), { recursive: true }); watchPictures();
+  const besideGame = fs.watch(inGame(game), (_, f) => { if (f === path.basename(homeOfPictures(game))) watchPictures(); });
   let timer, halfSaved;
   const watcher = fs.watch(code(game), (_, f) => {
     if (f === 'tuning.json') {
@@ -151,5 +158,5 @@ export async function dev({ game, port, log = console.log, onPainted } = {}) {
   });
   retune(readTuning(game), performance.now()); finish(first); since = performance.now(); work();
   log(`\n  http://localhost:${web.port}\n\n${inRoot(code(game))}/ のファイルを保存すると、すぐ画面に反映されます。止めるには Ctrl+C。`);
-  return { ...web, project, stop() { clearTimeout(halfSaved); clearTimeout(halfDrawn); watcher.close(); pictureWatcher.close(); web.close(); project.compiler.stop(); } };
+  return { ...web, project, stop() { clearTimeout(halfSaved); clearTimeout(halfDrawn); watcher.close(); inPictures?.close(); besideGame.close(); web.close(); project.compiler.stop(); } };
 }

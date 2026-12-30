@@ -208,11 +208,10 @@ const dropOutOfRange = () => { for (const k of knobs) if (!withinRange(k, change
 const album = new Album(bytes); let hung;
 async function readyToHang({ pictures, pictureProblem }) {
   const news = JSON.stringify([pictures, pictureProblem]); if (news === hung) return () => { };
-  const tell = more => tellPictures(pictures, [pictureProblem, ...more].filter(Boolean).join('\n'));
-  try { const { album: gathered, broken } = await album.gather(pictures); return () => { hung = broken.length ? undefined : news; screen.album = gathered; tell(broken); }; }
-  catch (e) { return () => { hung = undefined; tell([e.message]); }; }
+  const { album: gathered, broken } = await album.gather(pictures);
+  return () => { hung = broken.length ? undefined : news; screen.album = gathered; tellPictures(pictures, [pictureProblem, ...broken].filter(Boolean).join('\n')); };
 }
-const hang = async m => { const show = await readyToHang(m); show(); };
+const hang = async m => { const show = await readyToHang(m); show(); if (session.state) guard(paint); };
 function tellPictures(pictures, problem) {
   trouble.pictures = { title: '画像を直すまで、使える絵だけで動きます', notes: problem ? [{ text: problem }] : [] }; showTrouble(); showPictures(pictures);
 }
@@ -264,11 +263,11 @@ async function start() {
     const es = new EventSource('/events');
     es.onmessage = e => { const m = JSON.parse(e.data); if (m.game && m.game !== game) return location.reload(); inOrder(async () => {
       if (m.kind === 'errors') return report(m.notes);
-      if (m.kind === 'pictures') { await hang(m); guard(paint); await painted(); return post('/painted', { id: m.id, kept: true }); }
+      if (m.kind === 'pictures') { await hang(m); await painted(); return post('/painted', { id: m.id, kept: true }); }
       if (m.kind === 'tuning') {
         adoptTuning(m); await painted(); return post('/painted', { id: m.id, kept: true });
       }
-      const news = m.code && m.id !== shown, kept = news && await update(m); if (!news && m.pictures) { await hang(m); guard(paint); } if (tuningText(m) !== heard) adoptTuning(m); if (m.quiet) return m.notes.length ? report(m.notes) : undefined;
+      const news = m.code && m.id !== shown, kept = news && await update(m); if (!news && m.pictures) await hang(m); if (tuningText(m) !== heard) adoptTuning(m); if (m.quiet) return m.notes.length ? report(m.notes) : undefined;
       const r = await (await post('/painted', { id: m.id, kept })).json(); info.reload = `${(r.total / 1000).toFixed(2)}秒${kept ? '' : '(最初から再生)'}`;
     }); };
   }

@@ -258,7 +258,7 @@ const changes = [
   { name: 'パレットの色を透かす', before: dyed, change: swap('Look', '5 line', '5 (line.fade 0.5)'), moves: true },
   { name: '絵を足す', before: hung, change: both(swap('Pictures', '  cat\n', '  cat\n  /-- 鳥 -/\n  bird\n'), swap('Look', 'cat.draw', 'bird.draw')), moves: true },
   { name: '絵の置き方', before: hung, change: swap('Look', 'height := 8', 'height := 8, facing := .left'), checked: 1, moves: true },
-  { name: '図形で描く方をやめる', before: hung, change: swap('Pictures', 'dog or shapes', 'dog'), wrong: ['Look', 'Draw'] },
+  { name: '図形で描く方をやめる', before: hung, change: swap('Pictures', 'dog or shapes', 'dog'), wrong: ['Look', 'FloatArray'] },
   { name: '絵に無い名前で描く', before: hung, change: swap('Look', 'cat.draw', 'cow.draw'), wrong: ['Look', 'cow'] },
   { name: '同じ名前の絵', before: hung, change: swap('Pictures', '  dog or shapes', '  cat'), wrong: ['Pictures', 'もう書いてある'] },
   { name: '表示名の無い絵', before: hung, change: swap('Pictures', '  /-- 猫 -/\n', ''), wrong: ['Pictures', '表示名'] },

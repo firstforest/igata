@@ -15,11 +15,11 @@ void main() {
   vbox = box; vform = form; vcolor = color;
 }`;
 const fragment = `#version 300 es
-precision highp float;
+precision highp float; precision highp sampler2DArray;
 in vec2 p; in vec2 st; flat in vec4 vbox; flat in vec4 vform; flat in vec4 vcolor;
-uniform sampler2D glyphs; uniform sampler2D pictures; uniform float unit; out vec4 o;
+uniform sampler2D glyphs; uniform sampler2DArray pictures; uniform float unit; out vec4 o;
 void main() {
-  if (vform.w == 8.0) { vec4 c = texture(pictures, st); o = (vform.y > 0.0 ? vec4(vcolor.rgb * c.a, c.a) : c) * vcolor.a; return; }
+  if (vform.w == 8.0) { vec4 c = texture(pictures, vec3(st, vform.z)); o = (vform.y > 0.0 ? vec4(vcolor.rgb * c.a, c.a) : c) * vcolor.a; return; }
   float a;
   if (vform.w == 2.0) a = texture(glyphs, st).a;
   else {
@@ -62,14 +62,16 @@ class Glyphs {
 }
 
 class Sheet {
-  constructor(gl) { this.gl = gl; this.tex = gl.createTexture(); this.show({ sheet: null, frames: [] }); }
-  show(album) { this.album = album; this.dirty = !!album.sheet; }
+  constructor(gl) { this.gl = gl; this.tex = gl.createTexture(); this.show({ sheets: [], frames: [] }); }
+  show(album) { this.album = album; this.dirty = album.sheets.length > 0; }
   upload() {
-    const { gl } = this; gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.tex);
+    const { gl } = this, all = gl.TEXTURE_2D_ARRAY; gl.activeTexture(gl.TEXTURE1); gl.bindTexture(all, this.tex);
     if (this.dirty) {
-      this.dirty = false; gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, this.album.sheet); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, 4); gl.generateMipmap(gl.TEXTURE_2D);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      const { sheets } = this.album, side = sheets[0].width; this.dirty = false;
+      gl.texImage3D(all, 0, gl.RGBA8, side, side, sheets.length, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); sheets.forEach((sheet, layer) => gl.texSubImage3D(all, 0, 0, 0, layer, side, side, 1, gl.RGBA, gl.UNSIGNED_BYTE, sheet)); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      gl.texParameteri(all, gl.TEXTURE_MAX_LEVEL, 4); gl.generateMipmap(all);
+      gl.texParameteri(all, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(all, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
     }
     gl.activeTexture(gl.TEXTURE0);
   }
@@ -109,7 +111,7 @@ export class Screen {
       if (kind === 8) {
         const frame = this.album.frames[b[i + 6]]; if (!frame) continue;
         const h = b[i + 3] * zoom / 2, across = b[i + 4], w = h * frame.aspect * Math.abs(across), [left, right] = across < 0 ? [frame.u1, frame.u0] : [frame.u0, frame.u1];
-        room(1); d.set([x, y, w, h, b[i + 5], b[i + 8] < 0 ? 0 : 1, 0, kind, r, g, bl, a, left, frame.v0, right, frame.v1], o); o += STRIDE; i += b[i + 7]; continue;
+        room(1); d.set([x, y, w, h, b[i + 5], b[i + 8] < 0 ? 0 : 1, frame.layer, kind, r, g, bl, a, left, frame.v0, right, frame.v1], o); o += STRIDE; i += b[i + 7]; continue;
       }
       if (kind === 2) {
         const size = b[i + 3] * zoom, n = b[i + 4], list = []; let w = 0;
