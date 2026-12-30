@@ -29,9 +29,9 @@ def drawBody (pos : Vec2) (body : Body) (toward : Float) (flash : Option Color) 
 def drawFoe (hero : Vec2) (clock : Nat) (e : Enemy.Alive) (lit : Bool) : Draw Unit := do
   if e.cargo.isSome then
     freehand do circle e.pos (34 + 3 * (clock.fastFloat * 0.1).sin) (bloomed.fade 0.35)
-    drawBody e.pos e.body (hero - e.pos).angle (if lit then paper else e.body.color)
+    drawBody e.pos e.body (hero - e.pos).angle (if lit then some paper else none)
     drawSecret (e.pos + ⟨0, -34⟩) 13
-  else drawBody e.pos e.body (hero - e.pos).angle (if lit then paper else e.body.color)
+  else drawBody e.pos e.body (hero - e.pos).angle (if lit then some paper else none)
 
 def collapse : Change := .grow 1.3 0.3 ++ .fade 1 0
 def ringOut : Change := .grow 0.3 1.4 ++ .fade 1 0

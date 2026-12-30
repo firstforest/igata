@@ -19,7 +19,7 @@ precision highp float; precision highp sampler2DArray;
 in vec2 p; in vec2 st; flat in vec4 vbox; flat in vec4 vform; flat in vec4 vcolor;
 uniform sampler2D glyphs; uniform sampler2DArray pictures; uniform float unit; out vec4 o;
 void main() {
-  if (vform.w == 8.0) { vec4 c = texture(pictures, vec3(st, vform.z)); o = (vform.y > 0.0 ? vec4(vcolor.rgb * c.a, c.a) : c) * vcolor.a; return; }
+  if (vform.w == 8.0) { vec4 c = texture(pictures, vec3(st, vform.z)); o = mix(c, vec4(vcolor.rgb * c.a, c.a), vform.y) * vcolor.a; return; }
   float a;
   if (vform.w == 2.0) a = texture(glyphs, st).a;
   else {
@@ -106,13 +106,14 @@ export class Screen {
       if (kind === 3) { outer.push([cx, cy, zoom]); cx = b[i + 1]; cy = b[i + 2]; zoom = b[i + 3]; continue; }
       if (kind === 6) { [cx, cy, zoom] = outer.pop(); continue; }
       if (kind === 4) { clear = [(rgb >>> 16) / 255, (rgb >>> 8 & 255) / 255, (rgb & 255) / 255]; o = 0; continue; }
+      if (kind === 9) continue;
       if (kind === 5) { this.pressAreas.push({ x: b[i + 1], y: b[i + 2], w: b[i + 3], h: b[i + 4] }); continue; }
       const x = (b[i + 1] - cx) * zoom + W / 2, y = (b[i + 2] - cy) * zoom + H / 2, r = (rgb >>> 16) / 255, g = (rgb >>> 8 & 255) / 255, bl = (rgb & 255) / 255, a = b[i + 9];
       if (kind === 8) {
         const frame = this.album.frames[b[i + 6]], box = this.boxes[b[i + 6]]; if (!frame || !box) continue;
         const size = b[i + 3] * zoom, side = Math.sign(b[i + 4]), stretch = Math.abs(b[i + 4]), tall = (box.bottom - box.top) * size / 2, h = tall * stretch, w = tall * frame.aspect / stretch, [left, right] = side < 0 ? [frame.u1, frame.u0] : [frame.u0, frame.u1];
-        const turn = b[i + 5], cos = Math.cos(turn), sin = Math.sin(turn), aside = side * (box.left + box.right) / 2 * size, down = box.bottom * size - h;
-        room(1); d.set([x + aside * cos - down * sin, y + aside * sin + down * cos, w, h, turn, b[i + 8] < 0 ? 0 : 1, frame.layer, kind, r, g, bl, a, left, frame.v0, right, frame.v1], o); o += STRIDE; i += b[i + 7]; continue;
+        const dyed = b[i + CELL] === 9, dye = dyed ? ink[b[i + CELL + 8]] : 0, turn = b[i + 5], cos = Math.cos(turn), sin = Math.sin(turn), aside = side * (box.left + box.right) / 2 * size, down = box.bottom * size - h;
+        room(1); d.set([x + aside * cos - down * sin, y + aside * sin + down * cos, w, h, turn, dyed ? b[i + CELL + 9] : 0, frame.layer, kind, (dye >>> 16) / 255, (dye >>> 8 & 255) / 255, (dye & 255) / 255, a, left, frame.v0, right, frame.v1], o); o += STRIDE; i += b[i + 7]; continue;
       }
       if (kind === 2) {
         const size = b[i + 3] * zoom, n = b[i + 4], list = []; let w = 0;

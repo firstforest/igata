@@ -23,6 +23,8 @@ def ailment [Victim α] (a : α) : Option Color :=
   else if Poisonable.poisoned a then some toxic
   else none
 
+def ailmentDye : Float := 0.5
+
 def Act.posture : Act → Posture
   | .windup w => .bracing (1 - w.left.val.fastFloat / 36)
   | .dash d => .rushing d.dir.angle
@@ -31,8 +33,8 @@ def Act.posture : Act → Posture
 
 def Spit.swollen : Spit → Float | .swell s => 1 - s.left.val.fastFloat / 30 | .prowl _ => 0
 
-def drawBody (pos : Vec2) (body : Body) (toward : Float) (flash : Option Color) : Draw Unit :=
-  let stand : Stand := { pos, facing := .along toward.cos, flash }
+def drawBody (pos : Vec2) (body : Body) (toward : Float) (flash : Option Color) (dyed : Float := 1) : Draw Unit :=
+  let stand : Stand := { pos, facing := .along toward.cos, flash := flash.map (·.fade dyed) }
   let face : Face := { toward, flash }
   match body with
   | .grunt => grunt.draw stand face
@@ -49,7 +51,8 @@ def drawOmen (e : Enemy.Alive) : Draw Unit := freehand <|
 
 def drawFoe (hero : Vec2) (e : Enemy.Alive) (lit : Bool) : Draw Unit := do
   drawOmen e
-  drawBody e.pos e.body (hero - e.pos).angle (if lit then some paper else ailment e)
+  let toward := (hero - e.pos).angle
+  if lit then drawBody e.pos e.body toward (some paper) else drawBody e.pos e.body toward (ailment e) ailmentDye
 
 def drawFuse (f : Fuse) : Draw Unit := freehand do circle f.pos (12 + f.left.val.fastFloat) (gold.fade 0.7)
 
@@ -104,7 +107,7 @@ def drawHero (b : Battle) : Draw Unit := do
   let blink := match h.guard with | some g => g.val / 4 % 2 == 1 | none => false
   freehand do circle (h.pos + ⟨0, 13⟩) 10 (ink.fade 0.5)
   unless blink do
-    hero.draw { pos := h.pos, facing := .along h.facing.x, flash := ailment h } { toward := h.facing.angle, flash := ailment h }
+    hero.draw { pos := h.pos, facing := .along h.facing.x, flash := (ailment h).map (·.fade ailmentDye) } { toward := h.facing.angle, flash := ailment h }
   let n := h.arsenal.blades.val
   for i in [0:n] do
     let p := h.pos + Vec2.polar 78 (b.clock.fastFloat * 0.07 + i.fastFloat * 6.2832 / n.fastFloat)

@@ -127,8 +127,8 @@ private def pictured (place : Nat) (s : Stand) (shapes : Sketch Unit) : Draw Uni
   if s.stretch > 0 then
     let across := match s.facing with | .left => -s.stretch | .right => s.stretch
     let start := (← get).size
-    let (role, alpha) := match s.flash with | some c => (c.role, c.alpha) | none => (-1, 1)
-    cell 8 s.pos.x s.pos.y s.scale across s.turn place.toFloat 0 role alpha
+    cell 8 s.pos.x s.pos.y s.scale across s.turn place.toFloat 0 0 1
+    if let some c := s.flash then put 9 0 0 0 0 0 0 0 c
     freehand shapes
     modify fun b => b.set! (start + 7) (b.size - start - 10).toFloat
 

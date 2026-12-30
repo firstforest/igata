@@ -53,7 +53,7 @@ slime.draw { pos := p, facing := .along f.toward.x, flash := f.flash } f
 | `scale` | 初期値の絵に対する倍率 |
 | `stretch` | 縦に伸ばす倍率。伸ばした分だけ細くなり、下端の位置は変わらない |
 | `turn` | `pos` を軸に回す角度 |
-| `flash` | 画像の形を、この色で塗りつぶす |
+| `flash` | 画像の形を、この色で塗りつぶす。`fade 0.5` を付けると、半分だけ混ぜる |
 
 `pos` のほかは、画像だけに効く。
 
