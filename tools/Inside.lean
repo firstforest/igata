@@ -19,7 +19,7 @@ structure Plan where
   strange : Array Extension
 
 def listed : List Name := [`Lean.aliasExtension, `Lean.classExtension, `Lean.Meta.Match.Extension.extension, `Lean.Meta.defaultInstanceExtension,
-  `Igata.Model.traitExt, `Igata.Model.holderExt, `Igata.Model.machineExt, `Igata.Model.stageExt, `Igata.Model.systemExt, `Igata.Model.flowExt, `Igata.Model.knobExt, `Igata.Model.tuningExt, `Igata.Model.roleExt, `Igata.Model.themeExt]
+  `Igata.Model.traitExt, `Igata.Model.holderExt, `Igata.Model.machineExt, `Igata.Model.stageExt, `Igata.Model.systemExt, `Igata.Model.flowExt, `Igata.Model.knobExt, `Igata.Model.tuningExt, `Igata.Model.roleExt, `Igata.Model.themeExt, `Igata.Model.pictureExt]
 
 def overwriting : List Name := [`Lean.IR.declMapExt, `Lean.Compiler.LCNF.UnreachableBranches.functionSummariesExt, `Lean.Compiler.LCNF.specExtension]
 

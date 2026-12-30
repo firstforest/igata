@@ -30,7 +30,7 @@ syntax themeColor := ident " := " num
 syntax themeRow := (docComment)? ident &" where" manyIndent(ppLine themeColor)
 syntax (docComment)? "themes " ident &" where" manyIndent(ppLine themeRow) : command
 
-private def labelIn (d : Option (TSyntax ``Parser.Command.docComment)) (n : Ident) (what : String) : CommandElabM String := do
+def labelIn (d : Option (TSyntax ``Parser.Command.docComment)) (n : Ident) (what : String) : CommandElabM String := do
   let some d := d | throwErrorAt n "{what}の表示名 `/-- … -/` が無い"
   return labelOf (← getDocStringText d)
 

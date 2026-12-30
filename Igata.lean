@@ -20,6 +20,7 @@ import Igata.Test
 import Igata.Model
 import Igata.Stage
 import Igata.Palette
+import Igata.Pictures
 import Igata.Tuning
 import Igata.Actions
 import Igata.Saves

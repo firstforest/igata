@@ -1,6 +1,7 @@
 import Game.World
 import Game.Screen
 import Game.Move
+import Game.Pictures
 namespace Game
 open Igata Draw
 
@@ -9,7 +10,10 @@ variable [Tuning]
 structure Face where
   toward : Vec2 := ⟨0, 1⟩
   dizzy : Bool := false
-  tint : Color → Color := id
+  stretch : Float := 1
+  flash : Option Color := none
+
+def Face.tint (f : Face) (c : Color) : Color := f.flash.getD c
 
 def shadow (p : Vec2) (r : Float) (fade : Float := 0.22) : Draw Unit := box (p + ⟨0, r * 0.75⟩) ⟨r * 2.1, r * 0.95⟩ (ink.fade fade) (r * 0.47)
 
@@ -26,7 +30,9 @@ def drawEyes (p : Vec2) (gap size : Float) (f : Face) : Draw Unit := do
 
 def Species.color : Species → Color | .slime => sky | .goblin => leaf | .orc => wood | .golem => stone | .dragon => crimson
 
-def drawSpecies (p : Vec2) (s : Species) (f : Face) : Draw Unit := do
+def pictureOf : Species → PictureOrShapes | .slime => slime | .goblin => goblin | .orc => orc | .golem => golem | .dragon => dragon
+
+def sketchSpecies (p : Vec2) (s : Species) (f : Face) : Draw Unit := do
   let r := s.radius
   let skin := f.tint s.color
   match s with
@@ -66,6 +72,10 @@ def drawSpecies (p : Vec2) (s : Species) (f : Face) : Draw Unit := do
     circle (p + f.toward * (12 : Float) + ⟨0, 8⟩) (r * 0.55) (f.tint amber)
     drawEyes (p + ⟨0, -10⟩) 14 8 f
     for side in [(-1 : Float), 1] do circle (p + f.toward * (18 : Float) + ⟨side * 6, 6⟩) 2.6 ink
+
+def drawSpecies (p : Vec2) (s : Species) (f : Face) : Draw Unit :=
+  let r := s.radius
+  (pictureOf s).draw { foot := p + ⟨0, r⟩, height := r * 2.4, facing := .along f.toward.x, stretch := f.stretch, turn := if f.dizzy then 0.3 else 0, flash := f.flash } do sketchSpecies p s f
 
 def drawThing (p : Vec2) (t : Thing) (tint : Color → Color := id) (spin : Float := 0) : Draw Unit := do
   let part (x y : Float) : Vec2 := p + Vec2.turned ⟨x, y⟩ spin
@@ -177,9 +187,10 @@ def shareOf (h : Health) (p : Vec2) (width : Float) : Draw Unit := if h.now ≠ 
 
 def alarmed (clock : Nat) (c : Color) : Color := if clock / 6 % 2 = 0 then omen else c
 
-def Species.moving (s : Species) (clock seed : Nat) : Vec2 :=
-  let k := (clock.fastFloat * (match s with | .slime => 0.16 | .goblin => 0.3 | _ => 0.14) + seed.fastFloat).sin
-  ⟨0, -(match s with | .slime => 7 | .goblin => 4 | _ => 2) * k.abs⟩
+def Species.hop (s : Species) (clock seed : Nat) : Float :=
+  (clock.fastFloat * (match s with | .slime => 0.16 | .goblin => 0.3 | _ => 0.14) + seed.fastFloat).sin.abs
+def Species.hopHeight : Species → Float | .slime => 7 | .goblin => 4 | _ => 2
+def Species.squash : Species → Float | .slime => 0.24 | .goblin => 0.1 | _ => 0.04
 
 def drawIntent (p : Body.Prowling names) : Draw Unit :=
   match p.mind with
@@ -210,8 +221,9 @@ def drawProwler (p : Body.Prowling names) (name clock : Nat) (hero : Vec2) (lit 
     | .attack a => a.aim
     | _ => (hero - p.pos).unit
   let tremble : Vec2 := if p.mind matches .windup _ then ⟨2 * (clock.fastFloat * 1.6).sin, 0⟩ else .zero
-  let at_ := p.pos + tremble + (if dizzy then .zero else p.species.moving clock name)
-  drawSpecies at_ p.species { toward, dizzy, tint := fun c => if lit then paper else c }
+  let hop := if dizzy then 0 else p.species.hop clock name
+  let at_ := p.pos + tremble + ⟨0, -p.species.hopHeight * hop⟩
+  drawSpecies at_ p.species { toward, dizzy, stretch := if dizzy then 1 else 1 + p.species.squash * (hop - 0.5), flash := if lit then some paper else none }
   if dizzy then for i in [0:3] do polygon 5 (at_ + ⟨0, -p.species.radius - 9⟩ + Vec2.polar 13 (clock.fastFloat * 0.12 + i.fastFloat * 2.094)) 5 sun
   shareOf p.health (p.pos + ⟨0, -p.species.radius - 16⟩) (max 30 (p.species.radius * 1.8))
 

@@ -1,6 +1,6 @@
 # Igata
 
-ありえない状態を型で防ぐことを第一に考えた、2Dブラウザゲームエンジンです。ゲームはLean 4で書きます。GUIエディタはなく、図形、色、音もコードで表現します。
+ありえない状態を型で防ぐことを第一に考えた、2Dブラウザゲームエンジンです。ゲームはLean 4で書きます。GUIエディタはなく、図形、色、音もコードで表現します。自分で描いた画像も使えます。
 
 [ブラウザでゲームを遊ぶ](https://firstforest.github.io/igata/)
 
@@ -145,6 +145,7 @@ miseを使わずにインストールしたLeanを使う場合は、そのフォ
 | `Game/Phase.lean` | 場面の状態遷移と、ゲーム内で起きる出来事の一覧 |
 | `Game/Actions.lean` | 操作と入力の割り当て |
 | `Game/Tuning.lean`、`Game/Palette.lean` | 調整値、配色 |
+| `Game/Pictures.lean`、`pictures/` | 画像を使う絵の一覧、画像 |
 | `Game/Step.lean` | 1ステップごとの更新処理 |
 | `Game/Effects.lean`、`Game/World.lean` | 演出の状態、ゲーム全体の状態 |
 | `Game/Screen.lean`、`Game/Look.lean`、`Game/Hear.lean` | ゲーム内のUI、描画、音 |
@@ -158,7 +159,7 @@ miseを使わずにインストールしたLeanを使う場合は、そのフォ
 |---|---|
 | ゲームを追加する | [ゲームの追加方法](docs/new-game.md) |
 | ゲームのルールを書く | [モデル](docs/model.md)、[1ステップの処理](docs/step.md)、[操作](docs/actions.md)、[地図](docs/chart.md)、[セーブデータ](docs/save.md) |
-| 見た目と音を書く | [UI](docs/ui.md)、[色](docs/palette.md)、[アニメーション](docs/motion.md)、[カメラ](docs/camera.md)、[曲](docs/music.md)、[良いBGMの基準](docs/bgm.md) |
+| 見た目と音を書く | [UI](docs/ui.md)、[色](docs/palette.md)、[絵](docs/picture.md)、[アニメーション](docs/motion.md)、[カメラ](docs/camera.md)、[曲](docs/music.md)、[良いBGMの基準](docs/bgm.md) |
 | 動作を確認する | [コマンド](docs/commands.md)、[テスト](docs/test.md) |
 | エンジンを変更する | [ホットリロードの仕組み](docs/reload.md)、[Leanの更新方法](docs/lean-upgrade.md) |
 

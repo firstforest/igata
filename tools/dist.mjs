@@ -5,7 +5,7 @@ import { root } from './build.mjs';
 import { inGame, thumbnailOf } from './games.mjs';
 
 const dir = path.join(root, 'dist'), host = f => path.join(root, 'host', f);
-const shared = ['core.js', 'gl.js', 'audio.js', 'main.js', 'palette.js', 'film.js', 'mp4.js', 'style.css', 'model.css', 'model.js', 'shape.js', 'compare.js', 'dagre.min.js', 'dagre.LICENSE.txt'];
+const shared = ['core.js', 'gl.js', 'audio.js', 'main.js', 'palette.js', 'pictures.js', 'film.js', 'mp4.js', 'style.css', 'model.css', 'model.js', 'shape.js', 'compare.js', 'dagre.min.js', 'dagre.LICENSE.txt'];
 const escaped = text => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;');
 const digest = (...parts) => parts.reduce((h, d) => h.update(d), createHash('sha256')).digest('hex').slice(0, 12);
 const write = (name, data) => fs.writeFileSync(path.join(dir, name), data);
@@ -39,7 +39,8 @@ function writeGame(p, { scripts, runtime, wasm, play, model }) {
   const { title } = introOf(p.game);
   write(wasm, p.read(p.state.code.whole));
   write(model, swap(page('model.html', scripts, `${title} モデルの図`, { IGATA_MODEL: p.model }), 'href="index.html"', `href="${play}"`));
-  const first = { game: p.game, code: { whole: wasm, patches: [] }, runtime, knobs: p.model.knobs, palette: p.model.palette, tuning: p.tuning, fingerprint: p.state.fingerprint };
+  const pictures = p.state.pictures.map(({ url, ...picture }) => { if (!url) return { ...picture, url }; const data = p.readPicture(url), name = `picture-${digest(data)}.png`; write(name, data); return { ...picture, url: name }; });
+  const first = { game: p.game, pictures, code: { whole: wasm, patches: [] }, runtime, knobs: p.model.knobs, palette: p.model.palette, tuning: p.tuning, fingerprint: p.state.fingerprint };
   return swap(page('index.html', scripts, title, { IGATA: first }), 'href="model.html"', `href="${model}"`);
 }
 
